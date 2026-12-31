@@ -1,32 +1,45 @@
-# Iron Trial — Medieval Combat Sandbox
+# Iron Trial — Medieval Combat Sandbox V0.2
 
-獨立的中世紀近戰手感實驗場。不改動原本的 Castle Builder。
+獨立的三維近戰實驗場；Castle Builder 完整保留、不修改。目標是先驗證武器三維操控和命中部位，暫不做完整遊戲。
 
-## 開啟
-瀏覽器直接打開 `index.html` 即可遊玩。沒有套件、後端、外部素材或 CDN 依賴。桌面滑鼠與鍵盤優先。
+## 啟動
+
+需要 Node.js 20.19+ 或 22.12+（Vite 7）。首次下載後：
+
+```bash
+npm ci
+npm run dev
+```
+
+瀏覽器開啟終端顯示的本機 URL（預設 http://localhost:5173）。V0.2 使用 ES modules + WebAssembly，**不能像 V0.1 一樣直接雙擊 index.html**。
+如需發佈：`npm run build`，將 dist 放在靜態 HTTP 伺服器。舊版仍可直接打開 `public/legacy/v0.1.html` 或在新版點 V0.1。
 
 ## 操作
-- WASD / 方向鍵：移動
-- 滑鼠：指向，按住左鍵並滑動滑鼠才能主動揮動武器。
-- 右鍵：格擋
-- 1 / 2 / 3：長劍、戰斧、戰鎚
-- R：重置
-- 木人訓練：測試擊打手感。獸人決鬥：簡單接近、蓄力、攻擊、恢復 AI。
 
-## 目前架構
-- Canvas 2D 俯視原型，程序生成的暫用模型；尚未移植 Castle Builder 原本 Three.js 人物。
-- 固定 120Hz 物理更新，武器角度採彈簧、阻尼、角速度上限，依武器重量、長度與不同彈簧參數產生手感。
-- 每個物理步以掃掠線段取樣，降低高速武器漏判。對單一敵人使用接觸鎖定，離開碰撞區後才可再次命中。
-- 傷害使用遊戲化 HP 和刀尖速度；沒有真實人體傷害模擬。
-- 命中停頓、反作用位移、火花、傷害數字、刀光；格擋和敵人 AI 是簡化規則，非真實武器對武器物理。
-- 目前沒有音效、Ragdoll、全身 IK、完整剛體引擎或多人模式。
+- WASD / 方向鍵移動，角色自動朝向靜止獸人；保持適當距離。
+- 按住滑鼠左鍵並拖曳：左右控制武器水平角（yaw），上下控制武器仰俯角（pitch）。武器有跟隨慣性，不是固定動畫。按住時才會計算傷害。
+- 放開左鍵後保持目前武器姿態；再次拖曳從該角度繼續。
+- 1/2/3 切換長劍、戰斧、鋼錘；R 重置。
+- C 切換 collider debug：綠色是獸人部位碰撞體，黃色是武器碰撞體，淡黃色線是目標姿態。
+- 左下方滑桿調整俯視角 25°–85°；滾輪縮放。
 
-## 下一步
-1. 先驗證拖曳操作是否直覺、武器慣性是否好玩。
-2. 若值得繼續，從 Castle Builder 移植人物和兵器模型至 Three.js，導入 Rapier 剛體與關節；保留本原型的 HP 規則，先不做完整 Active Ragdoll。
-3. 僅在核心戰鬥好玩後增加裝備、敵人、場景。
+## 架構及移植
 
-不要複製既有商業遊戲；其類型只作設計參考。
+- Three.js 0.180.0 負責渲染；Rapier 0.19.3 WASM 負責真正的三維剛體碰撞，固定 120Hz 物理更新、武器 CCD。
+- `src/castle/` 從原專案讀取的 figure、horrors、arsenal、armour、pose、span、moves、weapon 模組，將本地 Three.js import 換成 npm 套件。來源： https://github.com/briane668/castle-builder 。保留原本生成式網格、人形關節命名、武器與盔甲，並以 `models.js` 轉接 Three.js Mesh；不依賴守城遊戲的經濟、地形或 AI。
+- `models.js`：原 15 關節骨架與兩段式手臂 IK（跟隨實際武器握點並限制可及距離）。
+- `physics.js`：14 個身體碰撞體跟隨骨架；武器為 dynamic 剛體，使用有速度上限的跟隨控制器，開啟 CCD。目標是 kinematic 身體，並非可自由推倒的全身 Ragdoll。由 Rapier contact event 判定部位，依碰撞時武器速度和質量轉成遊戲化 HP。
+- `main.js`：控制、攝影機、碰撞除錯、HP、簡單受擊姿勢／倒地。無敵人 AI、音效或完整盾牌/武器互撞。
+- 武器和身體 collider 近似模型外型；使用有限的控制器追蹤而非完美的手部約束，極端大動作時可能有短暫的握點偏差。傷害規則與真實人體傷害無關。
 
-## 自動檢查
-在 Node.js 執行 `node tests/smoke.cjs`，驗證掃掠碰撞、命中扣血、敵人攻擊、格擋及武器切換。這是邏輯測試，不是人工遊玩手感測試。
+## 驗證
+
+```bash
+npm test
+npm run build
+npm run test:browser
+```
+
+測試包含 V0.1 邏輯、14 部位碰撞體、垂直高度隔離、真實 Rapier 命中與 HP、手臂 IK 骨長、導入幾何，以及 Chromium 內的實際滑鼠拖曳命中、垂直控制、碰撞體開關、武器切換、攝影機和重置。瀏覽器自動測試使用 devDependencies 內的 Chromium，部分非 Linux 環境可能需自行調整測試 executablePath。
+
+移植原始版本參考：Castle Builder commit 57b39673ff67e7a90e27635d56e65cf05ee41b4e。

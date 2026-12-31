@@ -1,0 +1,39 @@
+import * as T from 'three';
+import {figureParts} from './castle/figure.js';
+import {arsenalParts} from './castle/arsenal.js';
+import {armourParts} from './castle/armour.js';
+import {pose,SCALE} from './castle/pose.js';
+const C=(h)=>new T.Color(h);
+function paint(g,fn){g=g.index?g.toNonIndexed():g;const p=g.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){let q=fn(p.getX(i),p.getY(i),p.getZ(i));c.set([q.r,q.g,q.b],i*3)}g.setAttribute('color',new T.BufferAttribute(c,3));return g;}
+function merge(L){let n={position:[],normal:[],color:[]};for(let g of L){if(!g.attributes.color)g=paint(g,()=>C(0xffffff));if(g.index)g=g.toNonIndexed();if(!g.attributes.normal)g.computeVertexNormals();for(let k in n)for(let v of g.attributes[k].array)n[k].push(v)}let out=new T.BufferGeometry;for(let k in n)out.setAttribute(k,new T.Float32BufferAttribute(n[k],3));return out;}
+const at=(g,x,y,z,rx=0,ry=0,rz=0)=>g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x,y,z);
+const box=(w,h,d,x=0,y=0,z=0)=>new T.BoxGeometry(w,h,d).translate(x,y,z);
+const lathe=(P,n=10)=>new T.LatheGeometry(P.map(([r,y])=>new T.Vector2(r,y)),n);
+const helpers={merge,at,box,lathe,paint,tint:(g,h)=>paint(g,()=>C(h))};
+export function buildParts(){return {...figureParts(helpers),...arsenalParts(helpers),...armourParts(helpers)}}
+export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+const UP=V(0,1,0);
+export function bone(a,i){return V(a.j[i*3],a.j[i*3+1],a.j[i*3+2])}
+function setBone(m,a,b,q){const v=b.clone().sub(a);m.position.copy(a);m.quaternion.setFromUnitVectors(UP,v.clone().normalize());m.scale.set(q,v.length(),q)}
+export function makeActor(scene,parts,orc=false){
+  const a={x:0,y:0,z:0,yaw:0,size:orc?.95:.9,orc,build:orc?1.1:1,t:0,seed:orc?1:2,act:'idle',mv:0,phase:0,stag:0,ouch:0};
+  const group=new T.Group;scene.add(group);const meshes=[];
+  const armorMat=new T.MeshStandardMaterial({color:0xa3a9a6,vertexColors:true,metalness:.65,roughness:.34});
+  const matte=(color)=>new T.MeshStandardMaterial({color,vertexColors:true,roughness:.85});
+  const cloth=matte(orc?0x54463b:0x34495a),skin=matte(0x77834b),hands=matte(orc?0x77834b:0x938e80),white=matte(0xffffff);
+  const add=(key,i,j,mat,single=false,scale=1)=>{const m=new T.Mesh(parts[key],mat);m.castShadow=true;m.receiveShadow=true;group.add(m);meshes.push({m,i,j,single,scale,key});return m};
+  add(orc?'f_torso_b':'f_torso',0,1,orc?skin:cloth);
+  if(!orc)add('cuirass',0,1,armorMat);
+  add(orc?'f_orc0':'f_head',2,2,white,true);
+  if(!orc)add('bascinet',2,2,armorMat,true);
+  for(const side of [0,1]){
+    add(orc?'f_arm_b':'f_arm',3+side,5+side,orc?skin:cloth);add(orc?'f_fore_b':'f_fore',5+side,7+side,orc?skin:cloth);add(side===0?'f_handL':'f_handR',7+side,7+side,hands,true);
+    add('f_thigh',9+side,11+side,cloth);add('f_shin',11+side,13+side,cloth);add('f_foot',13+side,13+side,white,true);
+    if(!orc){add('rarm',3+side,5+side,armorMat);add('rfore',5+side,7+side,armorMat);add('rthigh',9+side,11+side,armorMat);add('rshin',11+side,13+side,armorMat)}
+  }
+  return {a,group,meshes,pose(){pose(a)},draw(handQ){let q=SCALE*a.size;for(let o of meshes){const A=bone(a,o.i),B=bone(a,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.rotation.set(0,a.yaw,0);if(o.key==='f_handR'&&handQ)o.m.quaternion.copy(handQ).multiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2));}else setBone(o.m,A,B,q)}}};
+}
+/** Two-bone IK in world space, adapted from castle-builder pose.js; preserve limb lengths and clamp unreachable targets. */
+export function solveArm(actor,hand){const a=actor.a,S=bone(a,4),E=bone(a,6),H=bone(a,8),l1=S.distanceTo(E),l2=E.distanceTo(H),D=hand.clone().sub(S);let d=Math.max(.001,Math.min(l1+l2-.002,Math.max(Math.abs(l1-l2)+.002,D.length())));let dir=D.lengthSq()>.000001?D.normalize():V(0,0,1);
+let pole=E.clone().sub(S);pole.addScaledVector(dir,-pole.dot(dir));if(pole.lengthSq()<1e-5){pole=V(-Math.cos(a.yaw),-.4,Math.sin(a.yaw));pole.addScaledVector(dir,-pole.dot(dir))}pole.normalize();let u=(l1*l1-l2*l2+d*d)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-u*u)),elbow=S.clone().addScaledVector(dir,u).addScaledVector(pole,h),wrist=S.clone().addScaledVector(dir,d);
+a.j.set(elbow.toArray(),6*3);a.j.set(wrist.toArray(),8*3);return wrist;}

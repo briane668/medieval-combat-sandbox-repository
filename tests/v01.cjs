@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-let code=fs.readFileSync('index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+let code=fs.readFileSync('public/legacy/v0.1.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 let el=()=>({style:{},classList:{add(){},remove(){},toggle(){}},addEventListener(){},getContext(){return {setTransform(){}}}});
 let els={};let sandbox={document:{getElementById:id=>els[id]??=el(),querySelectorAll:()=>[]},innerWidth:1000,innerHeight:700,devicePixelRatio:1,performance:{now:()=>0},addEventListener(){},requestAnimationFrame(){},console,Math};
 vm.createContext(sandbox);
