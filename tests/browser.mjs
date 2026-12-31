@@ -9,23 +9,20 @@ try {
  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.5',{timeout:30000});
+ await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.6',{timeout:30000});
  const state=()=>page.evaluate(()=>window.__iron.state());
  let before=await state();assert.equal(before.parts,14);assert(before.gripError<.005);
  await page.screenshot({path:'/tmp/iron-v02-start.png'});
- // Drag from the actual attack end across the projected target.
- const [x,y]=before.endScreen,[tx,ty]=before.targetScreen;
- console.log('start',before);
+ // Start from the actual wrist, not the tip. Move it laterally and strike.
+ const [x,y]=before.handScreen;
  await page.mouse.move(x,y);await page.mouse.down();
- await page.mouse.move(tx-90,ty,{steps:8});await page.waitForTimeout(350);
- let left=await state();assert(left.endTarget[0]<before.end[0]-.1);assert(left.end[0]<before.end[0]-.06);assert(left.gripError<.005);
- for(let i=0;i<3;i++){await page.mouse.move(tx+90,ty,{steps:8});await page.waitForTimeout(300);assert((await state()).gripError<.005);await page.mouse.move(tx-90,ty,{steps:8});await page.waitForTimeout(300)}
- let after=await state();await page.mouse.up();
- console.log('sweep',after);
- assert.notDeepEqual(before.weaponQuaternion,after.weaponQuaternion);
- assert(after.gripError<.005);assert(Math.abs(after.yaw)<1.401);assert(after.hp<100,'mouse sweep should hit target');
+ await page.mouse.move(x-95,y,{steps:8});await page.waitForTimeout(350);
+ let left=await state();assert(left.handTarget[0]<before.hand[0]-.1);assert(left.hand[0]<before.hand[0]-.06);assert(left.gripError<.005);
+ for(let i=0;i<3;i++){await page.mouse.move(x+95,y,{steps:8});await page.waitForTimeout(300);assert((await state()).gripError<.005);await page.mouse.move(x-95,y,{steps:8});await page.waitForTimeout(300)}
+ let after=await state();await page.mouse.up();console.log('wrist sweep',after);
+ assert(after.gripError<.005);assert(Math.abs(after.yaw)<1.401);assert(after.hp<100,'mouse wrist sweep should hit target');
  await page.keyboard.press('KeyC');assert.equal((await state()).debug,true);
- await page.mouse.move(700,440);await page.mouse.down();let high=(await state()).endTarget[1];await page.keyboard.down('Shift');await page.mouse.move(700,520,{steps:8});await page.keyboard.up('Shift');await page.waitForTimeout(300);assert((await state()).endTarget[1]<high-.05);await page.mouse.up();
+ await page.mouse.move(700,440);await page.mouse.down();let high=(await state()).handTarget[1];await page.keyboard.down('Shift');await page.mouse.move(700,520,{steps:8});await page.keyboard.up('Shift');await page.waitForTimeout(300);assert((await state()).handTarget[1]<high-.05);await page.mouse.up();
  for(const [key,kind] of [['Digit2','axe'],['Digit3','mace'],['Digit1','sword']]){
   await page.keyboard.press(key);assert.equal((await state()).kind,kind);
   await page.mouse.move(640,400);await page.mouse.down();
@@ -37,10 +34,10 @@ try {
  }
  // Overhead wind-up, translate the held pose with WASD, then push forward to chop.
  await page.keyboard.press('KeyR');await page.waitForTimeout(150);
- await page.mouse.move(720,260);await page.mouse.down();
- await page.mouse.move(630,515,{steps:10});await page.waitForTimeout(500);
+ const ready=await state(),[hx,hy]=ready.handScreen;await page.mouse.move(hx,hy);await page.mouse.down();
+ await page.mouse.move(hx-25,hy+140,{steps:10});await page.waitForTimeout(500);
  let raised=await state();console.log('raised',raised);
- assert(raised.pitch>1.7,'pulling rearward reaches overhead');assert(raised.end[1]>raised.head[1]+.1);assert(raised.gripError<.005);
+ assert(raised.hand[1]>ready.hand[1]+.3);assert(raised.pitch>1.7,'pulling rearward reaches overhead');assert(raised.end[1]>raised.head[1]+.1);assert(raised.gripError<.005);
  await page.screenshot({path:'/tmp/iron-v05-raised.png'});
  await page.keyboard.down('KeyW');await page.keyboard.down('KeyA');await page.waitForTimeout(400);
  await page.keyboard.up('KeyW');await page.keyboard.up('KeyA');await page.waitForTimeout(100);
@@ -49,7 +46,7 @@ try {
  console.log('held movement',delta,'weapon error',error);
  assert(Math.hypot(...delta)>.04);assert(error<.025,'weapon must translate with player');
  assert(Math.abs(moved.bodyYaw-raised.bodyYaw)<.001);assert(moved.gripError<.005);
- await page.mouse.move(630,210,{steps:8});await page.waitForTimeout(350);
+ await page.mouse.move(hx-25,hy-70,{steps:8});await page.waitForTimeout(350);
  const chopped=await state();console.log('chopped',chopped);
  assert(chopped.pitch<.2&&chopped.gripError<.005,'forward chop returns down');assert(chopped.hp<100,'overhead chop hits target');
  await page.mouse.up();
