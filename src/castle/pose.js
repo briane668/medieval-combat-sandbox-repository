@@ -52,7 +52,7 @@ export function pose(A) {
   if (A.beast) return hound(A);
   const Q = SCALE * (A.size || 1), mv = A.mv || 0, ph = A.phase || 0, act = A.act, fall = A.fall || 0, st = A.stag || 0;
   const wind = act === 'xbow' && A.wind && !fall ? span(A.wind, heavy(A)) : null, knee = A.knee || 0, c = max(A.crouch || 0, wind ? wind.squat : 0), sit = act === 'sit', climb = act === 'climb';
-  let lean = (A.orc ? HUNCH : 0) + (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5);
+  let lean = (A.orc ? HUNCH : 0) + (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5) + (A.aimTwist || 0);
   const oh = fall || sit ? 0 : A.ouch || 0, reel = oh > .85 ? (1 - oh) / .15 : oh / .85, ow = reel * reel * (3 - 2 * reel), od = A.stagDir || 1, op = A.ouchAt; // 中箭：一瞬間仰過去，再慢慢站直
   lean -= ow * od * (op === 'head' ? .42 : op === 'leg' ? -.3 : .58) * (A.armor ? .55 : 1); if (op === 'arm') tw += ow * (A.jolt > 0 ? 1 : -1) * .9;
   const M = act === 'melee' ? moveAt(A, fall ? 0 : A.swing) : null, still = 1 - mv * .7, lz = M ? M.f * still : 0, squat = M ? M.q : 0; if (M) { tw += M.t; lean += M.l; }

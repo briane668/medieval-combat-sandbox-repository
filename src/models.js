@@ -31,7 +31,7 @@ export function makeActor(scene,parts,orc=false){
     add('f_thigh',9+side,11+side,cloth);add('f_shin',11+side,13+side,cloth);add('f_foot',13+side,13+side,white,true);
     if(!orc){add('rarm',3+side,5+side,armorMat);add('rfore',5+side,7+side,armorMat);add('rthigh',9+side,11+side,armorMat);add('rshin',11+side,13+side,armorMat)}
   }
-  return {a,group,meshes,pose(){pose(a)},draw(handQ){let q=SCALE*a.size;for(let o of meshes){const A=bone(a,o.i),B=bone(a,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.rotation.set(0,a.yaw,0);if(o.key==='f_handR'&&handQ)o.m.quaternion.copy(handQ).multiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2));}else setBone(o.m,A,B,q)}}};
+  return {a,group,meshes,pose(){pose(a)},draw(handQ){let q=SCALE*a.size;for(let o of meshes){const A=bone(a,o.i),B=bone(a,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.rotation.set(0,a.yaw,0);if(o.key==='f_handR'&&handQ)o.m.quaternion.copy(handQ).multiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2));}else {setBone(o.m,A,B,q);if(o.i===0&&o.j===1)o.m.quaternion.multiply(new T.Quaternion().setFromAxisAngle(UP,a.yaw+(a.aimTwist||0)));}}}};
 }
 /** Two-bone IK in world space, adapted from castle-builder pose.js; preserve limb lengths and clamp unreachable targets. */
 export function solveArm(actor,hand){const a=actor.a,S=bone(a,4),E=bone(a,6),H=bone(a,8),l1=S.distanceTo(E),l2=E.distanceTo(H),D=hand.clone().sub(S);let d=Math.max(.001,Math.min(l1+l2-.002,Math.max(Math.abs(l1-l2)+.002,D.length())));let dir=D.lengthSq()>.000001?D.normalize():V(0,0,1);

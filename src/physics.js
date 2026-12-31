@@ -26,32 +26,24 @@ export class LabPhysics{
  for(const spec of PARTS){const t=partTransform(j,spec,scale),body=this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(...t.center.toArray()).setRotation(t.rotation));
  let desc=t.half>0?RAPIER.ColliderDesc.capsule(t.half,t.r):RAPIER.ColliderDesc.ball(t.r);let col=this.world.createCollider(desc.setFriction(.6).setRestitution(.08).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),body);this.parts.set(col.handle,{...t,body,col,spec});}}
  updateTarget(j,scale){for(const p of this.parts.values()){let t=partTransform(j,p.spec,scale);p.body.setNextKinematicTranslation(t.center);p.body.setNextKinematicRotation(t.rotation);Object.assign(p,t)}}
- makeWeapon(kind,position,rotation,endControl=false){if(this.anchor){this.world.removeRigidBody(this.anchor);this.anchor=null;}if(this.weapon)this.world.removeRigidBody(this.weapon);this.kind=kind;this.weaponColliders.clear();this.contacts.clear();this.cooldown=.15;this.lastTip=null;const w=WEAPONS[kind];
- this.weapon=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(...position.toArray()).setRotation(rotation).setGravityScale(0).setCcdEnabled(true).setLinearDamping(2).setAngularDamping(2).setCanSleep(false));
- for(const box of w.shape){let desc=RAPIER.ColliderDesc.cuboid(...box.half).setTranslation(...box.at).setMass(w.mass/w.shape.length).setRestitution(.12).setFriction(.4).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);let c=this.world.createCollider(desc,this.weapon);this.weaponColliders.add(c.handle);}
- if(endControl){
-  const end=position.clone().add(V(...w.end).applyQuaternion(rotation));
-  this.anchor=this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(...end.toArray()));
-  this.world.createImpulseJoint(RAPIER.JointData.spherical(V(),V(...w.end)),this.anchor,this.weapon,true);
- }
+ makeWeapon(kind,position,rotation,controlled=false){if(this.anchor){this.world.removeRigidBody(this.anchor);this.anchor=null;}if(this.weapon)this.world.removeRigidBody(this.weapon);this.kind=kind;this.weaponColliders.clear();this.contacts.clear();this.cooldown=.15;this.lastTip=null;const w=WEAPONS[kind];
+ this.weapon=this.world.createRigidBody((controlled?RAPIER.RigidBodyDesc.kinematicPositionBased():RAPIER.RigidBodyDesc.dynamic()).setTranslation(...position.toArray()).setRotation(rotation).setGravityScale(0).setCcdEnabled(true).setLinearDamping(2).setAngularDamping(2).setCanSleep(false));
+ for(const box of w.shape){let desc=RAPIER.ColliderDesc.cuboid(...box.half).setTranslation(...box.at).setMass(w.mass/w.shape.length).setRestitution(.12).setFriction(.4).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);if(controlled)desc.setSensor(true).setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL);let c=this.world.createCollider(desc,this.weapon);this.weaponColliders.add(c.handle);}
  }
  endPoint(){let b=this.weapon;return V(b.translation().x,b.translation().y,b.translation().z).add(V(...WEAPONS[this.kind].end).applyQuaternion(Q(b.rotation())))}
- /** The cursor pulls the striking end via a spherical joint; the orientation servo keeps the grip near the hand. */
- stepEnd(target,desiredRotation,active,dt=1/120){
-  if(!this.anchor||!this.weapon)throw new Error('End control needs an anchor');
-  const w=WEAPONS[this.kind],b=this.weapon,q=Q(b.rotation()),p=this.anchor.translation(),a=V(p.x,p.y,p.z);
-  this.cooldown=Math.max(0,this.cooldown-dt);
-  const maxSpeed=active?4.5:2.8;
-  const delta=target.clone().sub(a).multiplyScalar(1-Math.exp(-(active?25:13)*dt)).clampLength(0,maxSpeed*dt);
-  this.anchor.setNextKinematicTranslation(a.add(delta));
-  b.setAngularDamping(active?2.7:5.2);
-  // Guide the grip toward the arm without teleporting the physical weapon.
-  {let err=desiredRotation.clone().multiply(q.clone().invert()).normalize();if(err.w<0)err.set(-err.x,-err.y,-err.z,-err.w);const theta=2*Math.acos(clamp(err.w,-1,1)),s=Math.sqrt(Math.max(0,1-err.w*err.w));let axis=s<1e-5?V():V(err.x/s,err.y/s,err.z/s);let desired=axis.multiplyScalar(theta*(active?18:5)).clampLength(0,active?14:5),av=b.angvel();b.setAngvel(V(av.x,av.y,av.z).lerp(desired,1-Math.exp(-(active?22:6)*dt)),true);}
-  // Measure contact speed using actual COM and angular velocity, not cursor speed.
-  const lv=b.linvel(),av=b.angvel(),com=b.worldCom(),pos=b.translation();
-  const tip=V(...w.end).applyQuaternion(q).add(V(pos.x,pos.y,pos.z));
-  const speed=V(lv.x,lv.y,lv.z).add(V(av.x,av.y,av.z).cross(tip.sub(V(com.x,com.y,com.z)))).length();
-  this.tipSpeed=speed;return this.advance(active,speed,dt);
+ /** Rigidly held weapon: constrained IK pose is authoritative. Sample a 3D sweep in Rapier to avoid thin-limb tunneling. */
+ stepControlled(grip,rotation,active,dt=1/120){
+  const b=this.weapon,w=WEAPONS[this.kind],p=b.translation(),from=V(p.x,p.y,p.z),q=Q(b.rotation()),local=V(...w.end);
+  const travel=from.distanceTo(grip)+q.angleTo(rotation)*local.length();
+  const steps=Math.max(1,Math.ceil(travel/.035)),sub=dt/steps;
+  let previous=this.endPoint(),hit=null,peak=0;
+  for(let i=1;i<=steps;i++){
+   const f=i/steps,g=from.clone().lerp(grip,f),r=q.clone().slerp(rotation,f),next=g.clone().add(local.clone().applyQuaternion(r));
+   const speed=next.distanceTo(previous)/sub;previous=next;peak=Math.max(peak,speed);
+   b.setNextKinematicTranslation(g);b.setNextKinematicRotation(r);
+   this.cooldown=Math.max(0,this.cooldown-sub);hit=this.advance(active,speed,sub)||hit;
+  }
+  this.tipSpeed=peak;return hit;
  }
  reset(){this.hp=100;this.hits=0;this.lastHit=null;this.tipSpeed=0;this.cooldown=.15;this.contacts.clear();this.lastTip=null;}
  step(grip,rotation,active,dt=1/120){this.cooldown=Math.max(0,this.cooldown-dt);const w=WEAPONS[this.kind],b=this.weapon;if(!b)return null;

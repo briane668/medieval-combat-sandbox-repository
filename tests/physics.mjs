@@ -36,16 +36,36 @@ async function aimedPass(id){
 const high=await aimedPass('head'),low=await aimedPass('shinL');
 assert.equal(high,'head');assert(low.startsWith('shin')||low.startsWith('foot'),'low pass: '+low);
 console.log('PASS independent high/low collision:',high,low);
-// The attack end, not the grip, is attached to the cursor anchor.
+// V0.4: endpoint-driven, constrained wrist; all achievable poses stay inside the arm reach.
+const {weaponPose,followAim,dragAim,READY,LIMITS}=await import('../src/control.js');
+let maxError=0;
 for(const kind of Object.keys(WEAPONS)){
- const lab=await initPhysics(),grip=V(0,1.4,0),localEnd=V(...WEAPONS[kind].end);
- lab.makeWeapon(kind,grip,q,true);
- const start=lab.endPoint(),goal=start.clone().add(V(.55,0,0));
- assert(start.distanceTo(grip.clone().add(localEnd.clone().applyQuaternion(q)))<.001);
- const aim=new T.Quaternion().setFromUnitVectors(localEnd.clone().normalize(),goal.clone().sub(grip).normalize());
- for(let i=0;i<240;i++)lab.stepEnd(goal,aim,true);
- assert(lab.endPoint().distanceTo(goal)<.09,kind+' attack end follows controlled cursor joint');
- const r=lab.weapon.rotation(),rotation=new T.Quaternion(r.x,r.y,r.z,r.w);
- console.log(kind,rotation.dot(aim));assert(Math.abs(rotation.dot(aim))>.96,kind+' grip orientation follows arm guidance');
+ const lab=await initPhysics(),a=makeActor(scene,parts,false);a.a.yaw=Math.PI;a.a.z=1.12;a.pose();
+ let aim={...READY},pose=weaponPose(a,kind,aim);lab.makeWeapon(kind,pose.grip,pose.q,true);
+ for(const yaw of [-LIMITS.yaw,0,LIMITS.yaw,0,-LIMITS.yaw]){
+  for(const pitch of [LIMITS.low,.08,LIMITS.high,.08]){
+   for(let i=0;i<30;i++){
+    a.pose();followAim(aim,{yaw,pitch},1/120,true);pose=weaponPose(a,kind,aim);
+    lab.stepControlled(pose.grip,pose.q,true);const wrist=solveArm(a,pose.grip),error=wrist.distanceTo(pose.grip);maxError=Math.max(maxError,error);
+    assert(error<.002,kind+' wrist must stay attached');
+    assert(lab.endPoint().distanceTo(pose.end)<.003,kind+' physical end and visual end agree');
+    const f=V(Math.sin(a.a.yaw),0,Math.cos(a.a.yaw));
+    assert(pose.end.clone().sub(pose.grip).dot(f)>0,kind+' blade stays forward');
+   }
+  }
+ }
 }
-console.log('PASS sword tip, axe edge and mace head joint tracking.');
+const left={yaw:0,pitch:0},right={yaw:0,pitch:0};
+for(let i=0;i<8;i++){followAim(left,{yaw:-1,pitch:0},1/120,true);followAim(right,{yaw:1,pitch:0},1/120,true)}
+assert(Math.abs(left.yaw+right.yaw)<1e-9);assert(right.yaw>.8,'fast response');
+const cameraQ=new T.Quaternion(),edge={yaw:0,pitch:0};
+dragAim(edge,-2000,0,.006,Math.PI,'sword',cameraQ,false);const limit=edge.yaw;
+dragAim(edge,10,0,.006,Math.PI,'sword',cameraQ,false);assert(edge.yaw<limit,'reversing from limit responds immediately');
+// A rapid kinematic sweep crosses the torso; a sweep high above it cannot damage.
+const held=await initPhysics();held.makeTarget(j,SCALE*actor.a.size);
+const start=torso.center.clone().add(V(-.75,0,-.65)),finish=start.clone().add(V(1.5,0,0));
+held.makeWeapon('sword',start,q,true);
+for(let i=0;i<25;i++)held.stepControlled(start,q,false);
+for(let i=1;i<=15;i++)held.stepControlled(start.clone().lerp(finish,i/15),q,true);
+assert(held.hp<100,'fast constrained sweep must collide');
+console.log('PASS held weapon, fast sweep, symmetric tracking, immediate reversal; max wrist error',maxError,'HP',held.hp);
