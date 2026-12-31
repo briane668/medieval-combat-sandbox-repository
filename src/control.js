@@ -1,11 +1,11 @@
 import * as T from 'three';
-import {bone,V} from './models.js';
+import {bone,V,armSolution} from './models.js';
 import {WEAPONS} from './physics.js';
 
 // The input state is a Cartesian wrist position in metres relative to the right shoulder.
 // It is the same for every weapon; its length never changes the mouse sensitivity.
 export const READY={side:-.17,reach:.36,lift:-.12};
-export const LIMITS={side:.40,near:.08,far:.55,low:-.40,high:.43,radius:.595,yaw:1.40,pitchLow:-1.10,pitchHigh:2.35};
+export const LIMITS={side:.40,near:.08,far:.55,low:-.40,high:.43,radius:.595};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function constrainWrist(w){
  w.side=clamp(w.side,-LIMITS.side,LIMITS.side);
@@ -41,22 +41,28 @@ export function followAim(current,target,dt,active){
  current.side+=delta.x;current.lift+=delta.y;current.reach+=delta.z;
  constrainWrist(current);
 }
-export function wristAngles(w){
- const yaw=clamp(w.side*4.9,-LIMITS.yaw,LIMITS.yaw);
- let pitch=clamp(.08+(.36-w.reach)*5.2+(w.lift+.12)*1.72,LIMITS.pitchLow,LIMITS.pitchHigh);
- // Backward-pointing weapons are only allowed when the wrist is elevated.
- pitch=Math.min(pitch,T.MathUtils.lerp(1.48,LIMITS.pitchHigh,T.MathUtils.smoothstep(w.lift,.13,.34)));
- return {yaw,pitch};
-}
+// Forearm rotation is solved first. The grip has a constant local transform:
+ // weapon +Z is the forearm direction, weapon +Y is the thumb-side shaft direction.
 export function weaponPose(actor,kind,aim){
  const a=actor.a,S=bone(a,4),E=bone(a,6),H=bone(a,8),l1=S.distanceTo(E),l2=E.distanceTo(H);
  const forward=V(Math.sin(a.yaw),0,Math.cos(a.yaw)),side=V(Math.cos(a.yaw),0,-Math.sin(a.yaw));
- const w=constrainWrist({...aim}),{yaw,pitch}=wristAngles(w);
+ const w=constrainWrist({...aim});
  const offset=forward.clone().multiplyScalar(w.reach).addScaledVector(side,w.side).add(V(0,w.lift,0));
  offset.clampLength(Math.abs(l1-l2)+.012,(l1+l2)*.92);
- const grip=S.clone().add(offset),localEnd=V(...WEAPONS[kind].end);
- // Orientation follows wrist stance, not the reverse. The hand position is authoritative.
- const correction=new T.Quaternion().setFromUnitVectors(localEnd.clone().normalize(),V(0,0,1));
- const q=new T.Quaternion().setFromEuler(new T.Euler(-pitch,a.yaw+yaw,0,'YXZ')).multiply(correction);
- return {grip,q,end:grip.clone().add(localEnd.applyQuaternion(q)),yaw,pitch};
+ // Bend the elbow outward, and lift the elbow as the wrist drops. This is arm
+ // articulation only; the hand never tilts independently relative to the forearm.
+ const bodyQ=new T.Quaternion().setFromAxisAngle(V(0,1,0),a.yaw);
+ // Transport an outward elbow direction with the shoulder-to-wrist axis; the pole
+ // remains perpendicular even at cross-body extremes, avoiding sudden 180° elbow flips.
+ const reachAxis=V(w.side,w.lift,w.reach).normalize();
+ const reachFrame=new T.Quaternion().setFromUnitVectors(V(0,0,1),reachAxis);
+ const pole=V(-.65,.1-w.lift*2.5,0).applyQuaternion(reachFrame).applyQuaternion(bodyQ);
+ const arm=armSolution(actor,S.clone().add(offset),pole),grip=arm.wrist;
+ const forearm=grip.clone().sub(arm.elbow).normalize();
+ const localForearm=forearm.clone().applyQuaternion(bodyQ.clone().invert());
+ const transport=new T.Quaternion().setFromUnitVectors(V(0,0,1),localForearm);
+ // Pronation/supination is the rotation of the whole forearm, not a wrist hinge.
+ const roll=new T.Quaternion().setFromAxisAngle(V(0,0,1),-w.side*3.4);
+ const q=bodyQ.multiply(transport).multiply(roll).normalize();
+ return {grip,q,arm,forearm,end:grip.clone().add(V(...WEAPONS[kind].end).applyQuaternion(q))};
 }

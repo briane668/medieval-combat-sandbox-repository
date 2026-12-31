@@ -37,7 +37,7 @@ const high=await aimedPass('head'),low=await aimedPass('shinL');
 assert.equal(high,'head');assert(low.startsWith('shin')||low.startsWith('foot'),'low pass: '+low);
 console.log('PASS independent high/low collision:',high,low);
 // V0.6: the hand position is independent of weapon length, and always reachable.
-const {weaponPose,followAim,dragAim,constrainWrist,wristAngles,READY,LIMITS}=await import('../src/control.js');
+const {weaponPose,followAim,dragAim,constrainWrist,READY,LIMITS}=await import('../src/control.js');
 let maxError=0;
 const poses=[{...READY},{side:-.4,reach:.28,lift:-.14},{side:.4,reach:.38,lift:-.14},{side:-.08,reach:.08,lift:.4},{side:.02,reach:.55,lift:-.4}];
 for(const kind of Object.keys(WEAPONS)){
@@ -47,10 +47,11 @@ for(const kind of Object.keys(WEAPONS)){
   const target=constrainWrist({...raw});
   for(let i=0;i<30;i++){
    a.pose();followAim(aim,target,1/120,true);pose=weaponPose(a,kind,aim);
-   lab.stepControlled(pose.grip,pose.q,true);const wrist=solveArm(a,pose.grip),error=wrist.distanceTo(pose.grip);maxError=Math.max(maxError,error);
+   lab.stepControlled(pose.grip,pose.q,true);const wrist=pose.arm.wrist,error=wrist.distanceTo(pose.grip);maxError=Math.max(maxError,error);
    assert(error<.002,kind+' wrist must stay attached');
    assert(lab.endPoint().distanceTo(pose.end)<.003,kind+' physical end and visual end agree');
-   if(pose.pitch>Math.PI/2)assert(pose.end.y>bone(a.a,2).y,kind+' rear motion stays high');
+   assert(V(0,0,1).applyQuaternion(pose.q).distanceTo(pose.forearm)<1e-6,kind+' neutral wrist aligns with forearm');
+   assert(Math.abs(V(0,1,0).applyQuaternion(pose.q).dot(pose.forearm))<1e-6,kind+' shaft remains perpendicular to forearm');
   }
  }
 }
@@ -86,9 +87,19 @@ for(const kind of Object.keys(WEAPONS)){
 }
 const viewCam=new T.PerspectiveCamera();viewCam.position.set(0,10,7);viewCam.lookAt(0,0,0);
 const wind={...READY};dragAim(wind,0,250,.00675,Math.PI,viewCam.quaternion,false);
-assert(wind.lift>.3&&wristAngles(wind).pitch>Math.PI/2,'rearward drag raises the wrist');
-dragAim(wind,0,-260,.00675,Math.PI,viewCam.quaternion,false);assert(wristAngles(wind).pitch<.2,'forward push lowers weapon');
+assert(wind.lift>.3,'rearward drag raises the wrist');
+dragAim(wind,0,-260,.00675,Math.PI,viewCam.quaternion,false);assert(wind.lift<0,'forward push lowers weapon');
 const handActor=makeActor(scene,parts,false);handActor.pose();
 const gripPositions=Object.keys(WEAPONS).map(kind=>weaponPose(handActor,kind,READY).grip);
 for(const g of gripPositions)assert(g.distanceTo(gripPositions[0])<1e-8,'identical wrist for all weapons');
 console.log('PASS same wrist target for all weapons; translation, overhead wind-up and forward slash');
+
+// Nearby wrist positions must not flip the elbow/forearm frame at the edge of reach.
+for(let x=-.4;x<=.401;x+=.05)for(let y=-.4;y<=.431;y+=.05)for(let z=.08;z<=.551;z+=.05){
+ const w={side:x,reach:z,lift:y},p=weaponPose(handActor,'sword',w);
+ for(const axis of ['side','reach','lift']){
+  const next=weaponPose(handActor,'sword',{...w,[axis]:w[axis]+.01});
+  assert(p.q.angleTo(next.q)<.25,'a small hand displacement must not flip the grip');
+ }
+}
+console.log('PASS forearm frame continuity across wrist workspace');
