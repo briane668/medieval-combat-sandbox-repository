@@ -36,31 +36,34 @@ async function aimedPass(id){
 const high=await aimedPass('head'),low=await aimedPass('shinL');
 assert.equal(high,'head');assert(low.startsWith('shin')||low.startsWith('foot'),'low pass: '+low);
 console.log('PASS independent high/low collision:',high,low);
-// V0.6: the hand position is independent of weapon length, and always reachable.
-const {weaponPose,followAim,dragAim,constrainWrist,READY,LIMITS}=await import('../src/control.js');
+// V0.8: shoulder-driven FK. Verify every pose preserves both bone lengths and fixed grip.
+const {weaponPose,followAim,dragAim,READY,LIMITS}=await import('../src/control.js');
 let maxError=0;
-const poses=[{...READY},{side:-.4,reach:.28,lift:-.14},{side:.4,reach:.38,lift:-.14},{side:-.08,reach:.08,lift:.4},{side:.02,reach:.55,lift:-.4}];
+const poses=[{...READY},{sweep:-1.2,raise:-.9},{sweep:1.2,raise:-.9},{sweep:-.25,raise:1.02},{sweep:.02,raise:-1.36}];
 for(const kind of Object.keys(WEAPONS)){
  const lab=await initPhysics(),a=makeActor(scene,parts,false);a.a.yaw=Math.PI;a.a.z=1.12;a.pose();
  let aim={...READY},pose=weaponPose(a,kind,aim);lab.makeWeapon(kind,pose.grip,pose.q,true);
- for(const raw of [...poses,...poses.slice().reverse()]){
-  const target=constrainWrist({...raw});
+ for(const target of [...poses,...poses.slice().reverse()]){
   for(let i=0;i<30;i++){
    a.pose();followAim(aim,target,1/120,true);pose=weaponPose(a,kind,aim);
-   lab.stepControlled(pose.grip,pose.q,true);const wrist=pose.arm.wrist,error=wrist.distanceTo(pose.grip);maxError=Math.max(maxError,error);
-   assert(error<.002,kind+' wrist must stay attached');
-   assert(lab.endPoint().distanceTo(pose.end)<.003,kind+' physical end and visual end agree');
-   assert(V(0,0,1).applyQuaternion(pose.q).distanceTo(pose.forearm)<1e-6,kind+' neutral wrist aligns with forearm');
-   assert(Math.abs(V(0,1,0).applyQuaternion(pose.q).dot(pose.forearm))<1e-6,kind+' shaft remains perpendicular to forearm');
+   const s=bone(a.a,4),e=bone(a.a,6),h=bone(a.a,8),l1=s.distanceTo(e),l2=e.distanceTo(h);
+   assert(Math.abs(pose.arm.elbow.distanceTo(s)-l1)<1e-6);
+   assert(Math.abs(pose.arm.wrist.distanceTo(pose.arm.elbow)-l2)<1e-6);
+   assert(pose.arm.elbow.clone().sub(s).normalize().distanceTo(V(0,0,1).applyQuaternion(pose.upperQ))<1e-6);
+   lab.stepControlled(pose.grip,pose.q,true);
+   const error=lab.endPoint().distanceTo(pose.end);maxError=Math.max(maxError,error);
+   assert(error<.003,kind+' physical end and visual end agree');
+   assert(V(0,0,1).applyQuaternion(pose.q).distanceTo(pose.forearm)<1e-6);
+   assert(Math.abs(V(0,1,0).applyQuaternion(pose.q).dot(pose.forearm))<1e-6);
   }
  }
 }
-const left={side:0,reach:.32,lift:0},right={...left};
-for(let i=0;i<8;i++){followAim(left,{...left,side:-.30},1/120,true);followAim(right,{...right,side:.30},1/120,true)}
-assert(Math.abs(left.side+right.side)<1e-9);assert(right.side>.24,'fast response');
+const left={sweep:0,raise:-.9},right={...left};
+for(let i=0;i<8;i++){followAim(left,{sweep:-1,raise:-.9},1/120,true);followAim(right,{sweep:1,raise:-.9},1/120,true)}
+assert(Math.abs(left.sweep+right.sweep)<1e-9);assert(right.sweep>.8,'fast response');
 const cameraQ=new T.Quaternion(),edge={...READY};
-dragAim(edge,-2000,0,.006,Math.PI,cameraQ,false);const limit=edge.side;
-dragAim(edge,10,0,.006,Math.PI,cameraQ,false);assert(edge.side<limit,'reversing from limit responds immediately');
+dragAim(edge,-2000,0,.006,Math.PI,cameraQ,false);const limit=edge.sweep;
+dragAim(edge,10,0,.006,Math.PI,cameraQ,false);assert(edge.sweep<limit,'reversing from limit responds immediately');
 // A rapid kinematic sweep crosses the torso; a sweep high above it cannot damage.
 const held=await initPhysics();held.makeTarget(j,SCALE*actor.a.size);
 const start=torso.center.clone().add(V(-.75,0,-.65)),finish=start.clone().add(V(1.5,0,0));
@@ -70,36 +73,32 @@ for(let i=1;i<=15;i++)held.stepControlled(start.clone().lerp(finish,i/15),q,true
 assert(held.hp<100,'fast constrained sweep must collide');
 console.log('PASS held weapon, fast sweep, symmetric tracking, immediate reversal; max wrist error',maxError,'HP',held.hp);
 
-// Locomotion does not drag or rotate the weapon relative to the held stance.
+// Locomotion preserves the whole arm pose.
 for(const kind of Object.keys(WEAPONS)){
  const a=makeActor(scene,parts,false);Object.assign(a.a,{yaw:Math.PI,stableCombat:true,x:.4,z:1.3});a.pose();
- const wind=constrainWrist({side:-.08,reach:.08,lift:.43}),p=weaponPose(a,kind,wind);
+ const wind={sweep:-.25,raise:LIMITS.high},p=weaponPose(a,kind,wind);
  const delta=V(.42,0,-.27);Object.assign(a.a,{x:a.a.x+delta.x,z:a.a.z+delta.z,mv:1,phase:4.5,t:2.4});a.pose();
  const moved=weaponPose(a,kind,wind);
- assert(moved.end.clone().sub(p.end).distanceTo(delta)<.002,kind+' end follows translation');
- assert(moved.grip.clone().sub(p.grip).distanceTo(delta)<.002,kind+' grip follows translation');
+ for(const [before,after] of [[p.arm.elbow,moved.arm.elbow],[p.grip,moved.grip],[p.end,moved.end]])assert(after.clone().sub(before).distanceTo(delta)<.002);
  assert(moved.q.angleTo(p.q)<.001);
- assert(p.end.y>bone(a.a,2).y+.1,kind+' overhead end above head');
- const front=weaponPose(a,kind,{side:-.08,reach:.48,lift:-.31});
- const f=V(0,0,-1);
+ assert(p.grip.y>bone(a.a,2).y+.1,kind+' upper arm raises the hand above head');
+ const front=weaponPose(a,kind,{sweep:0,raise:-1.25}),f=V(0,0,-1);
  assert(p.end.clone().sub(p.grip).dot(f)<-.1,kind+' reachable rear wind-up');
  assert(front.end.clone().sub(front.grip).dot(f)>.2,kind+' forward strike');
+ assert(p.flex>front.flex,'elbow flexes during wind-up');
 }
 const viewCam=new T.PerspectiveCamera();viewCam.position.set(0,10,7);viewCam.lookAt(0,0,0);
 const wind={...READY};dragAim(wind,0,250,.00675,Math.PI,viewCam.quaternion,false);
-assert(wind.lift>.3,'rearward drag raises the wrist');
-dragAim(wind,0,-260,.00675,Math.PI,viewCam.quaternion,false);assert(wind.lift<0,'forward push lowers weapon');
+assert(wind.raise>.8,'rearward drag raises entire upper arm');
+dragAim(wind,0,-260,.00675,Math.PI,viewCam.quaternion,false);assert(wind.raise<-.9,'forward push lowers arm');
 const handActor=makeActor(scene,parts,false);handActor.pose();
 const gripPositions=Object.keys(WEAPONS).map(kind=>weaponPose(handActor,kind,READY).grip);
-for(const g of gripPositions)assert(g.distanceTo(gripPositions[0])<1e-8,'identical wrist for all weapons');
-console.log('PASS same wrist target for all weapons; translation, overhead wind-up and forward slash');
-
-// Nearby wrist positions must not flip the elbow/forearm frame at the edge of reach.
-for(let x=-.4;x<=.401;x+=.05)for(let y=-.4;y<=.431;y+=.05)for(let z=.08;z<=.551;z+=.05){
- const w={side:x,reach:z,lift:y},p=weaponPose(handActor,'sword',w);
- for(const axis of ['side','reach','lift']){
+for(const g of gripPositions)assert(g.distanceTo(gripPositions[0])<1e-8,'identical arm pose for all weapons');
+for(let x=-1.2;x<=1.201;x+=.05)for(let y=-1.36;y<=1.021;y+=.05){
+ const w={sweep:x,raise:y},p=weaponPose(handActor,'sword',w);
+ for(const axis of ['sweep','raise']){
   const next=weaponPose(handActor,'sword',{...w,[axis]:w[axis]+.01});
-  assert(p.q.angleTo(next.q)<.25,'a small hand displacement must not flip the grip');
+  assert(p.q.angleTo(next.q)<.05,'small shoulder movement must not flip the arm');
  }
 }
-console.log('PASS forearm frame continuity across wrist workspace');
+console.log('PASS shoulder FK, fixed wrist, elbow articulation, movement and continuity');

@@ -31,7 +31,7 @@ export function makeActor(scene,parts,orc=false){
     add('f_thigh',9+side,11+side,cloth);add('f_shin',11+side,13+side,cloth);add('f_foot',13+side,13+side,white,true);
     if(!orc){add('rarm',3+side,5+side,armorMat);add('rfore',5+side,7+side,armorMat);add('rthigh',9+side,11+side,armorMat);add('rshin',11+side,13+side,armorMat)}
   }
-  return {a,group,meshes,pose(){pose(a)},draw(handQ){let q=SCALE*a.size;for(let o of meshes){const A=bone(a,o.i),B=bone(a,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.rotation.set(0,a.yaw,0);if(o.key==='f_handR'&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);}else {setBone(o.m,A,B,q);if(o.i===6&&o.j===8&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);if(o.i===0&&o.j===1)o.m.quaternion.multiply(new T.Quaternion().setFromAxisAngle(UP,a.yaw+(a.aimTwist||0)));}}}};
+  return {a,group,meshes,pose(){pose(a)},draw(handQ,upperQ){let q=SCALE*a.size;for(let o of meshes){const A=bone(a,o.i),B=bone(a,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.rotation.set(0,a.yaw,0);if(o.key==='f_handR'&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);}else {setBone(o.m,A,B,q);if(o.i===4&&o.j===6&&upperQ)o.m.quaternion.copy(upperQ).multiply(GRIP_FRAME);if(o.i===6&&o.j===8&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);if(o.i===0&&o.j===1)o.m.quaternion.multiply(new T.Quaternion().setFromAxisAngle(UP,a.yaw+(a.aimTwist||0)));}}}};
 }
 /** Pure two-bone IK; a fixed elbow pole is supplied for held-weapon poses. */
 export function armSolution(actor,hand,preferredPole){
