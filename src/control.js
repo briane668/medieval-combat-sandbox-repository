@@ -97,16 +97,19 @@ export function weaponPose(actor,kind,aim){
 export class Swing{
  constructor(){this.kind='sword';this.reset()}
  reset(kind=this.kind){
-  this.kind=kind;this.aim={...READY};this.vel={sweep:0,raise:0};this.commit=this.chop=0;this.numb=0;
+  this.kind=kind;this.aim={...READY};this.vel={sweep:0,raise:0};this.commit=this.chop=this.cocked=0;this.numb=0;
   this.twist=this.lean=null;this.blade=this.lastHand=this.lastRest=null;
  }
  /** A body was struck: the weapon bites, loses speed, and the arm needs a moment to drive again. */
  impact(){this.vel.sweep*=.35;this.vel.raise*=.35;this.omega?.multiplyScalar(.3);this.numb=.09}
- /** Advance the arm, and lead with hips and torso. */
- body(actor,target,active,dt){
-  const h=HANDLING[this.kind],n=8,s=dt/n;this.numb=Math.max(0,this.numb-dt);
+ /** Advance the arm, and lead with hips and torso. A planned cut passes its own `path`; `drive` overrides the spring. */
+ body(actor,target,active,dt,{path=null,drive:spring=null,cock=null,hold=0}={}){
+  // A planned cut may keep the blade cocked behind the hand until it is released.
+  if(cock)this.cockBlade=V(...cock).normalize();const cocked=cock?hold:0;this.cocked+=(cocked-this.cocked)*ease(path&&cocked<this.cocked?60:11,dt);
+  const h=spring??HANDLING[this.kind],n=8,s=dt/n;this.numb=Math.max(0,this.numb-dt);
   const drive=this.numb>0?.35:1,freq=(active?h.freq:9.5)*drive,damp=active?h.damp:1,limit=(active?h.accel:60)*drive;
-  for(let i=0;i<n;i++){
+  if(path)for(const k of ['sweep','raise']){const v=(path[k]-this.aim[k])/dt;this.vel[k]=v;this.aim[k]=path[k]}
+  else for(let i=0;i<n;i++){
    let ax=freq*freq*(target.sweep-this.aim.sweep)-2*damp*freq*this.vel.sweep,ay=freq*freq*(target.raise-this.aim.raise)-2*damp*freq*this.vel.raise;
    // Muscles brake a swing harder than they can start one, so it settles instead of hitting a wall.
    const braking=ax*this.vel.sweep+ay*this.vel.raise<0,k=Math.min(1,limit*(braking?1.9:1)/(Math.hypot(ax,ay*1.6)||1));this.vel.sweep+=ax*k*s;this.vel.raise+=ay*k*s;
@@ -131,6 +134,7 @@ export class Swing{
   const h=HANDLING[this.kind],G=guard(this.aim,this.commit,this.chop),arm=solveArm(actor,G),f=arm.wrist.clone().sub(arm.elbow).normalize();
   // Late release: the wrist stays cocked while the arm speeds up, and opens as it slows down.
   const held={sweep:this.aim.sweep-this.vel.sweep*RELEASE,raise:this.aim.raise-this.vel.raise*RELEASE},rest=guard(held,this.commit,this.chop).blade;
+  if(this.cocked>.001)rest.lerp(this.cockBlade,this.cocked).normalize();
   if(!this.blade){this.blade=rest.clone();this.omega=V();this.edge=restEdge(rest,f);this.lastHand=arm.wrist.clone();this.lastRest=rest.clone();this.handVel=V();this.pull=V()}
   const vel=arm.wrist.clone().sub(this.lastHand).divideScalar(dt),accel=vel.clone().sub(this.handVel).divideScalar(dt).clampLength(0,170);
   this.handVel.copy(vel);this.lastHand.copy(arm.wrist);this.pull.lerp(accel,ease(90,dt));

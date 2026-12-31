@@ -1,6 +1,6 @@
 {
   "name": "medieval-combat-sandbox",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "description": "Iron Trial 3D physics combat laboratory",
@@ -8,7 +8,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node scripts/stamp-pages.mjs --check && node tests/v01.cjs && node tests/physics.mjs && node tests/swing.mjs",
+    "test": "node scripts/stamp-pages.mjs --check && node tests/v01.cjs && node tests/physics.mjs && node tests/swing.mjs && node tests/strike.mjs",
     "test:browser": "node tests/browser.mjs",
     "stamp:pages": "node scripts/stamp-pages.mjs"
   },

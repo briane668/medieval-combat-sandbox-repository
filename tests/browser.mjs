@@ -9,8 +9,22 @@ try {
  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.9',{timeout:30000});
+ await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.10',{timeout:30000});
  const state=()=>page.evaluate(()=>window.__iron.state());
+ // Default mode: each of the eight pulls winds up its own side, and letting go cuts once.
+ const wait=(f,arg)=>page.waitForFunction(f,arg,{timeout:15000});
+ assert.equal((await state()).mode,'directional');
+ for(const [id,dx,dy] of [['upRight',50,-50],['up',0,-60],['upLeft',-50,-50],['left',-60,0],['downLeft',-50,50],['down',0,60],['downRight',50,50],['right',60,0]]){
+  await page.keyboard.press('KeyR');await page.mouse.move(640,520);await page.mouse.down();await page.mouse.move(640+dx,520+dy,{steps:4});
+  await wait(id=>{const s=window.__iron.state();return s.phase==='wind'&&s.way===id&&s.charge>.2},id);
+  if(id==='upRight')await page.screenshot({path:'/tmp/iron-v10-wind.png'});
+  assert.equal((await state()).hits,0,'winding up never wounds');await page.mouse.up();
+  await wait(()=>window.__iron.state().phase==='ready');const s=await state();console.log(id,s.part,s.hp);assert.equal(s.hits,1,id+' cuts once');assert(s.gripError<.005);
+ }
+ await page.keyboard.press('KeyR');await page.mouse.move(640,520);await page.mouse.down();await page.mouse.move(700,460);await page.mouse.down({button:'right'});await page.mouse.up({button:'right'});await page.mouse.up();
+ await page.waitForTimeout(900);assert.equal((await state()).hits,0,'right button cancels');assert.equal((await state()).phase,'ready');
+ // Free mode, as before.
+ await page.keyboard.press('KeyV');assert.equal((await state()).mode,'free');await page.keyboard.press('KeyR');
  await page.waitForTimeout(120);let before=await state();assert.equal(before.parts,14);assert(before.gripError<.005);
  await page.screenshot({path:'/tmp/iron-v02-start.png'});
  // Drag from the elbow: the elbow, torso and weapon all answer.

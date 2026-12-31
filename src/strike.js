@@ -1,0 +1,75 @@
+import {LIMITS,READY} from './control.js';
+
+// Directional fighting: pull the mouse to wind up on that side, let go to cut through to the opposite side.
+// The whole cut is known when it starts, so it can be timed as one motion instead of chasing the mouse.
+const R=-LIMITS.sweep,L=LIMITS.sweep,H=LIMITS.high,B=LIMITS.low,M=(H+B)/2,D=.92; // D: diagonals stop short of the joint limits
+const way=(id,label,from,to,cock=null,weight=1)=>({id,label,cock,weight,from:{sweep:from[0],raise:from[1]},to:{sweep:to[0],raise:to[1]}});
+/** Counter-clockwise from the right, 45 degrees apart. `from` is the wind-up, `to` the follow-through.
+ * `cock`: blade direction (left, up, forward) held in the wind-up where the plain guard points too far ahead.
+ * `weight`: rising cuts take longer, they lift the weapon. */
+export const WAYS=[
+ way('right','右',[R,M+.1],[L,M]),way('upRight','右上',[R*D,H*D],[L*D,B*.8]),
+ way('up','上',[-.12,H],[.05,B]),way('upLeft','左上',[L*D,H*D],[R*D,B*.8]),
+ way('left','左',[L,M+.1],[R*.75,M],[.76,.30,-.58]),way('downLeft','左下',[L*D,B*.9],[R*.7,H*.6],[.62,-.35,-.70],1.1),
+ way('down','下',[-.95,B],[.15,H*.6],[-.25,-.45,-.86],1.3),way('downRight','右下',[R*D,B*.9],[L*.8,H*.7],[-.40,-.45,-.80],1.3)
+];
+/** Seconds. wind: shortest wind-up. slow/fast: length of a cut without and with full charge. */
+export const TEMPO={
+ sword:{wind:.20,slow:.46,fast:.36,charge:.60},
+ axe:{wind:.27,slow:.55,fast:.43,charge:.75},
+ mace:{wind:.31,slow:.61,fast:.48,charge:.85}
+};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),STEP=Math.PI/4,PULL=60,DEAD=14,STEER=.26;
+/** Progress of a cut: builds up, is fastest just past the middle, then runs out softly. */
+export function pace(t){const x=Math.pow(clamp(t,0,1),1.18);return x*x*x*(x*(x*6-15)+10)}
+
+export class Strike{
+ constructor(){this.way=1;this.reset()}
+ reset(kind='sword'){this.kind=kind;this.phase='ready';this.time=0;this.held=false;this.pull={x:0,y:0};this.steer={sweep:0,raise:0};this.charge=0;this.spent=false;this.stall=0}
+ get cutting(){return this.phase==='cut'}
+ /** Damage multiplier of a charged cut. */
+ get power(){return 1+.4*this.charge}
+ /** Only the driven part of the cut can wound, once. */
+ get sharp(){return this.cutting&&!this.spent&&this.t>.18&&this.t<.9}
+ press(){this.held=true;this.pull={x:0,y:0};if(!this.cutting)this.begin()}
+ begin(){this.phase='wind';this.time=0;this.charge=0}
+ release(){this.held=false}
+ cancel(){this.held=false;if(this.phase==='wind'){this.phase='ready';this.time=0}}
+ /** dx: towards the fighter's right, dy: up; screen pixels. */
+ drag(dx,dy){
+  if(this.cutting){ // small corrections while the weapon is on its way
+   this.steer.sweep=clamp(this.steer.sweep-dx*.0022,-STEER,STEER);this.steer.raise=clamp(this.steer.raise+dy*.0022,-STEER,STEER);
+  }
+  if(!this.held)return;
+  const p=this.pull;p.x+=dx;p.y+=dy;const n=Math.hypot(p.x,p.y);if(n>PULL){p.x*=PULL/n;p.y*=PULL/n}
+  if(n<DEAD)return;
+  const angle=Math.atan2(p.y,p.x),off=Math.atan2(Math.sin(angle-this.way*STEP),Math.cos(angle-this.way*STEP));
+  if(Math.abs(off)>STEP*.62)this.way=((Math.round(angle/STEP)%8)+8)%8; // a little stickiness between neighbours
+ }
+ impact(){this.spent=true;this.stall=.075}
+ /** @returns what the arm must do this step: {target, active, path?} */
+ step(aim,dt){
+  const w=WAYS[this.way],tempo=TEMPO[this.kind];this.time+=dt;
+  if(this.phase==='wind'){
+   this.charge=clamp((this.time-tempo.wind)/tempo.charge,0,1);
+   const gap=Math.hypot(aim.sweep-w.from.sweep,aim.raise-w.from.raise),near=gap<.30;
+   if(!this.held&&this.time>=tempo.wind&&(near||this.time>.7)){
+    this.phase='cut';this.time=this.t=0;this.spent=false;this.stall=0;this.steer={sweep:0,raise:0};
+    this.start={...aim};this.end=w.to;this.length=(tempo.slow+(tempo.fast-tempo.slow)*this.charge)*w.weight;
+   }else return {target:w.from,active:true,drive:WINDUP,cock:w.cock,hold:1-clamp(gap/1.1,0,1)};
+  }
+  if(this.cutting){
+   // Biting into a body slows the cut, then it drags through.
+   this.stall=Math.max(0,this.stall-dt);this.t+=dt/this.length*(this.stall>0?.18:this.spent?.8:1);
+   if(this.t<1){const now=this.at(this.t);return {target:this.at(this.t+.07/this.length),active:true,path:now,cock:w.cock,hold:1-clamp((pace(this.t)-.10)/.45,0,1)}}
+   this.phase='follow';this.time=0;this.rest=this.at(1);
+  }
+  if(this.phase==='follow'){
+   if(this.held)this.begin();else if(this.time>.10)this.phase='ready';
+   return {target:this.rest,active:true,drive:WINDUP};
+  }
+  return {target:READY,active:false};
+ }
+ at(t){const s=pace(t),bend=Math.sin(Math.PI*s),o={};for(const k of ['sweep','raise'])o[k]=this.start[k]+(this.end[k]-this.start[k])*s+this.steer[k]*bend;return o}
+}
+const WINDUP={freq:13,damp:1,accel:85};

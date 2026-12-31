@@ -21,12 +21,13 @@ try{
    return route.continue();
   });
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
-  try{await page.waitForFunction(()=>window.__iron?.version==='0.9',{},{timeout:45000})}catch(e){console.error('Page errors:',errors,await page.locator('#error').textContent().catch(()=>''));throw e}
+  try{await page.waitForFunction(()=>window.__iron?.version==='0.10',{},{timeout:45000})}catch(e){console.error('Page errors:',errors,await page.locator('#error').textContent().catch(()=>''));throw e}
   assert.equal((await page.evaluate(()=>window.__iron.state())).parts,14);
   assert(localModules.some(u=>u.pathname.endsWith('/control.js')),'control module must load');
   const stamps=new Set(localModules.map(u=>u.searchParams.get('v')));
   assert(!stamps.has(null)&&stamps.size===1,'all local modules must share the release cache key');
   console.log('PASS cache isolation:',localModules.length,'modules',Array.from(stamps)[0]);
+  await page.keyboard.press('KeyV');
   const before=await page.evaluate(()=>window.__iron.state()),[x,y]=before.armScreen;
   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-95,y,{steps:8});await page.waitForTimeout(350);
   for(let i=0;i<3;i++){await page.mouse.move(x+95,y,{steps:8});await page.waitForTimeout(300);await page.mouse.move(x-95,y,{steps:8});await page.waitForTimeout(300)}await page.mouse.up();
