@@ -1,36 +1,163 @@
 import * as T from 'three';
 import {bone,V} from './models.js';
+import {SCALE} from './castle/pose.js';
 import {WEAPONS} from './physics.js';
 
-// Shoulder joint controls, not an endpoint or wrist target. All weapons share these angles.
-export const READY={sweep:-.60,raise:-.90};
+// The mouse moves a point in a 2D "guard space" (sweep: right -> left, raise: low -> high).
+// Three layers turn that point into a swing:
+//   1. GUARDS   where hand, blade and elbow belong, interpolated between real sword guards
+//   2. arm      a sprung mass per weapon: it accelerates, carries through and settles
+//   3. blade    a pendulum driven by the hand: it lags on the way in and whips through
+// All local vectors are body space: +x is the character's LEFT, +y up, +z forward.
+export const READY={sweep:-.54,raise:.36};
 export const LIMITS={sweep:1.20,low:-1.36,high:1.02};
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const MID=(LIMITS.low+LIMITS.high)/2,HALF=(LIMITS.high-LIMITS.low)/2,UP=V(0,1,0),BONE=.29;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=(rate,dt)=>1-Math.exp(-rate*dt),smooth=T.MathUtils.smoothstep;
+
+/** freq/damp: arm spring. accel: strength limit. wrist: blade spring. lag: how much hand acceleration drags the blade. */
+export const HANDLING={
+ sword:{freq:15.5,damp:.86,accel:115,wrist:19,lag:1.15},
+ axe:{freq:13.5,damp:.84,accel:92,wrist:16.5,lag:1.3},
+ mace:{freq:12.5,damp:.82,accel:78,wrist:15.5,lag:1.4}
+};
+
+// [hand relative to the right shoulder, blade direction, elbow pole] (unscaled skeleton metres).
+const g=(hand,blade,pole)=>({hand:V(...hand),blade:V(...blade).normalize(),pole:V(...pole).normalize()});
+const GUARDS=[ // rows: low, middle, high; columns: right, centre, left
+ [g([-.21,-.46,-.10],[-.42,-.38,-.80],[-.5,.10,-.85]),g([.10,-.38,.36],[.08,-.48,.87],[-.75,-.55,-.35]),g([.36,-.38,.28],[.80,-.36,.28],[-.70,-.60,-.10])],
+ [g([-.30,-.08,.14],[-.75,.38,-.52],[-.45,-.75,-.45]),g([.09,-.05,.52],[.04,.24,.97],[-.65,-.75,-.10]),g([.38,-.08,.34],[.88,.26,-.10],[-.55,-.80,.05])],
+ [g([-.17,.15,.10],[-.22,.72,-.66],[-.85,-.45,.10]),g([.02,.44,.16],[-.10,.42,-.90],[-.80,.05,.60]),g([.33,.24,.32],[.62,.52,-.59],[-.55,-.50,.70])]
+];
+// A fast sideways swing with a raised arm is a high cut through the target, not a wave above the head.
+const HIGH_CUT=g([.09,.14,.51],[.04,.20,.98],[-.75,-.60,.15]);
+const weights=x=>[x*(x-1)/2,1-x*x,x*(x+1)/2];
+// A chop is drawn in to the centre line, where the target is, before the arm recovers to its own side.
+function guard(aim,commit=0,chop=0){
+ const u=clamp(aim.sweep/LIMITS.sweep,-1.12,1.12)*(1-.85*chop),v=clamp((aim.raise-MID)/HALF,-1.12,1.12),wu=weights(u),wv=weights(v);
+ const out={u,v,hand:V(),blade:V(),pole:V()};
+ for(const k of ['hand','blade','pole'])for(let r=0;r<3;r++)for(let c=0;c<3;c++){
+  const w=wv[r]*wu[c];
+  if(r===2&&c===1){out[k].addScaledVector(GUARDS[r][c][k],w*(1-commit)).addScaledVector(HIGH_CUT[k],w*commit)}
+  else out[k].addScaledVector(GUARDS[r][c][k],w);
+ }
+ out.blade.normalize();out.pole.normalize();return out;
+}
+
 export function dragAim(aim,dx,dy,units,bodyYaw,cameraQ,shift){
- const side=V(Math.cos(bodyYaw),0,-Math.sin(bodyYaw)),forward=V(Math.sin(bodyYaw),0,Math.cos(bodyYaw));
+ // Project the body axes on the screen, so the feel does not change with the camera angle.
  const right=V(1,0,0).applyQuaternion(cameraQ),up=V(0,1,0).applyQuaternion(cameraQ);
- const lateral=right.dot(side)*dx-(shift?0:up.dot(side)*dy);
- const depth=right.dot(forward)*dx-up.dot(forward)*dy;
- const gain=units*2.4;
+ const along=(x,z)=>{const d=V(x,0,z),a=d.dot(right),b=-d.dot(up),n=Math.hypot(a,b)||1;return (dx*a+dy*b)/n};
+ const lateral=shift?dx*Math.sign(right.dot(V(Math.cos(bodyYaw),0,-Math.sin(bodyYaw)))||1):along(Math.cos(bodyYaw),-Math.sin(bodyYaw));
+ const depth=along(Math.sin(bodyYaw),Math.cos(bodyYaw)),gain=units*2.1;
  aim.sweep=clamp(aim.sweep+lateral*gain,-LIMITS.sweep,LIMITS.sweep);
- // Backward drag winds up the entire arm. Shift gives independent elevation.
+ // Pulling back winds up, pushing at the enemy cuts down. Shift: plain up/down.
  aim.raise=clamp(aim.raise+(shift?-dy:-depth)*gain,LIMITS.low,LIMITS.high);
 }
-export function followAim(current,target,dt,active){
- const gain=1-Math.exp(-(active?40:15)*dt),speed=active?14:5;
- for(const k of ['sweep','raise'])current[k]+=clamp((target[k]-current[k])*gain,-speed*dt,speed*dt);
+
+/** Rotation whose +z is the bone and whose -y is the side the elbow folds towards (matches the limb meshes). */
+function limbFrame(dir,flex){
+ const z=dir.clone().normalize(),y=flex.clone().negate();y.addScaledVector(z,-y.dot(z));
+ if(y.lengthSq()<1e-8)y.set(0,1,0).addScaledVector(z,-z.y);y.normalize();
+ return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(V().crossVectors(y,z),y,z));
 }
+function twoBone(from,to,pole,l){
+ const D=to.clone().sub(from),d=clamp(D.length(),.12*l,1.985*l),dir=D.normalize(),p=pole.clone().addScaledVector(dir,-pole.dot(dir)).normalize();
+ const elbow=from.clone().addScaledVector(dir,d/2).addScaledVector(p,Math.sqrt(l*l-d*d/4));
+ return {elbow,wrist:from.clone().addScaledVector(dir,d),pole:p,flex:Math.PI-2*Math.asin(clamp(d/2/l,0,1))};
+}
+const unit=actor=>SCALE*actor.a.size;
+/** Arm in body space for a guard. The shoulder girdle rises and reaches with the arm. */
+function solveArm(actor,G){
+ const a=actor.a,Q=unit(actor),inv=-a.yaw;
+ const S=bone(a,4).sub(V(a.x,a.y,a.z)).applyAxisAngle(UP,inv);
+ S.addScaledVector(V(0,.045*smooth(G.v,.1,1),.03*(1-G.u*G.u)),Q);
+ return {S,...twoBone(S,G.hand.clone().multiplyScalar(Q).add(S),G.pole,BONE*Q)};
+}
+/** Cutting edge at rest: in line with the knuckles, i.e. the forearm seen across the blade. */
+function restEdge(blade,forearm){
+ const e=forearm.clone().add(V(0,-.35,0));e.addScaledVector(blade,-e.dot(blade));
+ if(e.lengthSq()<1e-6)e.set(0,0,1).addScaledVector(blade,-blade.z);return e.normalize();
+}
+function toWorld(actor,kind,arm,blade,edge){
+ const a=actor.a,yaw=new T.Quaternion().setFromAxisAngle(UP,a.yaw),at=p=>p.clone().applyQuaternion(yaw).add(V(a.x,a.y,a.z)),turn=d=>d.clone().applyQuaternion(yaw);
+ const y=blade.clone().normalize(),z=edge.clone().addScaledVector(y,-edge.dot(y)).normalize();
+ const q=yaw.clone().multiply(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(V().crossVectors(y,z),y,z)));
+ const shoulder=at(arm.S),elbow=at(arm.elbow),grip=at(arm.wrist),flexSide=turn(arm.pole).negate();
+ const upper=elbow.clone().sub(shoulder).normalize(),forearm=grip.clone().sub(elbow).normalize();
+ return {grip,q,arm:{shoulder,elbow,wrist:grip},upperQ:limbFrame(upper,flexSide),foreQ:limbFrame(forearm,flexSide),forearm,flex:arm.flex,
+  end:grip.clone().add(V(...WEAPONS[kind].end).applyQuaternion(q))};
+}
+/** Resting pose for an aim, without any momentum. */
 export function weaponPose(actor,kind,aim){
- const a=actor.a,S=bone(a,4),E=bone(a,6),H=bone(a,8);
- const l1=S.distanceTo(E),l2=E.distanceTo(H);
- const sweep=clamp(aim.sweep,-LIMITS.sweep,LIMITS.sweep),raise=clamp(aim.raise,LIMITS.low,LIMITS.high);
- // Forward kinematics: yaw/pitch the shoulder; a small upper-arm twist follows
- // the swing. The elbow is a single hinge with a modest bend during wind-up.
- const upperQ=new T.Quaternion().setFromEuler(new T.Euler(-raise,a.yaw+sweep,-sweep*.32,'YXZ'));
- const flex=.14+.40*T.MathUtils.smoothstep(raise,-.60,.80);
- const elbow=S.clone().add(V(0,0,l1).applyQuaternion(upperQ));
- const q=upperQ.clone().multiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),-flex));
- const forearm=V(0,0,1).applyQuaternion(q),grip=elbow.clone().addScaledVector(forearm,l2);
- // Same fixed forward grip as V0.7. No independently steered hand or blade.
- return {grip,q,upperQ,arm:{elbow,wrist:grip},forearm,flex,end:grip.clone().add(V(...WEAPONS[kind].end).applyQuaternion(q))};
+ const G=guard(aim),arm=solveArm(actor,G),f=arm.wrist.clone().sub(arm.elbow).normalize();
+ return toWorld(actor,kind,arm,G.blade,restEdge(G.blade,f));
 }
+
+/** Call body() -> actor.pose() -> arm() once per fixed step. */
+export class Swing{
+ constructor(){this.kind='sword';this.reset()}
+ reset(kind=this.kind){
+  this.kind=kind;this.aim={...READY};this.vel={sweep:0,raise:0};this.commit=this.chop=0;this.numb=0;
+  this.twist=this.lean=null;this.blade=this.lastHand=this.lastRest=null;
+ }
+ /** A body was struck: the weapon bites, loses speed, and the arm needs a moment to drive again. */
+ impact(){this.vel.sweep*=.35;this.vel.raise*=.35;this.omega?.multiplyScalar(.3);this.numb=.09}
+ /** Advance the arm, and lead with hips and torso. */
+ body(actor,target,active,dt){
+  const h=HANDLING[this.kind],n=8,s=dt/n;this.numb=Math.max(0,this.numb-dt);
+  const drive=this.numb>0?.35:1,freq=(active?h.freq:9.5)*drive,damp=active?h.damp:1,limit=(active?h.accel:60)*drive;
+  for(let i=0;i<n;i++){
+   let ax=freq*freq*(target.sweep-this.aim.sweep)-2*damp*freq*this.vel.sweep,ay=freq*freq*(target.raise-this.aim.raise)-2*damp*freq*this.vel.raise;
+   // Muscles brake a swing harder than they can start one, so it settles instead of hitting a wall.
+   const braking=ax*this.vel.sweep+ay*this.vel.raise<0,k=Math.min(1,limit*(braking?1.9:1)/(Math.hypot(ax,ay*1.6)||1));this.vel.sweep+=ax*k*s;this.vel.raise+=ay*k*s;
+   this.aim.sweep+=this.vel.sweep*s;this.aim.raise+=this.vel.raise*s;
+  }
+  for(const [k,lo,hi] of [['sweep',-LIMITS.sweep*1.12,LIMITS.sweep*1.12],['raise',LIMITS.low-.14,LIMITS.high+.14]])
+   if(this.aim[k]<lo||this.aim[k]>hi){this.aim[k]=clamp(this.aim[k],lo,hi);this.vel[k]=0}
+  this.commit+=(smooth(Math.abs(this.vel.sweep),2,8)-this.commit)*ease(24,dt);
+  const speed=Math.hypot(this.vel.sweep,this.vel.raise)||1,down=Math.max(0,-this.vel.raise),chop=smooth(down,1.5,6)*(down/speed)**2;
+  this.chop+=(chop-this.chop)*ease(chop>this.chop?30:7,dt);
+  // Hips and torso answer the intention, the arm follows: that order is what reads as effort.
+  const u=(target.sweep*.75+this.aim.sweep*.25)/LIMITS.sweep,v=((target.raise*.6+this.aim.raise*.4)-MID)/HALF;
+  const sink=.10+.10*smooth(-v,.1,1),twist=-u*.46,lean=.05-.09*v+.07*Math.max(0,1-u*u)*(1-Math.abs(v)),r=ease(active?17:7,dt);
+  if(this.twist===null){this.twist=this.twistSoft=twist;this.lean=this.leanSoft=lean;this.crouch=this.crouchSoft=sink}
+  this.twistSoft+=(twist-this.twistSoft)*ease(active?45:14,dt);this.twist+=(this.twistSoft-this.twist)*r*1.3;
+  this.leanSoft+=(lean-this.leanSoft)*ease(active?45:14,dt);this.lean+=(this.leanSoft-this.lean)*r;
+  this.crouchSoft+=(sink-this.crouchSoft)*ease(18,dt);this.crouch+=(this.crouchSoft-this.crouch)*ease(12,dt);
+  Object.assign(actor.a,{aimTwist:this.twist,lean:this.lean,crouch:this.crouch,stance:1});
+ }
+ /** Place both arms, then let the blade swing from the moving hand. */
+ arm(actor,dt){
+  const h=HANDLING[this.kind],G=guard(this.aim,this.commit,this.chop),arm=solveArm(actor,G),f=arm.wrist.clone().sub(arm.elbow).normalize();
+  // Late release: the wrist stays cocked while the arm speeds up, and opens as it slows down.
+  const held={sweep:this.aim.sweep-this.vel.sweep*RELEASE,raise:this.aim.raise-this.vel.raise*RELEASE},rest=guard(held,this.commit,this.chop).blade;
+  if(!this.blade){this.blade=rest.clone();this.omega=V();this.edge=restEdge(rest,f);this.lastHand=arm.wrist.clone();this.lastRest=rest.clone();this.handVel=V();this.pull=V()}
+  const vel=arm.wrist.clone().sub(this.lastHand).divideScalar(dt),accel=vel.clone().sub(this.handVel).divideScalar(dt).clampLength(0,170);
+  this.handVel.copy(vel);this.lastHand.copy(arm.wrist);this.pull.lerp(accel,ease(90,dt));
+  const restSpin=V().crossVectors(this.lastRest,rest).divideScalar(dt).clampLength(0,40),n=4,s=dt/n,k=h.wrist*h.wrist;
+  for(let i=0;i<n;i++){
+   const goal=this.lastRest.clone().lerp(rest,(i+1)/n).normalize(),b=this.blade;
+   const torque=V().crossVectors(b,goal).multiplyScalar(k).addScaledVector(restSpin.clone().sub(this.omega),2*.72*h.wrist).add(V().crossVectors(b,this.pull).multiplyScalar(-h.lag));
+   torque.addScaledVector(b,-torque.dot(b));this.omega.addScaledVector(torque,s);this.omega.addScaledVector(b,-this.omega.dot(b));
+   const w=this.omega.length();if(w>1e-7){const r=new T.Quaternion().setFromAxisAngle(this.omega.clone().divideScalar(w),w*s);b.applyQuaternion(r).normalize();this.edge.applyQuaternion(r)}
+   // The wrist only bends so far away from the guard.
+   const off=b.angleTo(goal);if(off>WRIST){const axis=V().crossVectors(goal,b).normalize();b.copy(goal).applyAxisAngle(axis,WRIST);const out=this.omega.dot(axis)-restSpin.dot(axis);if(out>0)this.omega.addScaledVector(axis,-out)}
+  }
+  this.lastRest.copy(rest);
+  // Roll the grip so the edge leads the cut; at rest it lines up with the knuckles.
+  const b=this.blade,e=this.edge,path=V().crossVectors(this.omega,b).multiplyScalar(WEAPONS[this.kind].length*.7).add(vel);path.addScaledVector(b,-path.dot(b));
+  const speed=path.length(),want=restEdge(b,f);if(speed>1e-4)want.addScaledVector(path.divideScalar(speed),2.2*smooth(speed,1.5,6));
+  want.addScaledVector(b,-want.dot(b));e.addScaledVector(b,-e.dot(b)).normalize();
+  if(want.lengthSq()>1e-4){const roll=Math.atan2(V().crossVectors(e,want).dot(b),e.dot(want));e.applyAxisAngle(b,clamp(roll*ease(26,dt),-28*dt,28*dt))}
+  this.offHand(actor,G);
+  return toWorld(actor,this.kind,arm,b,e);
+ }
+ /** The free arm guards the chest and counterbalances the swing. */
+ offHand(actor,G){
+  const a=actor.a,Q=unit(actor),yaw=new T.Quaternion().setFromAxisAngle(UP,a.yaw),S=bone(a,3);
+  const hand=V(.05+.09*G.u,-.22-.05*G.v,.27-.17*G.u).multiplyScalar(Q).applyQuaternion(yaw).add(S);
+  const s=twoBone(S,hand,V(.75,-.6,-.3).applyQuaternion(yaw),BONE*Q);
+  a.j.set(s.elbow.toArray(),15);a.j.set(s.wrist.toArray(),21);
+ }
+}
+const WRIST=.80,RELEASE=.034;

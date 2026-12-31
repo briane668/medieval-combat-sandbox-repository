@@ -10,7 +10,8 @@ const at=(g,x,y,z,rx=0,ry=0,rz=0)=>g.rotateX(rx).rotateY(ry).rotateZ(rz).transla
 const box=(w,h,d,x=0,y=0,z=0)=>new T.BoxGeometry(w,h,d).translate(x,y,z);
 const lathe=(P,n=10)=>new T.LatheGeometry(P.map(([r,y])=>new T.Vector2(r,y)),n);
 const helpers={merge,at,box,lathe,paint,tint:(g,h)=>paint(g,()=>C(h))};
-export function buildParts(){return {...figureParts(helpers),...arsenalParts(helpers),...armourParts(helpers)}}
+/** Every held weapon cuts towards local +z; the imported longsword is modelled with its edges on x. */
+export function buildParts(){const P={...figureParts(helpers),...arsenalParts(helpers),...armourParts(helpers)};P.swordLong.rotateY(Math.PI/2);return P}
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const UP=V(0,1,0),GRIP_FRAME=new T.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2);
 export function bone(a,i){return V(a.j[i*3],a.j[i*3+1],a.j[i*3+2])}
@@ -31,7 +32,7 @@ export function makeActor(scene,parts,orc=false){
     add('f_thigh',9+side,11+side,cloth);add('f_shin',11+side,13+side,cloth);add('f_foot',13+side,13+side,white,true);
     if(!orc){add('rarm',3+side,5+side,armorMat);add('rfore',5+side,7+side,armorMat);add('rthigh',9+side,11+side,armorMat);add('rshin',11+side,13+side,armorMat)}
   }
-  return {a,group,meshes,pose(){pose(a)},draw(handQ,upperQ){let q=SCALE*a.size;for(let o of meshes){const A=bone(a,o.i),B=bone(a,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.rotation.set(0,a.yaw,0);if(o.key==='f_handR'&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);}else {setBone(o.m,A,B,q);if(o.i===4&&o.j===6&&upperQ)o.m.quaternion.copy(upperQ).multiply(GRIP_FRAME);if(o.i===6&&o.j===8&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);if(o.i===0&&o.j===1)o.m.quaternion.multiply(new T.Quaternion().setFromAxisAngle(UP,a.yaw+(a.aimTwist||0)));}}}};
+  return {a,group,meshes,pose(){pose(a)},draw(handQ,upperQ,foreQ=handQ){let q=SCALE*a.size;for(let o of meshes){const A=bone(a,o.i),B=bone(a,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.rotation.set(0,a.yaw,0);if(o.key==='f_handR'&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);}else {setBone(o.m,A,B,q);if(o.i===4&&o.j===6&&upperQ)o.m.quaternion.copy(upperQ).multiply(GRIP_FRAME);if(o.i===6&&o.j===8&&foreQ)o.m.quaternion.copy(foreQ).multiply(GRIP_FRAME);if(o.i===0&&o.j===1)o.m.quaternion.multiply(new T.Quaternion().setFromAxisAngle(UP,a.yaw-(a.aimTwist||0)));}}}};
 }
 /** Pure two-bone IK; a fixed elbow pole is supplied for held-weapon poses. */
 export function armSolution(actor,hand,preferredPole){
@@ -46,6 +47,6 @@ export function armSolution(actor,hand,preferredPole){
  return {elbow:S.clone().addScaledVector(dir,u).addScaledVector(pole,h),wrist:S.clone().addScaledVector(dir,d)};
 }
 export function applyArm(actor,arm){
- actor.a.j.set(arm.elbow.toArray(),6*3);actor.a.j.set(arm.wrist.toArray(),8*3);return arm.wrist;
+ if(arm.shoulder)actor.a.j.set(arm.shoulder.toArray(),4*3);actor.a.j.set(arm.elbow.toArray(),6*3);actor.a.j.set(arm.wrist.toArray(),8*3);return arm.wrist;
 }
 export function solveArm(actor,hand){return applyArm(actor,armSolution(actor,hand))}

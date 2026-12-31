@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as T from 'three';
 export const V=(...a)=>new T.Vector3(...a), Q=(q)=>new T.Quaternion(q.x,q.y,q.z,q.w);
 export const WEAPONS={
- sword:{key:'swordLong',end:[0,1.02,0],length:1.02,mass:1.45,stiff:14,rotate:13,shape:[{half:[.031,.45,.017],at:[0,.55,0]}]},
+ sword:{key:'swordLong',end:[0,1.02,0],length:1.02,mass:1.45,stiff:14,rotate:13,shape:[{half:[.017,.45,.031],at:[0,.55,0]}]},
  axe:{key:'axeBeard',end:[0,.69,.17],length:.75,mass:2.2,stiff:11,rotate:10,shape:[{half:[.027,.13,.11],at:[0,.65,.085]},{half:[.018,.30,.018],at:[0,.35,0]}]},
  mace:{key:'maceFlange',end:[0,.60,0],length:.62,mass:3,stiff:9,rotate:8,shape:[{half:[.06,.10,.06],at:[0,.53,0]}]}
 };
@@ -16,10 +16,12 @@ export const PARTS=[
  ['shinL','左小腿',11,13,.07,.65],['shinR','右小腿',12,14,.07,.65],
  ['footL','左腳',13,13,.07,.52],['footR','右腳',14,14,.07,.52]
 ];
-export async function initPhysics(){await RAPIER.init();return new LabPhysics()}
+// Initialise once: a second init swaps the WASM memory underneath existing worlds.
+let ready;
+export async function initPhysics(){await (ready??=RAPIER.init());return new LabPhysics()}
 export function partTransform(j,part,scale=1){const [id,label,i,k,r,mul]=part,A=V(j[i*3],j[i*3+1],j[i*3+2]),B=V(j[k*3],j[k*3+1],j[k*3+2]),D=B.clone().sub(A);
 return {id,label,center:A.clone().add(B).multiplyScalar(.5),rotation:D.lengthSq()>1e-9?new T.Quaternion().setFromUnitVectors(UP,D.clone().normalize()):new T.Quaternion(),half:D.length()/2,r:r*scale,mul};}
-export function damageFor(speed,mass,mul){return Math.round(clamp(speed*speed*mass*.22*mul,3,42))}
+export function damageFor(speed,mass,mul){return Math.round(clamp(speed*speed*mass*.04*mul,3,42))}
 export class LabPhysics{
  constructor(){this.world=new RAPIER.World({x:0,y:0,z:0});this.world.timestep=1/120;this.queue=new RAPIER.EventQueue(true);this.parts=new Map;this.weaponColliders=new Set;this.weapon=null;this.kind='sword';this.contacts=new Set;this.cooldown=0;this.hp=100;this.hits=0;this.lastHit=null;this.tipSpeed=0;}
  makeTarget(j,scale){for(const p of this.parts.values())this.world.removeRigidBody(p.body);this.parts.clear();
