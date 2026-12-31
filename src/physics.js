@@ -2,9 +2,9 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as T from 'three';
 export const V=(...a)=>new T.Vector3(...a), Q=(q)=>new T.Quaternion(q.x,q.y,q.z,q.w);
 export const WEAPONS={
- sword:{key:'swordLong',length:1.02,mass:1.45,stiff:14,rotate:13,shape:[{half:[.031,.45,.017],at:[0,.55,0]}]},
- axe:{key:'axeBeard',length:.75,mass:2.2,stiff:11,rotate:10,shape:[{half:[.027,.13,.11],at:[0,.65,.085]},{half:[.018,.30,.018],at:[0,.35,0]}]},
- mace:{key:'maceFlange',length:.62,mass:3,stiff:9,rotate:8,shape:[{half:[.06,.10,.06],at:[0,.53,0]}]}
+ sword:{key:'swordLong',tail:-.16,length:1.02,mass:1.45,stiff:14,rotate:13,shape:[{half:[.031,.45,.017],at:[0,.55,0]}]},
+ axe:{key:'axeBeard',tail:-.10,length:.75,mass:2.2,stiff:11,rotate:10,shape:[{half:[.027,.13,.11],at:[0,.65,.085]},{half:[.018,.30,.018],at:[0,.35,0]}]},
+ mace:{key:'maceFlange',tail:-.10,length:.62,mass:3,stiff:9,rotate:8,shape:[{half:[.06,.10,.06],at:[0,.53,0]}]}
 };
 const UP=V(0,1,0), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const PARTS=[
@@ -26,9 +26,32 @@ export class LabPhysics{
  for(const spec of PARTS){const t=partTransform(j,spec,scale),body=this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(...t.center.toArray()).setRotation(t.rotation));
  let desc=t.half>0?RAPIER.ColliderDesc.capsule(t.half,t.r):RAPIER.ColliderDesc.ball(t.r);let col=this.world.createCollider(desc.setFriction(.6).setRestitution(.08).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),body);this.parts.set(col.handle,{...t,body,col,spec});}}
  updateTarget(j,scale){for(const p of this.parts.values()){let t=partTransform(j,p.spec,scale);p.body.setNextKinematicTranslation(t.center);p.body.setNextKinematicRotation(t.rotation);Object.assign(p,t)}}
- makeWeapon(kind,position,rotation){if(this.weapon)this.world.removeRigidBody(this.weapon);this.kind=kind;this.weaponColliders.clear();this.contacts.clear();this.cooldown=.15;this.lastTip=null;const w=WEAPONS[kind];
+ makeWeapon(kind,position,rotation,tailControl=false){if(this.anchor){this.world.removeRigidBody(this.anchor);this.anchor=null;}if(this.weapon)this.world.removeRigidBody(this.weapon);this.kind=kind;this.weaponColliders.clear();this.contacts.clear();this.cooldown=.15;this.lastTip=null;const w=WEAPONS[kind];
  this.weapon=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(...position.toArray()).setRotation(rotation).setGravityScale(0).setCcdEnabled(true).setLinearDamping(2).setAngularDamping(2).setCanSleep(false));
  for(const box of w.shape){let desc=RAPIER.ColliderDesc.cuboid(...box.half).setTranslation(...box.at).setMass(w.mass/w.shape.length).setRestitution(.12).setFriction(.4).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);let c=this.world.createCollider(desc,this.weapon);this.weaponColliders.add(c.handle);}
+ if(tailControl){
+  const tail=position.clone().add(V(0,w.tail,0).applyQuaternion(rotation));
+  this.anchor=this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(...tail.toArray()));
+  this.world.createImpulseJoint(RAPIER.JointData.spherical(V(),V(0,w.tail,0)),this.anchor,this.weapon,true);
+ }
+ }
+ tailPoint(){let b=this.weapon;return V(b.translation().x,b.translation().y,b.translation().z).add(V(0,WEAPONS[this.kind].tail,0).applyQuaternion(Q(b.rotation())))}
+ /** The cursor pulls the hilt's real rear endpoint via a spherical joint. No active angle servo. */
+ stepTail(target,restRotation,active,dt=1/120){
+  if(!this.anchor||!this.weapon)throw new Error('Tail control needs an anchor');
+  const w=WEAPONS[this.kind],b=this.weapon,q=Q(b.rotation()),p=this.anchor.translation(),a=V(p.x,p.y,p.z);
+  this.cooldown=Math.max(0,this.cooldown-dt);
+  const maxSpeed=active?4.5:2.8;
+  const delta=target.clone().sub(a).multiplyScalar(1-Math.exp(-(active?25:13)*dt)).clampLength(0,maxSpeed*dt);
+  this.anchor.setNextKinematicTranslation(a.add(delta));
+  b.setAngularDamping(active?2.7:5.2);
+  // Return gently to a usable ready stance only after release. While held the joint is free to swing in 3D.
+  if(!active){let err=restRotation.clone().multiply(q.clone().invert()).normalize();if(err.w<0)err.set(-err.x,-err.y,-err.z,-err.w);const theta=2*Math.acos(clamp(err.w,-1,1)),s=Math.sqrt(Math.max(0,1-err.w*err.w));let axis=s<1e-5?V():V(err.x/s,err.y/s,err.z/s);let desired=axis.multiplyScalar(theta*5).clampLength(0,5),av=b.angvel();b.setAngvel(V(av.x,av.y,av.z).lerp(desired,1-Math.exp(-6*dt)),true);}
+  // Measure contact speed using actual COM and angular velocity, not cursor speed.
+  const lv=b.linvel(),av=b.angvel(),com=b.worldCom(),pos=b.translation();
+  const tip=V(0,w.length,0).applyQuaternion(q).add(V(pos.x,pos.y,pos.z));
+  const speed=V(lv.x,lv.y,lv.z).add(V(av.x,av.y,av.z).cross(tip.sub(V(com.x,com.y,com.z)))).length();
+  this.tipSpeed=speed;return this.advance(active,speed,dt);
  }
  reset(){this.hp=100;this.hits=0;this.lastHit=null;this.tipSpeed=0;this.cooldown=.15;this.contacts.clear();this.lastTip=null;}
  step(grip,rotation,active,dt=1/120){this.cooldown=Math.max(0,this.cooldown-dt);const w=WEAPONS[this.kind],b=this.weapon;if(!b)return null;
@@ -39,7 +62,9 @@ export class LabPhysics{
  let err=rotation.clone().multiply(q.clone().invert()).normalize();if(err.w<0)err.set(-err.x,-err.y,-err.z,-err.w);let theta=2*Math.acos(clamp(err.w,-1,1)),s=Math.sqrt(Math.max(0,1-err.w*err.w));let axis=s<.00001?V(0,0,0):V(err.x/s,err.y/s,err.z/s);
  let omega=axis.multiplyScalar(theta*w.rotate).clampLength(0,15);av.lerp(omega,1-Math.exp(-12*dt));b.setAngvel(av,true);
  let tip=V(0,w.length,0).applyQuaternion(q).add(position),speed=lv.clone().add(av.clone().cross(V(0,w.length,0).applyQuaternion(q))).length();this.tipSpeed=speed;
- this.world.timestep=dt;this.world.step(this.queue);
+ return this.advance(active,speed,dt);
+ }
+ advance(active,speed,dt){const w=WEAPONS[this.kind];this.world.timestep=dt;this.world.step(this.queue);
  let began=[];this.queue.drainCollisionEvents((a,b,started)=>{let part=this.weaponColliders.has(a)?this.parts.get(b):this.weaponColliders.has(b)?this.parts.get(a):null;if(!part)return;let key=a+':'+b;if(started){this.contacts.add(key);began.push(part)}else this.contacts.delete(key)});
  if(active&&this.hp>0&&this.cooldown<=0&&speed>1.25&&began.length){let part=began[0],d=damageFor(speed,w.mass,part.mul);this.hp=Math.max(0,this.hp-d);this.hits++;this.cooldown=.22;this.lastHit={id:part.id,label:part.label,damage:d,point:part.center.clone(),speed};return this.lastHit}
  return null;

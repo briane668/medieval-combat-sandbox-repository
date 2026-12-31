@@ -1,4 +1,4 @@
-# Iron Trial — Medieval Combat Sandbox V0.2
+# Iron Trial — Medieval Combat Sandbox V0.3
 
 獨立的三維近戰實驗場；Castle Builder 完整保留、不修改。目標是先驗證武器三維操控和命中部位，暫不做完整遊戲。
 
@@ -11,16 +11,16 @@ npm ci
 npm run dev
 ```
 
-瀏覽器開啟終端顯示的本機 URL（預設 http://localhost:5173）。V0.2 使用 ES modules + WebAssembly，**不能像 V0.1 一樣直接雙擊 index.html**。
+瀏覽器開啟終端顯示的本機 URL（預設 http://localhost:5173）。V0.3 使用 ES modules + WebAssembly，**不能像 V0.1 一樣直接雙擊 index.html**。
 如需發佈：`npm run build`，將 dist 放在靜態 HTTP 伺服器。舊版仍可直接打開 `public/legacy/v0.1.html` 或在新版點 V0.1。
 
 ## 操作
 
 - WASD / 方向鍵移動，角色自動朝向靜止獸人；保持適當距離。
-- 按住滑鼠左鍵並拖曳：左右控制武器水平角（yaw），上下控制武器仰俯角（pitch）。武器有跟隨慣性，不是固定動畫。按住時才會計算傷害。
-- 放開左鍵後保持目前武器姿態；再次拖曳從該角度繼續。
+- 按住滑鼠左鍵並拖曳：以武器的實際尾端作為拖動點，拖曳位移對應攝影機平面，武器由 Rapier 球形關節與慣性自由旋轉，沒有主動角度控制。金色小球是實際尾端，空心圓是目標握點。按住 Shift 上下拖曳可直接調整世界 Y 高度。按住時才會計算傷害。
+- 放開左鍵後以低速回到備戰姿勢；再次拖曳從目前實際尾端開始，避免瞬間跳躍。
 - 1/2/3 切換長劍、戰斧、鋼錘；R 重置。
-- C 切換 collider debug：綠色是獸人部位碰撞體，黃色是武器碰撞體，淡黃色線是目標姿態。
+- C 切換 collider debug：綠色是獸人部位碰撞體，黃色是武器碰撞體，淡黃色線連接實際尾端與目標拖曳點。
 - 左下方滑桿調整俯視角 25°–85°；滾輪縮放。
 
 ## 架構及移植
@@ -28,9 +28,9 @@ npm run dev
 - Three.js 0.180.0 負責渲染；Rapier 0.19.3 WASM 負責真正的三維剛體碰撞，固定 120Hz 物理更新、武器 CCD。
 - `src/castle/` 從原專案讀取的 figure、horrors、arsenal、armour、pose、span、moves、weapon 模組，將本地 Three.js import 換成 npm 套件。來源： https://github.com/briane668/castle-builder 。保留原本生成式網格、人形關節命名、武器與盔甲，並以 `models.js` 轉接 Three.js Mesh；不依賴守城遊戲的經濟、地形或 AI。
 - `models.js`：原 15 關節骨架與兩段式手臂 IK（跟隨實際武器握點並限制可及距離）。
-- `physics.js`：14 個身體碰撞體跟隨骨架；武器為 dynamic 剛體，使用有速度上限的跟隨控制器，開啟 CCD。目標是 kinematic 身體，並非可自由推倒的全身 Ragdoll。由 Rapier contact event 判定部位，依碰撞時武器速度和質量轉成遊戲化 HP。
+- `physics.js`：14 個身體碰撞體跟隨骨架；武器為 dynamic 剛體，使用具速度上限的 kinematic 握點 + spherical impulse joint，開啟 CCD。目標是 kinematic 身體，並非可自由推倒的全身 Ragdoll。由 Rapier contact event 判定部位，依碰撞時武器速度和質量轉成遊戲化 HP。
 - `main.js`：控制、攝影機、碰撞除錯、HP、簡單受擊姿勢／倒地。無敵人 AI、音效或完整盾牌/武器互撞。
-- 武器和身體 collider 近似模型外型；使用有限的控制器追蹤而非完美的手部約束，極端大動作時可能有短暫的握點偏差。傷害規則與真實人體傷害無關。
+- 武器和身體 collider 近似模型外型；使用有限的握點速度及手臂可及距離，極端大動作時可能有短暫的握點偏差。傷害規則與真實人體傷害無關。
 
 ## 驗證
 
@@ -51,3 +51,5 @@ npm run test:browser
 若 Pages 的來源為 Deploy from a branch / main / (root)，無須先執行 Vite build。根頁面使用相對路徑與瀏覽器 import map，從 repository 自帶的 vendor/ 載入固定版本 Three.js 及 Rapier WASM 相容模組，不依賴 CDN。一般本機開發與正式 Vite build 仍使用 npm lockfile 依賴。也可以改採 GitHub Actions 建置後部署 dist。
 
 靜態 Pages 驗證：`node tests/pages.mjs` 或 `node tests/pages.mjs https://briane668.github.io/medieval-combat-sandbox-repository/`。
+
+V0.3 控制改版：先驗證尾端拖曳根本操作，不新增 AI、美術或傷害平衡。原本的角度控制保留於舊 commit。不同武器目前沿用既有質量；速度、阻尼與操控手感尚需遊玩調整。

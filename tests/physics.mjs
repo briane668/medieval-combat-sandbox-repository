@@ -36,3 +36,11 @@ async function aimedPass(id){
 const high=await aimedPass('head'),low=await aimedPass('shinL');
 assert.equal(high,'head');assert(low.startsWith('shin')||low.startsWith('foot'),'low pass: '+low);
 console.log('PASS independent high/low collision:',high,low);
+// V0.3: position the actual rear endpoint with a spherical joint. A lateral motion
+// must translate that endpoint and rotate the free weapon, with no desired rotation passed while active.
+const tailLab=await initPhysics();tailLab.makeWeapon('sword',V(0,1.4,0),q,true);const tailStart=tailLab.tailPoint(),goal=tailStart.clone().add(V(.55,0,0));
+for(let i=0;i<45;i++)tailLab.stepTail(goal,q,true);
+assert(tailLab.tailPoint().distanceTo(goal)<.09,'tail follows controlled cursor joint');
+const rotated=Qfor(tailLab.weapon.rotation());assert(Math.abs(rotated.dot(q))<.998,'weapon orientation emerges from movement');
+function Qfor(r){return new T.Quaternion(r.x,r.y,r.z,r.w)}
+console.log('PASS tail joint tracks desired point and free weapon rotation.');
