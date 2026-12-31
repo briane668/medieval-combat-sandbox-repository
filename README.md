@@ -48,6 +48,6 @@ npm run test:browser
 
 網站： https://briane668.github.io/medieval-combat-sandbox-repository/
 
-若 Pages 的來源為 Deploy from a branch / main / (root)，無須先執行 Vite build。根頁面使用相對路徑與瀏覽器 import map，從 jsDelivr 載入固定版本的 Three.js 及 Rapier WASM 相容模組；這個部署方式需要網路能存取 CDN。一般本機開發與正式 Vite build 仍使用 npm lockfile 依賴。也可以改採 GitHub Actions 建置後部署 dist（可完全自含，無須 CDN）。
+若 Pages 的來源為 Deploy from a branch / main / (root)，無須先執行 Vite build。根頁面使用相對路徑與瀏覽器 import map，從 repository 自帶的 vendor/ 載入固定版本 Three.js 及 Rapier WASM 相容模組，不依賴 CDN。一般本機開發與正式 Vite build 仍使用 npm lockfile 依賴。也可以改採 GitHub Actions 建置後部署 dist。
 
 靜態 Pages 驗證：`node tests/pages.mjs` 或 `node tests/pages.mjs https://briane668.github.io/medieval-combat-sandbox-repository/`。

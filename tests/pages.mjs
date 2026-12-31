@@ -15,6 +15,6 @@ try{
   assert.equal((await page.evaluate(()=>window.__iron.state())).parts,14);
   await page.mouse.move(720,430);await page.mouse.down();await page.mouse.move(460,430,{steps:12});await page.waitForTimeout(700);await page.mouse.move(740,430,{steps:12});await page.waitForTimeout(700);await page.mouse.up();
   const state=await page.evaluate(()=>window.__iron.state());assert(state.hp<100,'Pages game must respond to mouse hits');
-  console.log('PASS static Pages path, CDN modules, WASM, WebGL, mouse hit:',state.hp,'HP',state.part);
+  console.log('PASS static Pages path, vendored modules, WASM, WebGL, mouse hit:',state.hp,'HP',state.part);
   assert.deepEqual(errors,[]);
 }finally{if(browser)await browser.close();if(server)server.kill()}
