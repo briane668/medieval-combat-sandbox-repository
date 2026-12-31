@@ -50,7 +50,8 @@ for(const kind of Object.keys(WEAPONS)){
     assert(error<.002,kind+' wrist must stay attached');
     assert(lab.endPoint().distanceTo(pose.end)<.003,kind+' physical end and visual end agree');
     const f=V(Math.sin(a.a.yaw),0,Math.cos(a.a.yaw));
-    assert(pose.end.clone().sub(pose.grip).dot(f)>0,kind+' blade stays forward');
+    const backward=pose.end.clone().sub(pose.grip).dot(f)<-1e-5;
+    if(backward){assert(aim.pitch>Math.PI/2-.001);assert(pose.end.y>bone(a.a,2).y,kind+' rear motion must stay above head');}
    }
   }
  }
@@ -69,3 +70,24 @@ for(let i=0;i<25;i++)held.stepControlled(start,q,false);
 for(let i=1;i<=15;i++)held.stepControlled(start.clone().lerp(finish,i/15),q,true);
 assert(held.hp<100,'fast constrained sweep must collide');
 console.log('PASS held weapon, fast sweep, symmetric tracking, immediate reversal; max wrist error',maxError,'HP',held.hp);
+
+// Locomotion does not drag or rotate the weapon relative to the held stance.
+for(const kind of Object.keys(WEAPONS)){
+ const a=makeActor(scene,parts,false);Object.assign(a.a,{yaw:Math.PI,stableCombat:true,x:.4,z:1.3});a.pose();
+ const wind={yaw:-.35,pitch:LIMITS.high},p=weaponPose(a,kind,wind);
+ const delta=V(.42,0,-.27);Object.assign(a.a,{x:a.a.x+delta.x,z:a.a.z+delta.z,mv:1,phase:4.5,t:2.4});a.pose();
+ const moved=weaponPose(a,kind,wind);
+ assert(moved.end.clone().sub(p.end).distanceTo(delta)<.002,kind+' end follows translation');
+ assert(moved.grip.clone().sub(p.grip).distanceTo(delta)<.002,kind+' grip follows translation');
+ assert(moved.q.angleTo(p.q)<.001);
+ assert(p.end.y>bone(a.a,2).y+.1,kind+' overhead end above head');
+ const front=weaponPose(a,kind,{yaw:-.35,pitch:-.45});
+ const f=V(0,0,-1);
+ assert(p.end.clone().sub(p.grip).dot(f)<-.1,kind+' reachable rear wind-up');
+ assert(front.end.clone().sub(front.grip).dot(f)>.2,kind+' forward strike');
+}
+const viewCam=new T.PerspectiveCamera();viewCam.position.set(0,10,7);viewCam.lookAt(0,0,0);
+const wind={yaw:0,pitch:.08};dragAim(wind,0,250,.00675,Math.PI,'sword',viewCam.quaternion,false);
+assert(wind.pitch>Math.PI/2,'rearward drag raises beyond vertical');
+dragAim(wind,0,-260,.00675,Math.PI,'sword',viewCam.quaternion,false);assert(wind.pitch<.2,'forward push lowers weapon');
+console.log('PASS attack direction follows body translation, elevated rear wind-up and forward slash');

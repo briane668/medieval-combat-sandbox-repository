@@ -9,7 +9,7 @@ try {
  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.4',{timeout:30000});
+ await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.5',{timeout:30000});
  const state=()=>page.evaluate(()=>window.__iron.state());
  let before=await state();assert.equal(before.parts,14);assert(before.gripError<.005);
  await page.screenshot({path:'/tmp/iron-v02-start.png'});
@@ -35,6 +35,24 @@ try {
   let l=await state();assert(l.gripError<.005);assert(Math.abs(l.yaw)<=1.401);assert(l.yaw>r.yaw);
   await page.mouse.up();
  }
+ // Overhead wind-up, translate the held pose with WASD, then push forward to chop.
+ await page.keyboard.press('KeyR');await page.waitForTimeout(150);
+ await page.mouse.move(720,260);await page.mouse.down();
+ await page.mouse.move(630,515,{steps:10});await page.waitForTimeout(500);
+ let raised=await state();console.log('raised',raised);
+ assert(raised.pitch>1.7,'pulling rearward reaches overhead');assert(raised.end[1]>raised.head[1]+.1);assert(raised.gripError<.005);
+ await page.screenshot({path:'/tmp/iron-v05-raised.png'});
+ await page.keyboard.down('KeyW');await page.keyboard.down('KeyA');await page.waitForTimeout(400);
+ await page.keyboard.up('KeyW');await page.keyboard.up('KeyA');await page.waitForTimeout(100);
+ let moved=await state(),delta=moved.playerPosition.map((v,i)=>v-raised.playerPosition[i]);
+ let error=Math.hypot(...moved.end.map((v,i)=>v-raised.end[i]-delta[i]));
+ console.log('held movement',delta,'weapon error',error);
+ assert(Math.hypot(...delta)>.04);assert(error<.025,'weapon must translate with player');
+ assert(Math.abs(moved.bodyYaw-raised.bodyYaw)<.001);assert(moved.gripError<.005);
+ await page.mouse.move(630,210,{steps:8});await page.waitForTimeout(350);
+ const chopped=await state();console.log('chopped',chopped);
+ assert(chopped.pitch<.2&&chopped.gripError<.005,'forward chop returns down');assert(chopped.hp<100,'overhead chop hits target');
+ await page.mouse.up();
  await page.locator('#angle').fill('78');await page.screenshot({path:'/tmp/iron-v02-debug.png'});await page.keyboard.press('KeyR');assert.equal((await state()).hp,100);
  assert.deepEqual(errors,[]);console.log('PASS WebGL/Rapier rendered, real mouse hit, vertical control, debug, weapon switch, camera, reset.');
 }finally{if(browser)await browser.close();server.kill()}

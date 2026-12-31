@@ -52,7 +52,8 @@ export function pose(A) {
   if (A.beast) return hound(A);
   const Q = SCALE * (A.size || 1), mv = A.mv || 0, ph = A.phase || 0, act = A.act, fall = A.fall || 0, st = A.stag || 0;
   const wind = act === 'xbow' && A.wind && !fall ? span(A.wind, heavy(A)) : null, knee = A.knee || 0, c = max(A.crouch || 0, wind ? wind.squat : 0), sit = act === 'sit', climb = act === 'climb';
-  let lean = (A.orc ? HUNCH : 0) + (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5) + (A.aimTwist || 0);
+  const upperMv=A.stableCombat?0:mv;
+  let lean = (A.orc ? HUNCH : 0) + (A.lean || 0) + upperMv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5) + (A.aimTwist || 0);
   const oh = fall || sit ? 0 : A.ouch || 0, reel = oh > .85 ? (1 - oh) / .15 : oh / .85, ow = reel * reel * (3 - 2 * reel), od = A.stagDir || 1, op = A.ouchAt; // 中箭：一瞬間仰過去，再慢慢站直
   lean -= ow * od * (op === 'head' ? .42 : op === 'leg' ? -.3 : .58) * (A.armor ? .55 : 1); if (op === 'arm') tw += ow * (A.jolt > 0 ? 1 : -1) * .9;
   const M = act === 'melee' ? moveAt(A, fall ? 0 : A.swing) : null, still = 1 - mv * .7, lz = M ? M.f * still : 0, squat = M ? M.q : 0; if (M) { tw += M.t; lean += M.l; }
@@ -62,13 +63,13 @@ export function pose(A) {
   if (attack) lean += .085*thrust - .075*brace;
   const onLad = (climb || A.perch) && !fall && !A.team, slope = onLad ? A.slope || 0 : 0, off = (A.away ?? .34) / Q, lads = onLad ? [rung(A, .56, 0), rung(A, .56, .5), rung(A, 2.3, .5), rung(A, 2.3, 0)] : null; // 左腳、右腳、左手、右手
   if (climb && lads) { lean = Math.atan(slope) + .1 - ow * .3; tw += (lads[2][0] - lads[3][0]) * .3; } else if (lads) lean += Math.atan(slope) * .6 - .05;
-  const limp = A.limp ? Math.max(0, Math.sin(ph)) * .1 : 0, breath = Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
+  const limp = A.limp ? Math.max(0, Math.sin(ph)) * .1 : 0, breath = A.stableCombat?0:Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
   if (wind) lean += wind.bend; if (act === 'push') lean += .4; if (act === 'drag') lean += .62; if (act === 'tend') lean += .25;
   const aim = act === 'bow' ? A.raise || 0 : 0;
   if (aim) tw = 1.3 * aim; // 側身對著目標
   const hold = act === 'xbow' ? A.raise || 0 : 0; if (hold) tw += .5 * hold;
   const man = !A.orc, guard = M && !A.dead ? Math.min(1, (A.poise || 0) * 2) * (1 - mv) : 0; // 備戰時左腳在前。人類站直；獸人弓背、兩腳張開、膝蓋朝外
-  const lz2 = climb && lads ? .8 * slope - .04 : 0, sway = climb && lads ? (lads[1][1] - lads[0][1]) * .045 : 0, pel = [sway, climb && lads ? .84 + (lads[0][1] + lads[1][1]) * .035 : sit ? .5 : .93 - .042*brace - .032*thrust - c * .36 - limp - knee * .4 - ow * .1 - squat + Math.abs(Math.cos(ph)) * .025 * mv - (man ? (Math.sin(ph) ** 2 * .045 + .015) * mv + aim * .03 + hold * .02 : 0), lz + lz2], sl = Math.sin(lean), cl = Math.cos(lean);
+  const lz2 = climb && lads ? .8 * slope - .04 : 0, sway = climb && lads ? (lads[1][1] - lads[0][1]) * .045 : 0, pel = [sway, climb && lads ? .84 + (lads[0][1] + lads[1][1]) * .035 : sit ? .5 : .93 - .042*brace - .032*thrust - c * .36 - limp - knee * .4 - ow * .1 - squat + Math.abs(Math.cos(ph)) * .025 * upperMv - (man ? (Math.sin(ph) ** 2 * .045 + .015) * upperMv + aim * .03 + hold * .02 : 0), lz + lz2], sl = Math.sin(lean), cl = Math.cos(lean);
   const at = (h, z = 0) => [sway * (1 - h), pel[1] + h * cl - z * sl, h * sl + z * cl + lz + lz2], neck = at(.5 + breath), head = at(.7 + breath, (A.orc ? .115 : .03) - ow * od * (op === 'head' ? .17 : -.07));
   const sc = at(.44 + breath), width = .2 * (A.build || 1), sx = Math.cos(tw) * width, sz = Math.sin(tw) * width, shL = [sx, sc[1], sc[2] + sz], shR = [-sx, sc[1], sc[2] - sz];
   const s = Math.sin(ph), k = Math.cos(ph), sp = aim * .2 + hold * .12 + guard * .13, reach = man ? .31 : .34, wide = man ? .11 : .11 + .065 * (1 - mv * .5) * (A.build || 1);
