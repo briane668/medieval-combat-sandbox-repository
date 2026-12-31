@@ -1,4 +1,4 @@
-# Iron Trial — Medieval Combat Sandbox V0.6
+# Iron Trial — Medieval Combat Sandbox V0.6.1
 
 獨立的三維近戰實驗場；Castle Builder 完整保留、不修改。目標是先驗證武器三維操控和命中部位，暫不做完整遊戲。
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-瀏覽器開啟終端顯示的本機 URL（預設 http://localhost:5173）。V0.6 使用 ES modules + WebAssembly，**不能像 V0.1 一樣直接雙擊 index.html**。
+瀏覽器開啟終端顯示的本機 URL（預設 http://localhost:5173）。V0.6.1 使用 ES modules + WebAssembly，**不能像 V0.1 一樣直接雙擊 index.html**。
 如需發佈：`npm run build`，將 dist 放在靜態 HTTP 伺服器。舊版仍可直接打開 `public/legacy/v0.1.html` 或在新版點 V0.1。
 
 ## 操作
@@ -53,4 +53,7 @@ npm run test:browser
 
 靜態 Pages 驗證：`node tests/pages.mjs` 或 `node tests/pages.mjs https://briane668.github.io/medieval-combat-sandbox-repository/`。
 
-V0.6 手腕控制改版：先驗證手腕拖曳根本操作，不新增 AI、美術或傷害平衡。原本的自由剛體與劍尖關節控制保留於舊 commit。不同武器目前沿用既有質量；三種武器共用較快且對稱的姿態追隨參數；後續再依武器重量調整慣性與速度。
+V0.6.1 手腕控制改版：先驗證手腕拖曳根本操作，不新增 AI、美術或傷害平衡。原本的自由剛體與劍尖關節控制保留於舊 commit。不同武器目前沿用既有質量；三種武器共用較快且對稱的姿態追隨參數；後續再依武器重量調整慣性與速度。
+
+### 防止 GitHub Pages 混用舊版模組
+修改 `src/` 或版本後執行 `npm run stamp:pages` 並同時提交 index.html。Import map 會為整個本機模組圖附加同樣的內容雜湊版本，避免瀏覽器把新版 main.js 配到舊版 control.js。npm test 會檢查版本戳記是否一致；Vite build 仍使用自己的雜湊資產。

@@ -10,9 +10,23 @@ try{
   browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
   const page=await browser.newPage({viewport:{width:1280,height:800},ignoreHTTPSErrors:true});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});page.on('requestfailed',r=>errors.push(r.url()+': '+r.failure()?.errorText));
+  // Simulate a browser retaining incompatible old unversioned control.js.
+  // Native module imports must use only the new release's cache keys.
+  const localModules=[];
+  page.on('request',r=>{const u=new URL(r.url());if(/\/src\/.*\.js$/.test(u.pathname))localModules.push(u)});
+  await page.route('**/src/control.js*',async route=>{
+   if(!new URL(route.request().url()).searchParams.has('v')){
+    return route.fulfill({contentType:'text/javascript',body:'export const READY={yaw:0,pitch:0};'});
+   }
+   return route.continue();
+  });
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
-  try{await page.waitForFunction(()=>window.__iron?.version==='0.6',{},{timeout:45000})}catch(e){console.error('Page errors:',errors,await page.locator('#error').textContent().catch(()=>''));throw e}
+  try{await page.waitForFunction(()=>window.__iron?.version==='0.6.1',{},{timeout:45000})}catch(e){console.error('Page errors:',errors,await page.locator('#error').textContent().catch(()=>''));throw e}
   assert.equal((await page.evaluate(()=>window.__iron.state())).parts,14);
+  assert(localModules.some(u=>u.pathname.endsWith('/control.js')),'control module must load');
+  const stamps=new Set(localModules.map(u=>u.searchParams.get('v')));
+  assert(!stamps.has(null)&&stamps.size===1,'all local modules must share the release cache key');
+  console.log('PASS cache isolation:',localModules.length,'modules',Array.from(stamps)[0]);
   const before=await page.evaluate(()=>window.__iron.state()),[x,y]=before.handScreen;
   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-95,y,{steps:8});await page.waitForTimeout(350);
   for(let i=0;i<3;i++){await page.mouse.move(x+95,y,{steps:8});await page.waitForTimeout(300);await page.mouse.move(x-95,y,{steps:8});await page.waitForTimeout(300)}await page.mouse.up();
