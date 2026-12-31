@@ -11,9 +11,11 @@ try{
   const page=await browser.newPage({viewport:{width:1280,height:800},ignoreHTTPSErrors:true});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});page.on('requestfailed',r=>errors.push(r.url()+': '+r.failure()?.errorText));
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
-  try{await page.waitForFunction(()=>window.__iron?.version==='0.3',{},{timeout:45000})}catch(e){console.error('Page errors:',errors,await page.locator('#error').textContent().catch(()=>''));throw e}
+  try{await page.waitForFunction(()=>window.__iron?.version==='0.3.1',{},{timeout:45000})}catch(e){console.error('Page errors:',errors,await page.locator('#error').textContent().catch(()=>''));throw e}
   assert.equal((await page.evaluate(()=>window.__iron.state())).parts,14);
-  await page.mouse.move(650,430);await page.mouse.down();await page.mouse.move(530,430,{steps:8});await page.waitForTimeout(300);for(let i=0;i<3;i++){await page.mouse.move(720,380,{steps:8});await page.waitForTimeout(180);await page.mouse.move(530,430,{steps:8});await page.waitForTimeout(180)}await page.mouse.up();
+  const before=await page.evaluate(()=>window.__iron.state()),[x,y]=before.endScreen,[tx,ty]=before.targetScreen;
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(tx-90,ty,{steps:8});await page.waitForTimeout(350);
+  for(let i=0;i<3;i++){await page.mouse.move(tx+90,ty,{steps:8});await page.waitForTimeout(300);await page.mouse.move(tx-90,ty,{steps:8});await page.waitForTimeout(300)}await page.mouse.up();
   const state=await page.evaluate(()=>window.__iron.state());assert(state.hp<100,'Pages game must respond to mouse hits');
   console.log('PASS static Pages path, vendored modules, WASM, WebGL, mouse hit:',state.hp,'HP',state.part);
   assert.deepEqual(errors,[]);

@@ -9,20 +9,23 @@ try {
  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.3',{timeout:30000});
+ await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.3.1',{timeout:30000});
  const state=()=>page.evaluate(()=>window.__iron.state());
  let before=await state();assert.equal(before.parts,14);
  await page.screenshot({path:'/tmp/iron-v02-start.png'});
- // Actual mouse input: sweep horizontally across enemy. Wait for inertial response before reverse sweep.
- await page.mouse.move(650,430);await page.mouse.down();await page.mouse.move(530,430,{steps:8});await page.waitForTimeout(300);
- let left=await state();assert(left.tailTarget[0]<before.tail[0]-.1);assert(left.tail[0]<before.tail[0]-.06);
- for(let i=0;i<3;i++){await page.mouse.move(720,380,{steps:8});await page.waitForTimeout(180);await page.mouse.move(530,430,{steps:8});await page.waitForTimeout(180)}
+ // Drag from the actual attack end across the projected target.
+ const [x,y]=before.endScreen,[tx,ty]=before.targetScreen;
+ console.log('start',before);
+ await page.mouse.move(x,y);await page.mouse.down();
+ await page.mouse.move(tx-90,ty,{steps:8});await page.waitForTimeout(350);
+ let left=await state();assert(left.endTarget[0]<before.end[0]-.1);assert(left.end[0]<before.end[0]-.06);
+ for(let i=0;i<3;i++){await page.mouse.move(tx+90,ty,{steps:8});await page.waitForTimeout(300);await page.mouse.move(tx-90,ty,{steps:8});await page.waitForTimeout(300)}
  let after=await state();await page.mouse.up();
  console.log('sweep',after);
  assert.notDeepEqual(before.weaponQuaternion,after.weaponQuaternion);
  assert(after.hp<100,'mouse sweep should hit target');
  await page.keyboard.press('KeyC');assert.equal((await state()).debug,true);
- await page.mouse.move(700,440);await page.mouse.down();let high=(await state()).tailTarget[1];await page.keyboard.down('Shift');await page.mouse.move(700,520,{steps:8});await page.keyboard.up('Shift');await page.waitForTimeout(300);assert((await state()).tailTarget[1]<high-.05);await page.mouse.up();
+ await page.mouse.move(700,440);await page.mouse.down();let high=(await state()).endTarget[1];await page.keyboard.down('Shift');await page.mouse.move(700,520,{steps:8});await page.keyboard.up('Shift');await page.waitForTimeout(300);assert((await state()).endTarget[1]<high-.05);await page.mouse.up();
  await page.keyboard.press('Digit2');assert.equal((await state()).kind,'axe');
  await page.locator('#angle').fill('78');await page.screenshot({path:'/tmp/iron-v02-debug.png'});await page.keyboard.press('KeyR');assert.equal((await state()).hp,100);
  assert.deepEqual(errors,[]);console.log('PASS WebGL/Rapier rendered, real mouse hit, vertical control, debug, weapon switch, camera, reset.');

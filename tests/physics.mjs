@@ -36,11 +36,16 @@ async function aimedPass(id){
 const high=await aimedPass('head'),low=await aimedPass('shinL');
 assert.equal(high,'head');assert(low.startsWith('shin')||low.startsWith('foot'),'low pass: '+low);
 console.log('PASS independent high/low collision:',high,low);
-// V0.3: position the actual rear endpoint with a spherical joint. A lateral motion
-// must translate that endpoint and rotate the free weapon, with no desired rotation passed while active.
-const tailLab=await initPhysics();tailLab.makeWeapon('sword',V(0,1.4,0),q,true);const tailStart=tailLab.tailPoint(),goal=tailStart.clone().add(V(.55,0,0));
-for(let i=0;i<45;i++)tailLab.stepTail(goal,q,true);
-assert(tailLab.tailPoint().distanceTo(goal)<.09,'tail follows controlled cursor joint');
-const rotated=Qfor(tailLab.weapon.rotation());assert(Math.abs(rotated.dot(q))<.998,'weapon orientation emerges from movement');
-function Qfor(r){return new T.Quaternion(r.x,r.y,r.z,r.w)}
-console.log('PASS tail joint tracks desired point and free weapon rotation.');
+// The attack end, not the grip, is attached to the cursor anchor.
+for(const kind of Object.keys(WEAPONS)){
+ const lab=await initPhysics(),grip=V(0,1.4,0),localEnd=V(...WEAPONS[kind].end);
+ lab.makeWeapon(kind,grip,q,true);
+ const start=lab.endPoint(),goal=start.clone().add(V(.55,0,0));
+ assert(start.distanceTo(grip.clone().add(localEnd.clone().applyQuaternion(q)))<.001);
+ const aim=new T.Quaternion().setFromUnitVectors(localEnd.clone().normalize(),goal.clone().sub(grip).normalize());
+ for(let i=0;i<240;i++)lab.stepEnd(goal,aim,true);
+ assert(lab.endPoint().distanceTo(goal)<.09,kind+' attack end follows controlled cursor joint');
+ const r=lab.weapon.rotation(),rotation=new T.Quaternion(r.x,r.y,r.z,r.w);
+ console.log(kind,rotation.dot(aim));assert(Math.abs(rotation.dot(aim))>.96,kind+' grip orientation follows arm guidance');
+}
+console.log('PASS sword tip, axe edge and mace head joint tracking.');
