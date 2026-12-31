@@ -1,5 +1,7 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Iron Trial · 3D Combat Lab</title><link rel="stylesheet" href="/src/style.css"></head>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Iron Trial · 3D Combat Lab</title><link rel="stylesheet" href="./src/style.css"><script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","@dimforge/rapier3d-compat":"https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.3/rapier.mjs"}}
+</script></head>
 <body>
 <main id="viewport"></main>
 <div class="hud">
@@ -7,4 +9,11 @@
   <section class="notice" id="notice">按住左鍵，左右／上下拖動滑鼠揮劍</section>
   <footer><section class="controls"><div class="eyebrow">武器</div><div class="buttons"><button class="sel" data-weapon="sword">1 長劍</button><button data-weapon="axe">2 戰斧</button><button data-weapon="mace">3 鋼錘</button></div><div class="buttons"><button id="debug">C 碰撞體</button><button id="reset">R 重置</button><a href="./legacy/v0.1.html">V0.1</a></div><label>攝影機俯角 <input id="angle" type="range" min="25" max="85" value="57"><span id="angleValue">57°</span></label></section>
   <section class="guide"><div class="readout"><b id="speed">0.0</b> m/s <span id="pitch">高度 0°</span></div><div>WASD 移動 · 左鍵拖動武器</div><div>水平控制方向 · 垂直控制高低</div><div>滾輪縮放 · C 顯示碰撞體</div></section></footer>
-</div><div id="error" hidden></div><script type="module" src="/src/main.js"></script></body></html>
+</div><div id="error" hidden></div><script type="module">
+import('./src/main.js').catch(error => {
+  console.error(error);
+  const el = document.getElementById('error');
+  el.hidden = false;
+  el.textContent = '無法載入遊戲。請確認網路正常，重新整理後再試。\n' + error.message;
+});
+</script></body></html>

@@ -43,3 +43,11 @@ npm run test:browser
 測試包含 V0.1 邏輯、14 部位碰撞體、垂直高度隔離、真實 Rapier 命中與 HP、手臂 IK 骨長、導入幾何，以及 Chromium 內的實際滑鼠拖曳命中、垂直控制、碰撞體開關、武器切換、攝影機和重置。瀏覽器自動測試使用 devDependencies 內的 Chromium，部分非 Linux 環境可能需自行調整測試 executablePath。
 
 移植原始版本參考：Castle Builder commit 57b39673ff67e7a90e27635d56e65cf05ee41b4e。
+
+## GitHub Pages（main / root）
+
+網站： https://briane668.github.io/medieval-combat-sandbox-repository/
+
+若 Pages 的來源為 Deploy from a branch / main / (root)，無須先執行 Vite build。根頁面使用相對路徑與瀏覽器 import map，從 jsDelivr 載入固定版本的 Three.js 及 Rapier WASM 相容模組；這個部署方式需要網路能存取 CDN。一般本機開發與正式 Vite build 仍使用 npm lockfile 依賴。也可以改採 GitHub Actions 建置後部署 dist（可完全自含，無須 CDN）。
+
+靜態 Pages 驗證：`node tests/pages.mjs` 或 `node tests/pages.mjs https://briane668.github.io/medieval-combat-sandbox-repository/`。
