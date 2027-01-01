@@ -5,6 +5,7 @@ import {Swing,READY,reachLeft,holdLeft} from './control.js';
 import {WEAPONS} from './physics.js';
 import {Wounds} from './wounds.js';
 import {Pain} from './pain.js';
+import {Drive} from './drive.js';
 import {Heft} from './heft.js';
 import {Doll,shorten,remaining} from './ragdoll.js';
 import {Strike,WAYS,mirrorWay,wayGap} from './strike.js';
@@ -20,14 +21,14 @@ export const knock=(kind,force)=>Math.min(4,.8+.08*force*SHOVE[kind]);
 export const KNIGHT={force:.7,both:true},ORC={kind:'axe',force:.82,tempo:1.15,maim:true,feels:true};
 export class Fighter{
  constructor(actor,lab,{kind='sword',force=1,tempo=1,maim=false,feels=false,both=false}={}){
-  Object.assign(this,{actor,lab,force,both,swing:new Swing,strike:new Strike,tempo,wounds:new Wounds(maim),pain:new Pain(feels),heft:new Heft});this.reset(kind);
+  Object.assign(this,{actor,lab,force,both,swing:new Swing,strike:new Strike,tempo,wounds:new Wounds(maim),pain:new Pain(feels),heft:new Heft,drive:new Drive});this.reset(kind);
  }
  /** Call again after moving the actor to its starting place. */
  reset(kind=this.kind){
   this.kind=kind;this.swing.reset(kind);this.strike.reset(kind);this.push=V();this.shock=0;this.chain=this.calm=0;this.fallSpeed=0;this.down=false;this.doll=null;this.fling=V();this.bled=0;this.kneel=0;
   /* grip: arm that holds the weapon. bend: 0..1 down to the weapon on the floor. lifting: it is on its way up. */
   this.grip='armR';this.bend=this.dip=0;this.stoop=this.lifting=false;this.strike.left=false;
-  this.pain.reset();this.heft.reset();this.strike.heavy=1;
+  this.pain.reset();this.heft.reset();this.drive.reset();this.actor.a.drive=null;this.actor.elbowSide=null;this.strike.heavy=1;
   this.wounds.reset();this.actor.whole();this.strike.slow=this.tempo;
   Object.assign(this.actor.a,{fall:0,fallDir:-1,ouch:0,stag:0,mv:0,phase:0,knee:0,nod:0,tilt:0,rack:0,limp:0,stableCombat:true});
   this.swing.body(this.actor,READY,false,1/120);this.actor.pose();this.place(1/120);
@@ -175,6 +176,7 @@ export class Duel{
    const plan=f.strike.step(f.swing.aim,dt),own=f===me&&free&&f.strike.phase==='ready';
    f.plan=own?free:plan;f.sharp=own?free.active:f.strike.sharp;
    f.swing.body(f.actor,f.plan.target,f.plan.active,dt,f.plan);
+   {const own=f===me&&free&&f.strike.phase==='ready',o=a.drive=f.drive.step(f.strike,dt,{mirrored:f.actor.left,legs:f.grip&&!w.kneeling&&!w.legless&&!f.bend?w.pace<1?.6:1:0,moving:Math.min(1,a.mv),crouch:a.crouch,aim:own&&free.active?f.swing.aim:null});a.aimTwist+=o.twist;a.lean+=o.lean}
    // Bent down to the floor; or the head thrown back and then forward.
    const s=f.strike,nod=!f.rams?0:s.phase==='wind'?-.3*s.charge:s.cutting&&!s.spent&&s.t>.05&&s.t<.75?.7:0;f.dip+=(nod-f.dip)*ease(nod>0?18:9,dt);a.lean+=(a.orc?1.23:1.05)*soft(f.bend)+f.dip;a.nod=1.35*soft(f.bend)+Math.max(0,f.dip)*1.3;
    const h=f.pain.pose,up=1-soft(f.bend);a.lean+=h.lean*up;a.aimTwist+=h.twist*up;a.crouch+=h.crouch*up;a.nod+=h.nod*up;a.tilt=h.tilt*up;a.rack=h.rack*up;

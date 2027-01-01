@@ -66,7 +66,11 @@ export class Sound{
   const grit=c.createWaveShaper(),n=512,curve=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;curve[i]=Math.tanh(x*3.2)/Math.tanh(3.2)}grit.curve=curve;
   const body=c.createBiquadFilter();body.type='lowshelf';body.frequency.value=190;body.gain.value=6;const dark=c.createBiquadFilter();dark.type='lowpass';dark.frequency.value=4200;
   const hall=c.createConvolver(),len=c.sampleRate*1.1|0,ir=c.createBuffer(2,len,c.sampleRate);for(let k=0;k<2;k++){const d=ir.getChannelData(k);let low=0;for(let i=0;i<len;i++){low+=(Math.random()*2-1-low)*.22;d[i]=low*Math.exp(-i/len*5.5)}}hall.buffer=ir;
-  const wet=c.createGain();wet.gain.value=.35;grit.connect(body);body.connect(dark);dark.connect(this.out);dark.connect(hall);hall.connect(wet);wet.connect(this.out);return grit;
+  const wet=c.createGain();wet.gain.value=.35;grit.connect(body);body.connect(dark);dark.connect(hall);hall.connect(wet);
+  // Recordings and echo may peak together: above 1.5 the sum is rounded off, and it never passes 2.3.
+  const into=c.createGain(),cap=c.createWaveShaper(),back=c.createGain(),span=6,top=new Float32Array(4097);into.gain.value=1/span;back.gain.value=span;
+  for(let i=0;i<top.length;i++){const x=(i/2048-1)*span,m=Math.abs(x);top[i]=Math.sign(x)*(m<1.5?m:1.5+.8*Math.tanh((m-1.5)/.8))/span}
+  cap.curve=top;dark.connect(into);wet.connect(into);into.connect(cap);cap.connect(back);back.connect(this.out);return grit;
  }
  /** One recording. @returns its gain node, to cut it off */
  take([name,v,speed,delay=0,len=0],out,gain,pitch){

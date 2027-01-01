@@ -113,7 +113,10 @@ export function holdLeft(actor,hand,share){
  const a=actor.a,Q=unit(actor),S=bone(a,3),d=hand.clone().sub(S),far=d.length()-1.9*BONE*a.arm*Q;if(far>0)S.addScaledVector(d.normalize(),Math.min(far,GIRDLE*Q)*share);
  // Reaching across, the arm goes round the breastplate.
  const front=V(Math.sin(a.yaw),0,Math.cos(a.yaw)),side=V(front.z,0,-front.x),across=smooth(-hand.clone().sub(S).dot(side)/(BONE*a.arm*Q),.5,1.5);S.addScaledVector(front,.06*Q*across*share);
- const s=twoBone(S,bone(a,7).lerp(hand,share),V(.80,-.62,.05).applyAxisAngle(UP,a.yaw).normalize(),BONE*a.arm*Q),flex=s.pole.clone().negate();
+ // The elbow keeps to its side: where the arm points along the pole it would otherwise flip over.
+ const to=bone(a,7).lerp(hand,share),way=to.clone().sub(S).normalize(),flat=v=>v.addScaledVector(way,-v.dot(way)),want=flat(V(.80,-.62,.05).applyAxisAngle(UP,a.yaw));
+ const was=actor.elbowSide&&flat(actor.elbowSide.clone().applyAxisAngle(UP,a.yaw));const pole=was&&was.lengthSq()>.01?was.normalize().addScaledVector(want,.16).normalize():want.normalize();actor.elbowSide=pole.clone().applyAxisAngle(UP,-a.yaw);
+ const s=twoBone(S,to,pole,BONE*a.arm*Q),flex=s.pole.clone().negate();
  a.j.set(S.toArray(),9);a.j.set(s.elbow.toArray(),15);a.j.set(s.wrist.toArray(),21);
  return {upperQ:limbFrame(s.elbow.clone().sub(S),flex),foreQ:limbFrame(s.wrist.clone().sub(s.elbow),flex)};
 }

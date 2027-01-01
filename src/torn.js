@@ -16,7 +16,7 @@ const FIT={trunk:[.26,.12,.2],head:[.10,.066,.6],limb:[.075,.054,.85]};
 
 export class Holes{
  /** down: which way along the bone blood runs, -1 for trunk and head (their bones point up). */
- constructor(down=1){this.down=down;this.list=[];this.uniforms={tears:{value:Array.from({length:MOST*3},()=>new T.Vector4)},tornN:{value:0},flare:{value:1},tornDown:{value:down}}}
+ constructor(down=1){this.down=down;this.list=[];this.uniforms={tears:{value:Array.from({length:MOST*3},()=>new T.Vector4)},tornN:{value:0},flare:{value:1},wring:{value:0},tornDown:{value:down}}}
  /** w: {at:Vector3, along:Vector3, long, wide, out:Vector3, curve} */
  add(w){const size=q=>q.long+q.wide;if(this.list.length>=MOST)this.list.splice(this.list.reduce((b,q,i,L)=>size(q)<size(L[b])?i:b,0),1);this.list.push(w);this.send()}
  send(){this.list.forEach((w,i)=>{this.uniforms.tears.value[i*3].set(w.at.x,w.at.y,w.at.z,w.long);this.uniforms.tears.value[i*3+1].set(w.along.x,w.along.y,w.along.z,w.wide);this.uniforms.tears.value[i*3+2].set(w.out?.x??0,w.out?.y??0,w.out?.z??0,w.curve??1)});this.uniforms.tornN.value=this.list.length}
@@ -33,6 +33,10 @@ export function torn(material,holes,layer='skin'){
  const m=material.clone(),meat=layer==='flesh',depth=LAYERS[layer].toFixed(3);m.side=T.DoubleSide;m.shadowSide=T.BackSide;
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,holes.uniforms);
+  // The trunk wrings: its mesh is turned with the shoulders, and the lower end stays with the hips.
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float wring;mat2 wrung(float y){float a=wring*(1.-smoothstep(.08,.62,y)),c=cos(a),s=sin(a);return mat2(c,-s,s,c);}')
+   .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nif(wring!=0.)objectNormal.xz=wrung(position.y)*objectNormal.xz;')
+   .replace('#include <begin_vertex>','#include <begin_vertex>\nif(wring!=0.)transformed.xz=wrung(position.y)*transformed.xz;');
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
 uniform vec4 tears[${MOST*3}];uniform int tornN;uniform float tornDown,flare;`).replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
 float gEdge=0.,gSoak=0.;
