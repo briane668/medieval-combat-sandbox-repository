@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {SCALE} from './castle/pose.js';
 import {PARTS} from './physics.js';
+import {dress} from './surface.js';
 
 // Open wounds: every blow cuts a hole into skin, cloth and plate, and shows what is underneath.
 // A wound belongs to a bone. All meshes on that bone share its list and leave out the pixels inside (after Castle Builder's flesh.js).
@@ -27,18 +28,13 @@ export class Holes{
  }
 }
 
-const NOISE=`float gh(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}
-float gn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(gh(i),gh(i+vec3(1,0,0)),f.x),mix(gh(i+vec3(0,1,0)),gh(i+vec3(1,1,0)),f.x),f.y),mix(mix(gh(i+vec3(0,0,1)),gh(i+vec3(1,0,1)),f.x),mix(gh(i+vec3(0,1,1)),gh(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 /** A copy of a material that opens where `holes` says. */
 export function torn(material,holes,layer='skin'){
  const m=material.clone(),meat=layer==='flesh',depth=LAYERS[layer].toFixed(3);m.side=T.DoubleSide;m.shadowSide=T.BackSide;
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,holes.uniforms);
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRaw;varying float vLong;')
-   .replace('#include <begin_vertex>','#include <begin_vertex>\nvec3 tornScale=vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));vRaw=position*tornScale;vLong=tornScale.y;');
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-varying vec3 vRaw;varying float vLong;uniform vec4 tears[${MOST*3}];uniform int tornN;uniform float tornDown,flare;
-${NOISE}`).replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+uniform vec4 tears[${MOST*3}];uniform int tornN;uniform float tornDown,flare;`).replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
 float gEdge=0.,gSoak=0.;
 if(tornN>0){float rag=(gn(vRaw*38.)-.5)*.55+(gn(vRaw*105.)-.5)*.28;
 for(int i=0;i<${MOST};i++){if(i>=tornN)break;vec4 A=tears[i*3],B=tears[i*3+1],C=tears[i*3+2];
@@ -52,8 +48,9 @@ ${meat?`diffuseColor.rgb*=mix(.72,1.15,gn(vRaw*70.));if(!gl_FrontFacing)diffuseC
  :`if(tornN>0){if(!gl_FrontFacing)diffuseColor.rgb=diffuseColor.rgb*.2+vec3(.012,.002,.002);else{diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.008,.006),clamp(gSoak,0.,1.)*.9);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.02,.014),gEdge*.85);}}`}`)
    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.24,clamp(max(gEdge,gSoak),0.,1.));')
    .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=1.-clamp(max(gEdge,gSoak),0.,1.);');
+  dress(s,meat?null:material.userData.surface);
  };
- m.customProgramCacheKey=()=>'torn '+layer;m.userData.torn={material,holes,layer};return m;
+ m.customProgramCacheKey=()=>'torn '+layer+' '+material.userData.surface;m.userData.torn={material,holes,layer};return m;
 }
 
 const NEAR={handL:'foreL',handR:'foreR',footL:'shinL',footR:'shinR'},ray=new T.Raycaster;

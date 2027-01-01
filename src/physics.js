@@ -1,10 +1,11 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as T from 'three';
 export const V=(...a)=>new T.Vector3(...a), Q=(q)=>new T.Quaternion(q.x,q.y,q.z,q.w);
+/** second: how far below the first hand the left one holds on. */
 export const WEAPONS={
- sword:{key:'swordLong',end:[0,1.02,0],length:1.02,mass:1.45,stiff:14,rotate:13,shape:[{half:[.017,.45,.031],at:[0,.55,0]}]},
- axe:{key:'axeBeard',end:[0,.69,.17],length:.75,mass:2.2,stiff:11,rotate:10,shape:[{half:[.027,.13,.11],at:[0,.65,.085]},{half:[.018,.30,.018],at:[0,.35,0]}]},
- mace:{key:'maceFlange',end:[0,.60,0],length:.62,mass:3,stiff:9,rotate:8,shape:[{half:[.06,.10,.06],at:[0,.53,0]},{half:[.018,.20,.018],at:[0,.25,0]}]}
+ sword:{key:'swordLong',second:.155,end:[0,1.02,0],length:1.02,mass:1.45,stiff:14,rotate:13,shape:[{half:[.017,.45,.031],at:[0,.55,0]}]},
+ axe:{key:'axeBeard',second:.27,end:[0,.69,.17],length:.75,mass:2.2,stiff:11,rotate:10,shape:[{half:[.027,.13,.11],at:[0,.65,.085]},{half:[.018,.30,.018],at:[0,.35,0]}]},
+ mace:{key:'maceFlange',second:.25,end:[0,.60,0],length:.62,mass:3,stiff:9,rotate:8,shape:[{half:[.06,.10,.06],at:[0,.53,0]},{half:[.018,.20,.018],at:[0,.25,0]}]}
 };
 const UP=V(0,1,0), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const PARTS=[

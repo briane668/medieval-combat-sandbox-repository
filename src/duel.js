@@ -1,7 +1,7 @@
 import {Matrix4,Quaternion} from 'three';
 import {applyArm,bone,V} from './models.js';
 import {SCALE} from './castle/pose.js';
-import {Swing,READY,reachLeft} from './control.js';
+import {Swing,READY,reachLeft,holdLeft} from './control.js';
 import {WEAPONS} from './physics.js';
 import {Wounds} from './wounds.js';
 import {Pain} from './pain.js';
@@ -17,10 +17,10 @@ export const WALK=1.25,GAP=.49,AREA={x:2.6,back:-2.2,front:2.6};
 const SHOVE={sword:.85,axe:1.1,mace:1.35};
 export const knock=(kind,force)=>Math.min(4,.8+.08*force*SHOVE[kind]);
 /** Who fights. Only the orc can lose limbs: one slip should not end the game for the player. */
-export const KNIGHT={force:.7},ORC={kind:'axe',force:.82,tempo:1.15,maim:true,feels:true};
+export const KNIGHT={force:.7,both:true},ORC={kind:'axe',force:.82,tempo:1.15,maim:true,feels:true};
 export class Fighter{
- constructor(actor,lab,{kind='sword',force=1,tempo=1,maim=false,feels=false}={}){
-  Object.assign(this,{actor,lab,force,swing:new Swing,strike:new Strike,tempo,wounds:new Wounds(maim),pain:new Pain(feels),heft:new Heft});this.reset(kind);
+ constructor(actor,lab,{kind='sword',force=1,tempo=1,maim=false,feels=false,both=false}={}){
+  Object.assign(this,{actor,lab,force,both,swing:new Swing,strike:new Strike,tempo,wounds:new Wounds(maim),pain:new Pain(feels),heft:new Heft});this.reset(kind);
  }
  /** Call again after moving the actor to its starting place. */
  reset(kind=this.kind){
@@ -34,7 +34,8 @@ export class Fighter{
   this.lab.makeWeapon(kind,this.pose.grip,this.pose.q,true);this.lab.reset();
  }
  place(dt){
-  const p=this.swing.arm(this.actor,dt),w=this.wounds,main=this.actor.left?'armL':'armR',t=soft(this.bend);applyArm(this.actor,p.arm);
+  const w=this.wounds,two=this.both&&this.grip==='armR'&&w.state.armL!=='broken'&&!w.out('armL')?1:0;this.swing.both=this.pose?clamp(this.swing.both+Math.sign(two-this.swing.both)*dt/.25,0,1):two;
+  const p=this.swing.arm(this.actor,dt),main=this.actor.left?'armL':'armR',t=soft(this.bend);applyArm(this.actor,p.arm);
   if(this.grip)this.pose=p;
   else if(this.lifting){
    const grip=p.grip.clone().lerp(this.floor.grip,t),r=reachLeft(this.actor,grip,p.arm,1-t),q=this.floor.q.clone().slerp(p.q,1-t/this.floor.t);this.floor.q=q;this.floor.t=Math.max(t,1e-6);applyArm(this.actor,r.arm);
@@ -46,7 +47,8 @@ export class Fighter{
    if(this.bend>0){const a=this.actor.a,r=reachLeft(this.actor,bone(a,7).lerp(this.pose.grip,t));a.j.set(r.arm.elbow.toArray(),15);a.j.set(r.arm.wrist.toArray(),21)}
   }
   if(w.state.armL==='broken')this.dangle(3,5,7,1);if(w.state.armR==='broken')this.dangle(4,6,8,-1);
-  this.carry(dt);
+  this.carry(dt);const s=this.swing.both;
+  this.pose.off=s&&this.grip?holdLeft(this.actor,this.pose.grip.clone().add(V(0,-WEAPONS[this.kind].second,0).applyQuaternion(this.pose.q)),soft(s)):null;
  }
  /** Where the blows have moved the body, and with it what it holds. */
  carry(dt){
