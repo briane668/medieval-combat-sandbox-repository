@@ -68,7 +68,8 @@ export class Feel{
   if(e.type==='hit'){
    const {hit}=e,k=clamp(hit.force/45,.12,1),by=e.by.kind,plate=e.who===me&&!hit.ram,blunt=hit.ram||by==='mace',at=hit.point,way=e.way,pitch=(hit.ram?.9:PITCH[by])*(1.12-.22*k);
    this.hold(FEEL.stop.least+(FEEL.stop.most-FEEL.stop.least)*k);this.jolt(.18+.5*k,way);this.hurt={actor:e.who.actor,way:way.clone(),k};
-   const gone=e.who.down||hit.wound&&hit.wound.state!=='hurt';if(!gone){if(e.who===me)s.say('man',{gain:.3+.3*k,pan});else s.say(k>.55?'agony':'pain',{gain:.6+.4*k,pan,weary:e.who.pain.agony})}
+   const gone=e.who.down||hit.wound&&hit.wound.state!=='hurt';if(!gone){if(e.who===me)s.say('man',{gain:.3+.3*k,pan});// It grunts now and then, when a blow went deep. Most of them it swallows.
+    else if(this.time-(this.cried??-9)>2.5&&Math.random()<(k>.7?.55:.2)){this.cried=this.time;s.say(k>.7?'agony':'pain',{gain:.35+.25*k,pan,weary:e.who.pain.agony})}}
    s.play(plate?'plate':blunt?'blunt':'flesh',{gain:.45+.55*k,pitch,pan});if(plate)s.play(blunt?'blunt':'flesh',{gain:.35*k+.1,pitch,pan});
    const back=way.clone().multiplyScalar(-1);
    if(plate){this.spark(at,back,8+Math.round(16*k),3.2+2*k);this.chip(at,back,2+Math.round(4*k),1.8,[0x8c928f,0xb4b8b4,0x34495a]);this.flash(at,1.2+2*k)}
@@ -92,7 +93,7 @@ export class Feel{
    this.trails[i].step(f,this.time);const was=this.seen.get(f)??{},s=f.strike,now={cutting:s.cutting,landed:!!f.doll?.landed,winding:s.phase==='wind',loose:!f.grip&&!f.lifting,lies:!f.grip&&!f.lifting&&f.pose.grip.y<=.041},pan=f.at.x*.35;
    if(now.cutting&&!was.cutting&&!f.rams)this.sound.play('whoosh',{gain:.35+.5*s.charge,pitch:PITCH[f.kind],pan,seconds:s.length});
    // The monster is never silent: it spits with every blow, and the worse it is hurt the harder it breathes.
-   const pain=f.pain;if(pain.feels&&!f.down){if(now.cutting&&!was.cutting)this.sound.say('attack',{gain:.75,pan,weary:pain.agony});now.breath=(was.breath??2)-dt;if(now.breath<=0){if(pain.agony>.25&&!now.cutting)this.sound.say('breath',{gain:.25+.45*pain.agony,pan,weary:pain.agony});now.breath=rnd(1.5,2.4)}}
+   const pain=f.pain;if(pain.feels&&!f.down){if(now.cutting&&!was.cutting&&Math.random()<.5)this.sound.say('attack',{gain:.5,pan,weary:pain.agony});now.breath=(was.breath??2)-dt;if(now.breath<=0){if(pain.agony>.25&&!now.cutting)this.sound.say('breath',{gain:.15+.25*pain.agony,pan,weary:pain.agony});now.breath=rnd(2.6,4.5)}}
    if(now.landed&&!was.landed){this.sound.play('fall',{pan});this.jolt(.16,V(0,-1,0))}
    if(now.lies&&!was.lies)this.sound.play('drop',{gain:.7,pan});this.seen.set(f,now);
   });

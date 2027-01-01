@@ -165,7 +165,7 @@ export class Duel{
    f.plan=own?free:plan;f.sharp=own?free.active:f.strike.sharp;
    f.swing.body(f.actor,f.plan.target,f.plan.active,dt,f.plan);
    // Bent down to the floor; or the head thrown back and then forward.
-   const s=f.strike,nod=!f.rams?0:s.phase==='wind'?-.3*s.charge:s.cutting&&!s.spent&&s.t>.05&&s.t<.75?.7:0;f.dip+=(nod-f.dip)*ease(nod>0?18:9,dt);a.lean+=1.05*soft(f.bend)+f.dip;a.nod=1.35*soft(f.bend)+Math.max(0,f.dip)*1.3;
+   const s=f.strike,nod=!f.rams?0:s.phase==='wind'?-.3*s.charge:s.cutting&&!s.spent&&s.t>.05&&s.t<.75?.7:0;f.dip+=(nod-f.dip)*ease(nod>0?18:9,dt);a.lean+=(a.orc?1.23:1.05)*soft(f.bend)+f.dip;a.nod=1.35*soft(f.bend)+Math.max(0,f.dip)*1.3;
    const h=f.pain.pose,up=1-soft(f.bend);a.lean+=h.lean*up;a.aimTwist+=h.twist*up;a.crouch+=h.crouch*up;a.nod+=h.nod*up;a.tilt=h.tilt*up;a.rack=h.rack*up;
    f.actor.pose();f.place(dt);if(f.lifting)f.lab.stepControlled(f.pose.grip,f.pose.q,false,dt);else if(!f.grip)this.drop(f,dt);
   }
@@ -222,14 +222,13 @@ export class Duel{
    else if(wound)events.push({type:wound.state,who:b,limb:wound.limb,point:hit.point});
    if(b.grip?b.wounds.out(b.grip):b.lifting&&!b.wounds.hand)b.disarm(blow.way.clone().multiplyScalar(1.6));
    if(b.wounds.legless||b.wounds.beheaded)a.lab.hp=0;
-   const side=Math.sign(swingWay.dot(V(Math.cos(b.actor.a.yaw),0,-Math.sin(b.actor.a.yaw))))||1,burst=b.pain.hit(hit.force,side,hit.id,{health:a.lab.hp,lost:!!wound&&wound.state!=='hurt'});
+   const side=Math.sign(swingWay.dot(V(Math.cos(b.actor.a.yaw),0,-Math.sin(b.actor.a.yaw))))||1,burst=b.pain.hit(hit.force,side,hit.id,{lost:!!wound&&wound.state!=='hurt'});
    if(burst&&a.lab.hp>0)events.push({type:'roar',who:b});
    if(a.lab.hp===0)b.collapse(blow);
-   else if(wound&&wound.state!=='hurt'){b.strike.stun(1.25);b.chain=2;b.calm=1.4}
-   else if(burst)b.strike.stun(1.25);
+   else if(wound&&wound.state!=='hurt'){b.strike.stun(.95);b.chain=2;b.calm=1.4}
    else if((b===this.me||this.spar)&&!this.steady(b,free?0:a.strike.charge)){
     // Each further blow in a row staggers less, so nobody is locked down.
-    b.strike.stun((.38+.15*(free?0:a.strike.charge))*.62**b.chain*b.wounds.daze*(1+.5*b.pain.agony));b.chain=Math.min(3,b.chain+1);b.calm=1.4;
+    b.strike.stun((.38+.15*(free?0:a.strike.charge))*.62**b.chain*b.wounds.daze);b.chain=Math.min(3,b.chain+1);b.calm=1.4;
    }
    if(b===this.foe)this.brain.struck(a.strike.way);
    Object.assign(hit,{kind:a.kind,blade:[a.pose.grip.clone(),a.pose.end.clone()],way:blow.way,swing:swingWay});events.unshift({type:'hit',by:a,who:b,hit,way:blow.way});if(b.down)events.push({type:'down',who:b});
