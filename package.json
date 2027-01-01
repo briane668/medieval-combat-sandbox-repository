@@ -8,7 +8,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node scripts/stamp-pages.mjs --check && node tests/v01.cjs && node tests/physics.mjs && node tests/swing.mjs && node tests/strike.mjs && node tests/duel.mjs && node tests/wounds.mjs && node tests/torn.mjs && node tests/onehand.mjs && node tests/feel.mjs && node tests/bleed.mjs && node tests/pain.mjs && node tests/posture.mjs && node tests/heft.mjs && node tests/twohand.mjs && node tests/suits.mjs && node tests/drive.mjs && node tests/thrust.mjs",
+    "test": "node scripts/stamp-pages.mjs --check && node tests/v01.cjs && node tests/physics.mjs && node tests/swing.mjs && node tests/strike.mjs && node tests/duel.mjs && node tests/wounds.mjs && node tests/torn.mjs && node tests/onehand.mjs && node tests/feel.mjs && node tests/bleed.mjs && node tests/pain.mjs && node tests/balance.mjs && node tests/posture.mjs && node tests/heft.mjs && node tests/twohand.mjs && node tests/suits.mjs && node tests/drive.mjs && node tests/thrust.mjs",
     "test:browser": "node tests/browser.mjs",
     "stamp:pages": "node scripts/stamp-pages.mjs"
   },

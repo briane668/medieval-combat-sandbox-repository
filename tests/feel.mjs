@@ -39,3 +39,21 @@ const limb=await blow('downRight',110,'axe',false,d=>d.foe.wounds.take('shinL',3
 // Watching changes nothing: the same fight with and without.
 {const run=async watch=>{const d=await make('sword',true),f=new Feel(scene);for(let i=0;i<1500;i++){if(i%200===0){d.me.strike.way=i/200%8;d.me.strike.press()}if(i%200===90)d.me.strike.release();for(const e of d.step(dt,V()))if(watch)f.on(e,d.me);if(watch){f.step(dt,[d.me,d.foe]);f.tick(dt)}}return [d.me.lab.hp,d.foe.lab.hp,...d.foe.at.toArray()]};assert.deepEqual(await run(true),await run(false))}
 console.log('PASS feel: freeze, camera, trail, chips, shove scale with force and end; guard, limb and last blow; fight unchanged');
+
+for(const calm of [false,true]){
+ const f=new Feel(scene,{calm}),actor={group:new T.Group},me={kind:'sword'};
+ const hit={force:28,point:V(),swing:V(-1,0,0)};
+ const event={type:'hit',by:me,who:{actor,pain:{agony:0}},hit,way:V(0,0,1)};
+ f.on(event,me);
+ const duration=f.stop;
+ assert(duration>0&&duration<=FEEL.stop.orc);
+ f.tick(duration/2);
+ const offset=actor.group.position;
+ assert(calm?offset.length()===0:offset.x<-.03&&offset.z===0,'follow the blade during contact');
+ f.tick(duration/2);
+ assert.equal(offset.length(),0,'no render offset after release');
+ f.on(event,me);
+ assert.equal(f.sound.played.pain,1,'no repeated voice on a rapid second hit');
+ f.reset();f.on(event,me);
+ assert.equal(f.sound.played.pain,2,'fresh fight clears voice cooldown');
+}

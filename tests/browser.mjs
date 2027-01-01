@@ -3,6 +3,9 @@ import serverChromium from '@sparticuz/chromium';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {checkSounds} from './sound.mjs';
+// Software WebGL can need several wall-clock seconds per second of combat.
+const actionTimeout=Number(process.env.IRON_ACTION_TIMEOUT_MS??15000);
+assert(Number.isFinite(actionTimeout)&&actionTimeout>0);
 const server=spawn('node',['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','4175','--strictPort'],{stdio:'ignore'});
 let browser;
 try {
@@ -14,7 +17,7 @@ try {
  await checkSounds(page);
  const state=()=>page.evaluate(()=>window.__iron.state());
  // Default mode: each of the eight pulls winds up its own side, and letting go cuts once.
- const wait=(f,arg)=>page.waitForFunction(f,arg,{timeout:15000});
+ const wait=(f,arg)=>page.waitForFunction(f,arg,{timeout:actionTimeout});
  assert.equal((await state()).mode,'directional');
  assert.equal((await state()).spar,true);await page.keyboard.press('KeyT');assert.equal((await state()).spar,false);
  for(const [id,dx,dy] of [['upRight',50,-50],['up',0,-60],['upLeft',-50,-50],['left',-60,0],['downLeft',-50,50],['down',0,60],['downRight',50,50],['right',60,0]]){

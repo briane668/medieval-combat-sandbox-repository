@@ -8,7 +8,7 @@ import {Sound} from './sound.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),UP=V(0,1,0);
 const SPARKS=90,CHIPS=60,TRAIL=40;
 /** Seconds. stop: the whole picture holds its breath at contact. */
-export const FEEL={stop:{least:.035,most:.165,block:.05,parry:.11},shake:.085,/* how long a trail stays */trail:.085,/* and a red one, that went through flesh */blood:.20,finish:{time:1.15,rate:.2,zoom:1.4}};
+export const FEEL={stop:{least:.035,most:.165,orc:.105,block:.05,parry:.11},shake:.085,/* how long a trail stays */trail:.085,/* and a red one, that went through flesh */blood:.20,finish:{time:1.15,rate:.2,zoom:1.4}};
 const PITCH={sword:1.12,axe:.92,mace:.78};
 const M=new T.Matrix4,QT=new T.Quaternion,S=V(),D=V();
 
@@ -47,7 +47,7 @@ export class Feel{
   for(const m of [this.sparks,this.chips]){m.setColorAt(0,new T.Color(1,1,1));m.count=0;m.frustumCulled=false;scene.add(m)}
   this.light=new T.PointLight(0xffd9a0,0,3.2,1.6);scene.add(this.light);this.reset();
  }
- reset(){this.stop=this.slow=this.shake=this.glow=this.time=0;this.rate=1;this.kick=V();this.finish=null;this.zoom=0;this.sparkList=[];this.chipList=[];this.hurt=null;this.seen=new Map;for(const t of this.trails)t.clear();this.sparks.count=this.chips.count=0;this.light.intensity=0;for(const a of this.shaken??[])a.group.position.set(0,0,0);this.shaken=new Set}
+ reset(){this.cried=-9;this.stop=this.slow=this.shake=this.glow=this.time=0;this.rate=1;this.kick=V();this.finish=null;this.zoom=0;this.sparkList=[];this.chipList=[];this.hurt=null;this.seen=new Map;for(const t of this.trails)t.clear();this.sparks.count=this.chips.count=0;this.light.intensity=0;for(const a of this.shaken??[])a.group.position.set(0,0,0);this.shaken=new Set}
  /** How fast the fight runs right now. */
  get speed(){return this.stop>0?.02:this.slow>0?this.rate:1}
  hold(seconds){this.stop=Math.max(this.stop,seconds)}
@@ -69,11 +69,12 @@ export class Feel{
   const s=this.sound,pan=(e.point??e.hit?.point)?.x*.35||0;
   if(e.type==='hit'){
    const {hit}=e,k=clamp(hit.force/45,.12,1),by=e.by.kind,plate=e.who===me&&!hit.ram,blunt=hit.ram||by==='mace',at=hit.point,way=e.way,pitch=(hit.ram?.9:PITCH[by])*(1.12-.22*k);
-   this.hold(FEEL.stop.least+(FEEL.stop.most-FEEL.stop.least)*k);this.jolt(.18+.5*k,way);this.hurt={actor:e.who.actor,way:way.clone(),k};
+   const maxStop=e.who===me||e.who.down?FEEL.stop.most:FEEL.stop.orc;
+   this.hold(FEEL.stop.least+(maxStop-FEEL.stop.least)*k);this.jolt(.18+.5*k,way);this.hurt={actor:e.who.actor,way:(hit.swing??way).clone(),k,duration:this.stop};
    if(e.who!==me&&!blunt)this.trails[e.by===me?0:1].blood=true;
-   const gone=e.who.down||hit.wound&&hit.wound.state!=='hurt';if(!gone){if(e.who===me)s.say('man',{gain:.3+.3*k,pan});// It grunts now and then, when a blow went deep. Most of them it swallows.
-    else if(this.time-(this.cried??-9)>2.5&&Math.random()<(k>.7?.55:.2)){this.cried=this.time;s.say(k>.7?'agony':'pain',{gain:.35+.25*k,pan,weary:e.who.pain.agony})}}
-   s.play(plate?'plate':blunt?'blunt':'flesh',{gain:.45+.55*k,pitch,pan});if(plate)s.play(blunt?'blunt':'flesh',{gain:.35*k+.1,pitch,pan});
+   const gone=e.who.down||hit.wound&&hit.wound.state!=='hurt';if(!gone){if(e.who===me)s.say('man',{gain:.3+.3*k,pan});
+    else if(this.time-this.cried>1.15&&k>=.34){this.cried=this.time;s.say(k>.7?'agony':'pain',{after:.095,gain:.30+.22*k,pan,weary:e.who.pain.agony})}}
+   s.play(plate?'plate':blunt?'blunt':'flesh',{gain:.45+.55*k,pitch,pan,weapon:by,stab:hit.stab,force:k});if(plate)s.play(blunt?'blunt':'flesh',{gain:.35*k+.1,pitch,pan});
    const back=way.clone().multiplyScalar(-1);
    if(plate){this.spark(at,back,8+Math.round(16*k),3.2+2*k);this.chip(at,back,2+Math.round(4*k),1.8,[0x8c928f,0xb4b8b4,0x34495a]);this.flash(at,1.2+2*k)}
   }
@@ -82,7 +83,7 @@ export class Feel{
    s.play(e.perfect?'parry':'block',{gain:e.perfect?.95:.75,pan});this.spark(e.point,V(0,.3,0),e.perfect?46:24,e.perfect?6:4,e.perfect?0x9fd4ff:0xffb84d);this.flash(e.point,e.perfect?7:3.2,e.perfect?0xcfe6ff:0xffd9a0);
    this.chip(e.point,V(0,.3,0),e.perfect?5:3,1.6,[0x6b4a30,0x8c928f]);
   }
-  if(e.type==='stab'){this.hold(.10);this.jolt(.35,V(0,0,-1));s.play('cut',{gain:.55,pitch:.8,pan})}
+  if(e.type==='stab'){this.hold(.10);this.jolt(.35,V(0,0,-1))}
   if(e.type==='wrench'){this.hold(.035);this.jolt(.22,e.way);s.play('flesh',{gain:.6,pitch:.72,pan});if(this.time-(this.cried??-9)>.9){this.cried=this.time;s.say(e.wrenches>2?'agony':'pain',{gain:.5,pan,weary:e.who.pain.agony})}}
   if(e.type==='rip'){this.hold(e.side||e.boot?.09:.04);this.jolt(e.side||e.boot?.5:.25,e.way);s.play(e.boot?'blunt':'cut',{gain:e.side||e.boot?.9:.5,pitch:.85,pan})}
   if(e.type==='halved'){this.hold(.20);this.jolt(.5,e.way);s.play('cut',{gain:1,pitch:.7,pan});s.play('crack',{gain:.8,pitch:.8,pan});this.chip(e.point,V(0,.6,0),9,1.8,[0xe3d6b8,0xcdbb95],.012)}
@@ -115,8 +116,13 @@ export class Feel{
   if(this.finish&&(this.finish.time+=real)>FEEL.finish.time)this.finish=null;
   this.zoom+=((this.finish&&!this.calm?1:0)-this.zoom)*(1-Math.exp(-(this.finish?7:3)*real));if(this.zoom<.001)this.zoom=0;
   for(const a of this.shaken)a.group.position.set(0,0,0);this.shaken.clear();
-  // The struck body trembles while time stands still.
-  if(this.hurt&&this.stop>0){const {actor,way,k}=this.hurt;actor.group.position.copy(way).setY(0).multiplyScalar((Math.random()<.5?-1:1)*.016*k);this.shaken.add(actor)}
+  // A single directional pulse during contact, handed back to the skeleton at release.
+  if(this.hurt&&this.stop>0&&!this.calm){
+   const {actor,way,k,duration}=this.hurt;
+   const pulse=Math.sin(Math.PI*clamp(this.stop/duration,0,1));
+   actor.group.position.copy(way).multiplyScalar((.018+.042*k)*pulse);
+   this.shaken.add(actor);
+  }
  }
  /** Move the camera away from its place. base: {position, look} */
  camera(camera,base,victim=null){

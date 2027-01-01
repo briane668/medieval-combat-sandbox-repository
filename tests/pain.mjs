@@ -12,3 +12,21 @@ assert(last>1+PAIN.slow*.9&&walk<1-PAIN.walk*.9,'nine cuts: as slow as it gets')
 for(let i=0;i<480;i++)p.step(1/120,{...quiet,down:true});assert(p.fire<.1,'the eyes go out');
 const man=new Pain;man.hit(30,1,'head');man.step(.1,quiet);assert(man.slow===1&&man.pose.lean===0,'the player is not slowed');
 console.log('PASS pain: slow',last.toFixed(2),'walk',walk.toFixed(2));
+
+// Match the 120 Hz duel step. Compare poses at equal times after contact.
+function reaction(force,side,vertical,part,frames=12){
+ const orc=new Pain(true);
+ orc.hit(force,side,part,{vertical});
+ for(let i=0;i<frames;i++)orc.step(1/120,quiet);
+ return orc.pose;
+}
+const right=reaction(32,1,0,'upperL'),left=reaction(32,-1,0,'upperR');
+assert(right.bank>.15&&right.twist<-.25&&right.tilt<0);
+for(const key of ['bank','twist','tilt'])assert(Math.abs(left[key]+right[key])<.001,key+' mirrors blade travel');
+assert(right.bank>2*reaction(9,1,0,'upperL').bank);
+const chop=reaction(32,0,-1,'shinL'),rise=reaction(32,0,1,'head');
+assert(chop.crouch>.25&&rise.crouch<.1&&rise.lean<-.18&&rise.nod<-.2);
+assert(chop.bank===0&&rise.bank===0,'vertical hits do not pick a random side');
+assert(reaction(32,1,0,'upperL',45).bank<0,'brace against the swing');
+assert(Math.abs(reaction(32,1,0,'upperL',84).bank)<.001,'return to stance');
+console.log('PASS directional recoil, weight, leg buckle, head snap and recovery');

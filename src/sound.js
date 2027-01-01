@@ -33,15 +33,16 @@ export function noiseBuffer(ctx){const b=ctx.createBuffer(1,ctx.sampleRate,ctx.s
 const whoosh=seconds=>[{n:['bandpass',260,320,1.1],mid:1050,v:1.3,d:seconds*.95,a:seconds*.58}];
 export const layersOf=(name,o={})=>name==='whoosh'?whoosh(o.seconds??.4):SOUNDS[name];
 
-const FILES=['orc_hurt_01','orc_hurt_02','orc_hurt_03','orc_attack','orc_roar','orc_death','orc_footstep','arrow_flesh_impact','arrow_shield_impact','metal_clash','sword_swing'];
+const TEARS=['flesh_tear_01','flesh_tear_02','flesh_tear_03'];
+const FILES=[...TEARS,'blade_slice','orc_hurt_01','orc_hurt_02','orc_hurt_03','orc_attack','orc_roar','orc_death','orc_footstep','arrow_flesh_impact','arrow_shield_impact','metal_clash','sword_swing'];
 /** What a blow sounds like: [recording, loudness, speed, delay, cut after]. `synth` adds the made-up sound of that name. */
 const HITS={
- flesh:{r:[['arrow_flesh_impact',1.5,.78],['orc_footstep',.8,.9],['arrow_flesh_impact',.7,.55,.05]]},
+ flesh:{r:[[TEARS,1,1]]},
  blunt:{r:[['orc_footstep',1.3,.8],['arrow_flesh_impact',1,.6],['arrow_shield_impact',.35,.7]]},
  plate:{r:[['metal_clash',.9,.86,0,.3],['arrow_shield_impact',.8,.72],['orc_footstep',.5,.9]]},
  block:{r:[['metal_clash',1.2,.95],['arrow_shield_impact',.6,.75]]},
  parry:{r:[['metal_clash',1.3,1.2]],synth:.5},
- cut:{r:[['arrow_flesh_impact',1.6,.6],['sword_swing',.7,1.3],['orc_footstep',.8,1.2,.06]],synth:.6},
+ cut:{r:[[TEARS,.83,.72,.047],['blade_slice',.42,.85,.024]]},
  crack:{r:[['arrow_shield_impact',1.4,.8],['arrow_shield_impact',.9,1.3,.06],['arrow_flesh_impact',1,.6]],synth:.5},
  fall:{r:[['orc_footstep',1.6,.6]]},drop:{r:[['metal_clash',.35,.7,0,.25],['arrow_shield_impact',.4,1.1]]},
  whoosh:{r:[['sword_swing',1.5,1]]}
@@ -55,7 +56,7 @@ const VOICE={
  man:{weight:0,man:true,r:[[HURT,.7,1.28]]}
 };
 export class Sound{
- constructor(){this.on=true;this.played={};this.samples={};this.turn=0}
+ constructor(){this.on=true;this.played={};this.samples={};this.turn=0;this.tear=0}
  /** Fetch the recordings. Without them the game still sounds, only plainer. */
  load(){
   const Off=globalThis.OfflineAudioContext??globalThis.webkitOfflineAudioContext;if(!Off)return Promise.resolve();const dec=new Off(2,1,48000);
@@ -74,7 +75,7 @@ export class Sound{
  }
  /** One recording. @returns its gain node, to cut it off */
  take([name,v,speed,delay=0,len=0],out,gain,pitch){
-  const list=[name].flat().filter(k=>this.samples[k]),c=this.ctx;if(!list.length)return null;const b=this.samples[list[this.turn++%list.length]],s=c.createBufferSource(),g=c.createGain(),t=c.currentTime+delay;
+  const list=[name].flat().filter(k=>this.samples[k]),c=this.ctx;if(!list.length)return null;const b=this.samples[list[(name===TEARS?this.tear++:this.turn++)%list.length]],s=c.createBufferSource(),g=c.createGain(),t=c.currentTime+delay;
   s.buffer=b;s.playbackRate.value=speed*pitch*(.96+Math.random()*.08);g.gain.value=v*gain;s.connect(g);g.connect(out);s.start(t);if(len){g.gain.setTargetAtTime(0,t+len*.6,len*.13);s.stop(t+len*1.4)}return g;
  }
  side(out,pan){const p=this.ctx.createStereoPanner?.();if(!p)return out;p.pan.value=Math.max(-.7,Math.min(.7,pan));p.connect(out);return p}
@@ -92,10 +93,23 @@ export class Sound{
    if(this.ctx.state==='suspended')this.ctx.resume()?.catch?.(()=>{})}catch{this.ctx=null}
  }
  /** pan: -1 left .. 1 right */
- play(name,{gain=1,pitch=1,pan=0,seconds}={}){
+ play(name,{gain=1,pitch=1,pan=0,seconds,weapon,stab=false,force=.5}={}){
   this.played[name]=(this.played[name]??0)+1;const c=this.ctx;if(!this.on||!c||c.state!=='running')return;
   const p=c.createStereoPanner?.();let out=this.out;if(p){p.pan.value=Math.max(-.7,Math.min(.7,pan));p.connect(out);out=p}
-  const real=HITS[name];if(real&&this.samples[[real.r[0][0]].flat()[0]]){for(const r of real.r)this.take(r,out,gain,pitch);if(!real.synth)return;gain*=real.synth}
+  // The edge leads the wet impact by a few milliseconds. Keep the steel
+  // short on a thrust and let the body of the axe hit lower than the sword.
+  if(name==='flesh'&&(weapon==='sword'||weapon==='axe')){
+   const axe=weapon==='axe';
+   this.take(['blade_slice',stab?.29:axe?.46:.74,axe?.91:1,0,stab?.058:0],out,gain,pitch);
+   const wet=this.take([TEARS,.88+.29*force,stab?.79:.92,.006],out,gain,pitch);
+   if(wet)return;
+  }
+  const real=HITS[name];
+  if(real){
+   const recorded=real.r.map(r=>this.take(r,out,gain,pitch)).some(Boolean);
+   if(recorded&&!real.synth)return;
+   if(recorded)gain*=real.synth;
+  }
   lay(c,out,this.noise,layersOf(name,{seconds}),c.currentTime,{gain,pitch:pitch*(.95+Math.random()*.1)});
  }
 }

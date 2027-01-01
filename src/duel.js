@@ -1,3 +1,4 @@
+import {Balance} from './balance.js';
 import {Matrix4,Quaternion} from 'three';
 import {applyArm,bone,V} from './models.js';
 import {SCALE} from './castle/pose.js';
@@ -28,7 +29,7 @@ export class Fighter{
   this.kind=kind;this.swing.reset(kind);this.strike.reset(kind);this.push=V();this.shock=0;this.chain=this.calm=0;this.fallSpeed=0;this.down=false;this.doll=null;this.fling=V();this.bled=0;this.kneel=0;/* what its blade is stuck in, see skewer() */this.skew=null;this.clutch=0;this.half=null;
   /* grip: arm that holds the weapon. bend: 0..1 down to the weapon on the floor. lifting: it is on its way up. */
   this.grip='armR';this.bend=this.dip=0;this.stoop=this.lifting=false;this.strike.left=false;
-  this.pain.reset();this.heft.reset();this.drive.reset();this.actor.a.drive=null;this.actor.elbowSide=null;this.strike.heavy=1;
+  this.balance=new Balance;this.pain.reset();this.heft.reset();this.drive.reset();this.actor.a.drive=null;this.actor.elbowSide=null;this.strike.heavy=1;
   this.wounds.reset();this.actor.whole();this.strike.slow=this.tempo;
   Object.assign(this.actor.a,{fall:0,fallDir:-1,ouch:0,stag:0,mv:0,phase:0,knee:0,nod:0,tilt:0,rack:0,limp:0,stableCombat:true});
   this.swing.body(this.actor,READY,false,1/120);this.actor.pose();this.place(1/120);
@@ -54,7 +55,7 @@ export class Fighter{
  /** Where the blows have moved the body, and with it what it holds. */
  carry(dt){
   const j=this.actor.a.j,held=this.grip||this.lifting,from=this.heft.awake?j.slice():null,s=this.actor.left?0:1,w=this.wounds;
-  if(!this.heft.step(j,dt,{weak:this.pain.agony,planted:!w.kneeling&&!w.legless&&this.bend===0}))return;
+  if(!this.heft.step(j,dt,{weak:this.pain.agony,planted:!this.balance.broken&&!w.kneeling&&!w.legless&&this.bend===0}))return;
   const arm=Heft.turn(from,j,3+s,5+s),fore=Heft.turn(from,j,5+s,7+s),p=this.pose={...this.pose};
   if(p.upperQ)p.upperQ=arm.clone().multiply(p.upperQ);if(p.foreQ)p.foreQ=fore.clone().multiply(p.foreQ);if(!held)return;
   const n=(7+s)*3;p.grip=p.grip.clone().add(V(j[n]-from[n],j[n+1]-from[n+1],j[n+2]-from[n+2]));p.q=fore.clone().multiply(p.q);p.end=p.grip.clone().add(V(...WEAPONS[this.kind].end).applyQuaternion(p.q));
@@ -182,22 +183,27 @@ export class Duel{
  /** walk: player's wish (-1..1). free: {target,active} while the mouse drives the arm directly. Returns what happened. */
  step(dt,walk,free=null){
   const {me,foe}=this,events=[];this.time+=dt;
-  const foeWalk=this.spar&&!foe.down?this.brain.step(foe,me,dt):V();
+  if(!foe.down)foe.balance.step(dt);
+  const foeWalk=this.spar&&!foe.down&&!foe.balance.broken?this.brain.step(foe,me,dt):V();
   this.move(me,foe,walk,dt,free);this.move(foe,me,foeWalk,dt,null);this.separate();
   for(const f of [me,foe]){
    const a=f.actor.a;a.t=this.time;if((f.calm-=dt)<=0)f.chain=0;f.shock=Math.max(0,f.shock-dt*2.2);
    const other=f===me?foe:me,w=f.wounds;
    if(w.bleed&&!f.down){f.bled+=w.bleed*dt;while(f.bled>=1){f.bled--;other.lab.hp=Math.max(0,other.lab.hp-1)}if(!other.lab.hp){f.collapse(null);events.push({type:'down',who:f,bled:true})}}
-   f.pain.step(dt,{health:other.lab.hp,cutting:f.strike.cutting,winding:f.strike.phase==='wind',down:f.down});
+   f.pain.step(dt,{pinned:other.skew?.who===f,health:other.lab.hp,cutting:f.strike.cutting,winding:f.strike.phase==='wind',down:f.down});
    if(f.down){f.plan=null;f.doll.step();a.j.set(f.doll.p);this.drop(f,dt);continue}
-   f.kneel+=((w.kneeling?1:0)-f.kneel)*ease(9,dt);if(!f.grip&&w.hand&&f.fetch(dt))events.push({type:'armed',who:f});Object.assign(a,{knee:Math.max(f.kneel,soft(f.bend)),kneeLeft:w.out('legL'),limp:w.pace<1?1:0});f.strike.slow=f.tempo*w.slow*f.pain.slow;f.strike.heavy=f.pain.slow;f.strike.low=Math.max(other.kneel,soft(other.bend));
+   f.kneel+=((w.kneeling||f.balance.broken>.32?1:0)-f.kneel)*ease(9,dt);if(!f.balance.broken&&!f.grip&&w.hand&&f.fetch(dt))events.push({type:'armed',who:f});Object.assign(a,{knee:Math.max(f.kneel,soft(f.bend)),kneeLeft:w.out('legL'),limp:w.pace<1?1:0});f.strike.slow=f.tempo*w.slow*f.pain.slow;f.strike.heavy=f.pain.slow;f.strike.low=Math.max(other.kneel,soft(other.bend));
    const plan=f.strike.step(f.swing.aim,dt),own=f===me&&free&&f.strike.phase==='ready';
    f.plan=own?free:plan;f.sharp=own?free.active:f.strike.sharp;
    f.swing.body(f.actor,f.plan.target,f.plan.active,dt,f.plan);
-   {const own=f===me&&free&&f.strike.phase==='ready',o=a.drive=f.drive.step(f.strike,dt,{mirrored:f.actor.left,legs:f.grip&&!w.kneeling&&!w.legless&&!f.bend?w.pace<1?.6:1:0,moving:Math.min(1,a.mv),crouch:a.crouch,aim:own&&free.active?f.swing.aim:null});a.aimTwist+=o.twist;a.lean+=o.lean}
+   {const own=f===me&&free&&f.strike.phase==='ready',o=a.drive=f.drive.step(f.strike,dt,{mirrored:f.actor.left,legs:f.grip&&!f.balance.broken&&!w.kneeling&&!w.legless&&!f.bend?w.pace<1?.6:1:0,moving:Math.min(1,a.mv),crouch:a.crouch,aim:own&&free.active?f.swing.aim:null});a.aimTwist+=o.twist;a.lean+=o.lean}
    // Bent down to the floor; or the head thrown back and then forward.
    const s=f.strike,nod=!f.rams?0:s.phase==='wind'?-.3*s.charge:s.cutting&&!s.spent&&s.t>.05&&s.t<.75?.7:0;f.dip+=(nod-f.dip)*ease(nod>0?18:9,dt);a.lean+=(a.orc?1.23:1.05)*soft(f.bend)+f.dip;a.nod=1.35*soft(f.bend)+Math.max(0,f.dip)*1.3;
-   const h=f.pain.pose,up=1-soft(f.bend);a.lean+=h.lean*up;a.aimTwist+=h.twist*up;a.crouch+=h.crouch*up;a.nod+=h.nod*up;a.tilt=h.tilt*up;a.rack=h.rack*up;
+   const h=f.pain.pose,up=1-soft(f.bend);a.drive.bank+=h.bank*up;a.lean+=h.lean*up;a.aimTwist+=h.twist*up;a.crouch+=h.crouch*up;a.nod+=h.nod*up;a.tilt=h.tilt*up;a.rack=h.rack*up;
+   if(f.balance.stumble){
+    const buckle=Math.sin(Math.PI*f.balance.stumble/.55)*up;
+    a.crouch+=.16*buckle;a.lean+=.14*buckle;a.nod+=.24*buckle;
+   }
    f.actor.pose();f.place(dt);this.grasp(f,other,dt);if(s.cutting&&s.thrusting&&!f.lunged&&f.at.distanceTo(other.at)>.95)f.push.add(V(Math.sin(a.yaw),0,Math.cos(a.yaw)).multiplyScalar(2));f.lunged=s.cutting;if(f.lifting)f.lab.stepControlled(f.pose.grip,f.pose.q,false,dt);else if(!f.grip)this.drop(f,dt);
   }
   for(const p of this.pieces)p.doll.step();
@@ -285,10 +291,11 @@ export class Duel{
   const away=b.at.sub(a.at).normalize();
   if(stop){
    const perfect=b===this.me&&b.strike.fresh,shaky=b.wounds.shaky&&!perfect;
-   a.strike.stun(perfect?1.05:shaky?.35:.60,true);if(shaky)b.strike.stun(.28);a.swing.recoil();b.swing.jar(away.clone().multiplyScalar(-1));
-   if(perfect)a.push.addScaledVector(away,-2.2);else b.push.addScaledVector(away,1+1.4*a.strike.charge);
-   b.heft.hit(stop,away.clone().multiplyScalar(.6).addScaledVector(swingWay,.6),5+8*a.strike.charge);if(b===this.foe)this.brain.warded();
    events.push({type:'block',by:b,perfect,point:stop});
+   const broken=b===this.foe&&this.pressure(3+33*a.strike.charge,events,true);
+   a.strike.stun(broken?.18:perfect?1.05:shaky?.35:.60,true);if(shaky&&!broken)b.strike.stun(.28);a.swing.recoil();b.swing.jar(away.clone().multiplyScalar(-1));
+   if(perfect)a.push.addScaledVector(away,-2.2);else b.push.addScaledVector(away,1+1.4*a.strike.charge);
+   b.heft.hit(stop,away.clone().multiplyScalar(.6).addScaledVector(swingWay,.6),5+8*a.strike.charge);if(b===this.foe&&!broken)this.brain.warded();
   }else if(hit){
    if(free)a.swing.impact();else{a.strike.impact();a.swing.impact()}
    b.shock=.99;hit.stab=stab;const plan=a.lab.hp===0&&!free?this.parting(a,b,hit):null;
@@ -301,21 +308,46 @@ export class Duel{
    else if(wound)events.push({type:wound.state,who:b,limb:wound.limb,point:hit.point});
    if(b.grip?b.wounds.out(b.grip):b.lifting&&!b.wounds.hand)b.disarm(blow.way.clone().multiplyScalar(1.6));
    if(b.wounds.legless||b.wounds.beheaded)a.lab.hp=0;
-   const side=Math.sign(swingWay.dot(V(Math.cos(b.actor.a.yaw),0,-Math.sin(b.actor.a.yaw))))||1,burst=b.pain.hit(hit.force,side,hit.id,{lost:!!wound&&wound.state!=='hurt'});
+   const side=swingWay.dot(V(Math.cos(b.actor.a.yaw),0,-Math.sin(b.actor.a.yaw)));
+   const burst=b.pain.hit(hit.force,side,hit.id,{vertical:swingWay.y,lost:!!wound&&wound.state!=='hurt'});
    if(burst&&a.lab.hp>0)events.push({type:'roar',who:b});
    const ends=[];if(a.lab.hp===0)this.finish(a,b,blow,plan,ends);
    else if(stab&&hit.id==='torso'&&a.strike.cutting){ // in to the hilt, and there it stays
     const A=b.actor.a,P=bone(A,0),N=bone(A,1),p=bladesMeet(a.pose.grip,a.pose.end,P,N).point;a.skew={who:b,f:clamp(p.sub(P).dot(N.clone().sub(P))/N.distanceToSquared(P),.22,.62),deep:.52,time:0,wrenches:0,tug:{x:0,y:0}};
     a.strike.stick();b.push.set(0,0,0);b.strike.stun(.3);ends.push({type:'stab',by:a,who:b,point:hit.point});
    }
-   else if(wound&&wound.state!=='hurt'){b.strike.stun(.95);b.chain=2;b.calm=1.4}
-   else if((b===this.me||this.spar)&&!this.steady(b,free?0:a.strike.charge)){
+   else if(wound&&wound.state!=='hurt'){b.strike.stun(Math.max(.95,b.balance.broken));b.chain=2;b.calm=1.4}
+   else if(!b.balance.broken&&(b===this.me||this.spar)&&!this.steady(b,free?0:a.strike.charge)){
     // Each further blow in a row staggers less, so nobody is locked down.
     b.strike.stun((.38+.15*(free?0:a.strike.charge))*.62**b.chain*b.wounds.daze);b.chain=Math.min(3,b.chain+1);b.calm=1.4;
    }
-   if(b===this.foe)this.brain.struck(a.strike.way);
+   if(b===this.foe&&!b.down&&!a.skew){
+    if(!wound||wound.state==='hurt'){
+     const weight=a.kind==='mace'?1.35:a.kind==='axe'?1.2:1;
+     const commitment=free?1:.2+.8*a.strike.charge;
+     this.pressure(Math.min(64,hit.force*1.45*weight)*commitment,events,false);
+    }
+    if(!b.balance.broken)this.brain.struck(a.strike.way);
+   }
    Object.assign(hit,{kind:a.kind,blade:[a.pose.grip.clone(),a.pose.end.clone()],way:blow.way,swing:swingWay});events.unshift({type:'hit',by:a,who:b,hit,way:blow.way,halved:!!plan});events.push(...ends);
   }
+ }
+ // A blocked blow still costs balance, but only a full break opens the guard.
+ pressure(amount,events,blocked){
+  const f=this.foe,s=f.strike;
+  if(f.wounds.kneeling||f.lifting||!f.grip)return false;
+  const effect=f.balance.add(amount);
+  if(!effect)return false;
+  events.push({type:effect,who:f,blocked});
+  if(effect==='stumble'){
+   if(!blocked){s.stun(.58);f.sharp=false}
+   return false;
+  }
+  this.brain.attack=this.brain.cover=this.brain.seen=null;
+  this.brain.guardTime=0;this.brain.rest=.2;
+  s.cancel();s.guard(false);s.stun(f.balance.broken);f.sharp=false;
+  f.chain=3;f.calm=2;
+  return true;
  }
  /** A limb comes off: the body keeps a stump, the rest flies on its own. */
  sever(a,b,cut,blow,events){

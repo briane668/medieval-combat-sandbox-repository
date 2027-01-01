@@ -13,6 +13,25 @@ export async function checkSounds(page){
   for(const [how,name] of [['say','pain'],['say','agony'],['say','howl'],['say','death'],['say','attack'],['say','breath'],['play','flesh'],['play','block'],['play','cut'],['play','whoosh']]){
    const c=new OfflineAudioContext(2,44100*4,44100);Object.defineProperty(c,'state',{value:'running'});const s=new Sound;s.samples=from.samples;s.ctx=c;s.out=c.createGain();s.out.connect(c.destination);s[how](name);
    const d=(await c.startRendering()).getChannelData(0);let peak=0,end=0,bad=false;d.forEach((x,i)=>{if(!Number.isFinite(x))bad=true;const a=Math.abs(x);if(a>peak)peak=a;if(a>.01)end=i});out[name]={peak:+peak.toFixed(2),lengthMs:Math.round(end/44.1),bad}}return out});
- console.table(real);assert.equal(real.files,11,'all recordings load');for(const [name,s] of Object.entries(real))if(name!=='files')assert(!s.bad&&s.peak>.08&&s.peak<2.6&&s.lengthMs<3900,name+' level '+s.peak);
+ console.table(real);assert.equal(real.files,15,'all recordings load');for(const [name,s] of Object.entries(real))if(name!=='files')assert(!s.bad&&s.peak>.08&&s.peak<2.6&&s.lengthMs<3900,name+' level '+s.peak);
+ // Exercise the actual weapon mix, including the independent round robin.
+ const hits=await page.evaluate(async()=>{
+  const {Sound,noiseBuffer}=await import('/src/sound.js'),s=new Sound;
+  await s.load();
+  const out=[];
+  for(const weapon of ['sword','axe','sword','sword']){
+   const c=new OfflineAudioContext(2,24000,48000);
+   Object.defineProperty(c,'state',{value:'running'});
+   s.ctx=c;s.out=c.destination;s.noise=noiseBuffer(c);
+   s.play('flesh',{weapon,stab:out.length===2,force:1});
+   const data=(await c.startRendering()).getChannelData(0);
+   const rms=(a,b)=>Math.sqrt(data.slice(a,b).reduce((v,x)=>v+x*x,0)/(b-a));
+   out.push({turn:s.tear,edge:rms(0,288),body:rms(480,2400),tail:rms(4800,8400)});
+  }
+  return out;
+ });
+ assert.deepEqual(hits.map(x=>x.turn),[1,2,3,4]);
+ for(const hit of hits)assert(hit.edge>.005&&hit.body>.08&&hit.tail>.01,'edge, contact and wet tail');
+ assert(hits[0].edge>hits[2].edge,'shorter, quieter edge on a thrust');
  console.log('PASS sound');
 }

@@ -27,3 +27,9 @@ body:not(.free) .fre,body.free .dir{display:none}
 .chart .head[data-s=broken],.chart .head[data-s=cut]{fill:#a32b22}.chart path[data-s=broken]{stroke:#a32b22;stroke-dasharray:7 7}
 .chart [data-s=cut]{opacity:.9}.chart path[data-s=cut]{stroke:#a32b22;stroke-width:2;stroke-dasharray:2 4}
 @media(max-width:660px){.brand,.target{padding-right:46px}.chart{height:48px;right:8px}}
+#balance:not([hidden]){display:flex;align-items:center;gap:8px;color:#ebc580;font-size:12px;margin:-5px 0 8px}
+#balanceLabel{min-width:4.6em;font-variant-numeric:tabular-nums}
+#balance .bar{flex:1;height:5px;margin:0;position:relative}
+#balance .bar::after{content:"";position:absolute;left:50%;inset-block:0;width:2px;background:#202422}
+#balancebar{width:0;background:#e2ac53}
+#balance.broken #balancebar{background:#ff704e}
