@@ -51,7 +51,7 @@ await Promise.all(Object.keys(WEAPONS).flatMap(kind=>[['upRight'],['downRight','
  const dolls=[d.foe.doll,...d.pieces.map(p=>p.doll)];let high=0;
  for(let i=0;i<1100;i++){d.step(dt,V());for(const o of dolls){for(const k of o.live){for(let a=0;a<3;a++)assert(Number.isFinite(o.p[k*3+a]));assert(o.p[k*3+1]>.02);high=Math.max(high,o.p[k*3+1])}if(i%60===0)for(const b of o.bones)assert(Math.abs(o.gap(b[0],b[1])-b[2])<.035+.06*(i<60),kind+' '+ways+' bone '+b.slice(0,2)+' '+(o.gap(b[0],b[1])-b[2]).toFixed(3)+' step '+i)}}
  assert(high<3);for(const o of dolls)assert(o.asleep,'comes to rest');for(const o of d.pieces)for(const k of o.doll.live)assert(o.doll.p[k*3+1]<.25,'a limb lies down '+o.cut.label);assert(bone(d.foe.actor.a,1).y<.75,'lies down '+bone(d.foe.actor.a,1).y);
- const m=d.foe.actor;if(d.foe.wounds.cuts.length)assert(m.lost.size);d.foe.reset();d.me.reset();d.retarget();assert(!m.lost.size&&!d.pieces.length&&d.foe.wounds.armed&&m.meshes.every(o=>o.m.visible)&&[...d.me.lab.parts.values()].every(p=>!p.gone));
+ const m=d.foe.actor;if(d.foe.wounds.cuts.length)assert(m.lost.size);d.foe.reset();d.me.reset();d.retarget();assert(!m.lost.size&&!d.pieces.length&&d.foe.wounds.armed&&m.meshes.every(o=>o.m.visible===(o.layer!=='flesh')&&!o.holes?.list.length)&&[...d.me.lab.parts.values()].every(p=>!p.gone));
  assert(beat(d,[way('left')],['hit'],1).some(e=>e.type==='hit'));
 })));
 console.log('PASS wounds: '+Object.keys(LIMBS).length+' limbs, 8 directions x 3 weapons aim where they say, losses, kneeling, bleeding, falling');

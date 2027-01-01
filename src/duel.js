@@ -169,7 +169,7 @@ export class Duel{
   }else if(hit){
    if(free)a.swing.impact();else{a.strike.impact();a.swing.impact()}
    b.shock=.99;Object.assign(b.actor.a,{ouchAt:zone(hit.id),jolt:.5});b.push.addScaledVector(away,.8);
-   const blow={point:hit.point,way:away.clone().multiplyScalar(.8).add(swingWay.clone().multiplyScalar(.6)).normalize(),speed:1.5+1.3*(free?.3:a.strike.charge)};
+   const blow={point:hit.point.clone(),way:away.clone().multiplyScalar(.8).add(swingWay.clone().multiplyScalar(.6)).normalize(),speed:1.5+1.3*(free?.3:a.strike.charge)};
    const was=b.wounds.armed,wound=b.wounds.take(hit.id,hit.force,a.kind,{deadly:a.lab.hp===0});hit.wound=wound;
    if(wound?.state==='cut')this.sever(a,b,wound.cut,blow,events);
    else if(wound)events.push({type:wound.state,who:b,limb:wound.limb,point:hit.point});
@@ -182,7 +182,7 @@ export class Duel{
     b.strike.stun((.38+.15*(free?0:a.strike.charge))*.62**b.chain*b.wounds.daze);b.chain=Math.min(3,b.chain+1);b.calm=1.4;
    }
    if(b===this.foe)this.brain.struck(a.strike.way);
-   events.unshift({type:'hit',by:a,hit,way:blow.way});if(b.down)events.push({type:'down',who:b});
+   Object.assign(hit,{kind:a.kind,blade:[a.pose.grip.clone(),a.pose.end.clone()],way:blow.way,swing:swingWay});events.unshift({type:'hit',by:a,who:b,hit,way:blow.way});if(b.down)events.push({type:'down',who:b});
   }
  }
  /** A limb comes off: the body keeps a stump, the rest flies on its own. */

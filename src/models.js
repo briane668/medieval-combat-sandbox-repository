@@ -2,7 +2,9 @@ import * as T from 'three';
 import {figureParts} from './castle/figure.js';
 import {arsenalParts} from './castle/arsenal.js';
 import {armourParts} from './castle/armour.js';
+import {fleshParts} from './castle/flesh.js';
 import {pose,SCALE} from './castle/pose.js';
+import {Holes,torn} from './torn.js';
 const C=(h)=>new T.Color(h);
 function paint(g,fn){g=g.index?g.toNonIndexed():g;const p=g.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){let q=fn(p.getX(i),p.getY(i),p.getZ(i));c.set([q.r,q.g,q.b],i*3)}g.setAttribute('color',new T.BufferAttribute(c,3));return g;}
 function merge(L){let n={position:[],normal:[],color:[]};for(let g of L){if(!g.attributes.color)g=paint(g,()=>C(0xffffff));if(g.index)g=g.toNonIndexed();if(!g.attributes.normal)g.computeVertexNormals();for(let k in n)for(let v of g.attributes[k].array)n[k].push(v)}let out=new T.BufferGeometry;for(let k in n)out.setAttribute(k,new T.Float32BufferAttribute(n[k],3));return out;}
@@ -11,21 +13,23 @@ const box=(w,h,d,x=0,y=0,z=0)=>new T.BoxGeometry(w,h,d).translate(x,y,z);
 const lathe=(P,n=10)=>new T.LatheGeometry(P.map(([r,y])=>new T.Vector2(r,y)),n);
 const helpers={merge,at,box,lathe,paint,tint:(g,h)=>paint(g,()=>C(h))};
 /** Every held weapon cuts towards local +z; the imported longsword is modelled with its edges on x. */
-export function buildParts(){const P={...figureParts(helpers),...arsenalParts(helpers),...armourParts(helpers)};P.swordLong.rotateY(Math.PI/2);return P}
+export function buildParts(){const P={...figureParts(helpers),...arsenalParts(helpers),...armourParts(helpers),...fleshParts(helpers)};P.swordLong.rotateY(Math.PI/2);return P}
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const UP=V(0,1,0),GRIP_FRAME=new T.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2);
 export function bone(a,i){return V(a.j[i*3],a.j[i*3+1],a.j[i*3+2])}
-function setBone(m,a,b,q){const v=b.clone().sub(a);m.position.copy(a);m.quaternion.setFromUnitVectors(UP,v.clone().normalize());m.scale.set(q,v.length(),q)}
+/** Along the bone from a to b, its front (+z) where the owner's front is. left: the owner's left-hand side. */
+function setBone(m,a,b,q,left){const v=b.clone().sub(a);m.position.copy(a);m.scale.set(q,v.length(),q);m.quaternion.copy(frame(v,left.clone().negate()))}
 const stumpOf=(cuts,o)=>cuts.find(c=>c.limb!=='head'&&c.bone[0]===o.i&&c.bone[1]===o.j);
 /** A cut bone keeps its near end. Hides what is gone. */
-function shown(o,lost,cuts){return o.m.visible=!lost.has(o.j)||!o.single&&!!stumpOf(cuts,o)}
+/** The inside is only drawn where it can be seen. */
+function shown(o,lost,cuts){return o.m.visible=(o.layer!=='flesh'||o.holes.list.length>0)&&(!lost.has(o.j)||!o.single&&!!stumpOf(cuts,o))}
 function end(a,cuts,o,k){const c=k===o.j&&stumpOf(cuts,o),B=bone(a,k);return c?bone(a,o.i).lerp(B,c.at):B}
 const frame=(up,left)=>{const y=up.clone().normalize(),x=left.clone().addScaledVector(y,-left.dot(y));if(x.lengthSq()<1e-5)x.set(y.y,-y.x,0);x.normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,V().crossVectors(x,y)))};
 const ALONG={2:[1,2],7:[7,5],8:[8,6],13:[13,11],14:[14,12]};
 /** at(k): where joint k is. left: the owner's left-hand side. */
 export function limpMesh(o,at,q,left){
-  const A=at(o.i);if(!o.single){setBone(o.m,A,at(o.j),q);if(o.i===0)o.m.quaternion.copy(frame(at(1).sub(A),left));return}
-  const [k,l]=ALONG[o.j];o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.quaternion.copy(frame(at(l).sub(at(k)),left));
+  const A=at(o.i);if(!o.single){setBone(o.m,A,at(o.j),q*o.scale,left);if(o.i===0)o.m.quaternion.copy(frame(at(1).sub(A),left));else if(o.roll)o.m.quaternion.multiply(o.roll);return}
+  const [k,l]=ALONG[o.j];o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.quaternion.copy(frame(at(l).sub(at(k)),left));if(o.roll)o.m.quaternion.multiply(o.roll);
 }
 export function makeActor(scene,parts,orc=false){
   const a={x:0,y:0,z:0,yaw:0,size:orc?.95:.9,orc,build:orc?1.1:1,t:0,seed:orc?1:2,act:'idle',mv:0,phase:0,stag:0,ouch:0};
@@ -33,12 +37,17 @@ export function makeActor(scene,parts,orc=false){
   const armorMat=new T.MeshStandardMaterial({color:0xa3a9a6,vertexColors:true,metalness:.65,roughness:.34});
   const matte=(color)=>new T.MeshStandardMaterial({color,vertexColors:true,roughness:.85});
   const cloth=matte(orc?0x54463b:0x34495a),skin=matte(0x77834b),hands=matte(orc?0x77834b:0x938e80),white=matte(0xffffff);
-  const add=(key,i,j,mat,single=false,scale=1)=>{const m=new T.Mesh(parts[key],mat);m.castShadow=true;m.receiveShadow=true;group.add(m);meshes.push({m,i,j,single,scale,key});return m};
+  const meat=new T.MeshStandardMaterial({vertexColors:true,roughness:.34}),bones={};
+  /** layer: 'skin', 'plate' or 'flesh' can be cut open; hands and feet cannot. */
+  const add=(key,i,j,mat,single=false,scale=1,layer=mat===armorMat?'plate':'skin')=>{const open=i!==j||j===2,holes=open?bones[i+'-'+j]??=new Holes(i===0||j===2?-1:1):null,m=new T.Mesh(parts[key],open?torn(mat,holes,layer):mat);m.castShadow=true;m.receiveShadow=true;group.add(m);meshes.push({m,i,j,single,scale,key,layer:open?layer:null,holes});return m};
+  const inside=(key,i,j,scale=1,single=false)=>add(key,i,j,meat,single,scale,'flesh').visible=false;
   add(orc?'f_torso_b':'f_torso',0,1,orc?skin:cloth);
   if(!orc)add('cuirass',0,1,armorMat);
   add(orc?'f_orc0':'f_head',2,2,white,true);
   if(!orc)add('bascinet',2,2,armorMat,true);
+  inside('mbody',0,1);inside('mribs',0,1);inside('mskull',2,2,1,true);inside('mbrain',2,2,1,true);
   for(const side of [0,1]){
+    for(const [i,j,w] of [[3,5,1],[5,7,.82],[9,11,1.42],[11,13,1.02]]){inside('mflesh',i+side,j+side,w);inside('mbone',i+side,j+side)}
     add(orc?'f_arm_b':'f_arm',3+side,5+side,orc?skin:cloth);add(orc?'f_fore_b':'f_fore',5+side,7+side,orc?skin:cloth);add(side===0?'f_handL':'f_handR',7+side,7+side,hands,true);
     add('f_thigh',9+side,11+side,cloth);add('f_shin',11+side,13+side,cloth);add('f_foot',13+side,13+side,white,true);
     if(!orc){add('rarm',3+side,5+side,armorMat);add('rfore',5+side,7+side,armorMat);add('rthigh',9+side,11+side,armorMat);add('rshin',11+side,13+side,armorMat)}
@@ -47,10 +56,10 @@ export function makeActor(scene,parts,orc=false){
   const lost=new Set,cuts=[];
   return {a,group,meshes,lost,cuts,pose(){pose(a)},
   lose(cut){cuts.push(cut);for(const k of cut.lose)lost.add(k)},
-  whole(){cuts.length=0;lost.clear();for(const o of meshes)o.m.visible=true},
+  whole(){cuts.length=0;lost.clear();for(const k in bones)bones[k].clear();for(const o of meshes){o.m.visible=o.layer!=='flesh';o.roll=null}},
   /** A body without will: everything follows its bones. `stubs`: cut bones already end at the cut. */
-  drawLimp(stubs=true){const q=SCALE*a.size,left=bone(a,3).sub(bone(a,4)).normalize();for(const o of meshes)if(shown(o,lost,cuts))limpMesh(o,k=>stubs?bone(a,k):end(a,cuts,o,k),q,left)},
-  draw(handQ,upperQ,foreQ=handQ){let q=SCALE*a.size;for(let o of meshes){if(!shown(o,lost,cuts))continue;const A=bone(a,o.i),B=end(a,cuts,o,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.rotation.set(0,a.yaw,0);if(o.key==='f_handR'&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);}else {setBone(o.m,A,B,q);if(o.i===4&&o.j===6&&upperQ)o.m.quaternion.copy(upperQ).multiply(GRIP_FRAME);if(o.i===6&&o.j===8&&foreQ)o.m.quaternion.copy(foreQ).multiply(GRIP_FRAME);if(o.i===0&&o.j===1)o.m.quaternion.multiply(new T.Quaternion().setFromAxisAngle(UP,a.yaw-(a.aimTwist||0)));}}}};
+  drawLimp(stubs=true){const q=SCALE*a.size,left=bone(a,3).sub(bone(a,4)).normalize();for(const o of meshes)if(shown(o,lost,cuts)){if(o.single)o.roll?.slerp(new T.Quaternion,.1);/* the head sinks back in line with the neck */limpMesh(o,k=>stubs?bone(a,k):end(a,cuts,o,k),q,left)}},
+  draw(handQ,upperQ,foreQ=handQ){let q=SCALE*a.size;const left=V(Math.cos(a.yaw),0,-Math.sin(a.yaw));for(let o of meshes){if(!shown(o,lost,cuts))continue;const A=bone(a,o.i),B=end(a,cuts,o,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.rotation.set(0,a.yaw,0);if(o.j===2)o.roll=frame(A.clone().sub(bone(a,1)),left).invert().multiply(o.m.quaternion);if(o.key==='f_handR'&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);}else {setBone(o.m,A,B,q*o.scale,left);const held=o.j===6&&upperQ||o.j===8&&foreQ;o.roll=held?o.m.quaternion.clone().invert().multiply(held).multiply(GRIP_FRAME):null;if(o.i===4&&o.j===6&&upperQ)o.m.quaternion.copy(upperQ).multiply(GRIP_FRAME);if(o.i===6&&o.j===8&&foreQ)o.m.quaternion.copy(foreQ).multiply(GRIP_FRAME);if(o.i===0){const w=a.yaw-(a.aimTwist||0);o.m.quaternion.copy(frame(B.clone().sub(A),V(Math.cos(w),0,-Math.sin(w))))}}}}};
 }
 /** Pure two-bone IK; a fixed elbow pole is supplied for held-weapon poses. */
 export function armSolution(actor,hand,preferredPole){

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {SCALE} from './castle/pose.js';
 import {limpMesh,bone,V} from './models.js';
+import {wound,torn} from './torn.js';
 
 // Blood, stumps and the limbs that came off. Only draws: duel.js decides what happens.
 // Stump and stain shapes are adapted from Castle Builder's flesh.js and props.js.
@@ -40,6 +41,7 @@ export class Gore{
   this.floor=new T.InstancedMesh(plane,wet,STAINS);this.floor.receiveShadow=true;this.floor.renderOrder=1;
   for(const m of [this.drops,this.floor]){m.setColorAt(0,RED[0]);m.count=0;m.frustumCulled=false;scene.add(m)}
   this.stumpShape=stumpGeometry();this.stumpLook=new T.MeshStandardMaterial({vertexColors:true,roughness:.4,side:T.DoubleSide});
+  const first=new T.Mesh(this.stumpShape,this.stumpLook);first.visible=false;scene.add(first); // known to the renderer from the start
  }
  reset(){this.bits.length=this.pools.length=0;this.stains=this.next=this.floor.count=this.drops.count=0;for(const s of this.stumps)this.scene.remove(s.m);for(const l of this.limbs)this.scene.remove(l.group);this.stumps=[];this.limbs=[]}
  /** Blood from `at`, thrown along `way`. */
@@ -53,15 +55,20 @@ export class Gore{
  }
  /** A puddle that spreads. */
  pool(x,z,size){this.pools.push({x,z,size,k:.15,i:this.stain(x,z,size*.15),turn:rnd(0,6.3)})}
+ /** e: a 'hit' event. Opens the body, unless the limb comes off anyway. */
+ strike(e){
+  const {hit}=e,mark=hit.wound?.state==='cut'?null:wound(e.who.actor,hit,{deadly:e.who.down}),at=mark?.point??hit.point;
+  this.spray(at,e.way,10+Math.round(hit.force*.7),2.2,.9);if(mark&&hit.force>12)this.spray(at,mark.out,Math.round(hit.force*.5),1.3,.5);
+ }
  /** e: the 'cut' event of a duel. */
  sever(e){
   const a=e.who.actor.a,q=SCALE*a.size,head=e.limb==='head',r=(head?.062:e.limb[0]==='l'?(e.cut.bone[0]>10?.06:.088):e.cut.bone[0]>4?.046:.058)*q;
   this.spray(e.point,e.way,70,3.2,1.5);this.spray(e.point,e.out,40,2.2,.7);
-  const group=new T.Group,own=[];this.scene.add(group);
-  for(const o of e.who.actor.meshes)if(e.cut.piece.includes(o.i)&&e.cut.piece.includes(o.j)&&!(o.single&&o.j===e.cut.piece[0])){const m=new T.Mesh(o.m.geometry,o.m.material);m.castShadow=m.receiveShadow=true;group.add(m);own.push({...o,m})}
+  let far=null;const group=new T.Group,own=[];this.scene.add(group);
+  for(const o of e.who.actor.meshes)if(e.cut.piece.includes(o.i)&&e.cut.piece.includes(o.j)&&!(o.single&&o.j===e.cut.piece[0])){const t=o.m.material.userData.torn,atCut=o.i===e.cut.bone[0]&&o.j===e.cut.bone[1];if(atCut)far??=o.holes.split(e.cut.at);const m=new T.Mesh(o.m.geometry,atCut?torn(t.material,far,t.layer):o.m.material),holes=atCut?far:o.holes;m.castShadow=m.receiveShadow=true;m.visible=o.layer!=='flesh'||holes.list.length>0;group.add(m);own.push({...o,m,holes,roll:o.roll?.clone()})}
   const cap=()=>{const m=new T.Mesh(this.stumpShape,this.stumpLook);m.castShadow=true;m.scale.set(r,r,r);return m};
-  const far=cap(),near=cap();group.add(far);this.scene.add(near);
-  this.limbs.push({group,own,far,q,piece:e.piece,was:e.piece.doll.p.slice(),pooled:false});
+  const end=cap(),near=cap();group.add(end);this.scene.add(near);
+  this.limbs.push({group,own,far:end,q,piece:e.piece,was:e.piece.doll.p.slice(),pooled:false});
   this.stumps.push({m:near,who:e.who,cut:e.cut,age:0,drip:0,at:e.point.clone(),out:e.out.clone()});
  }
  /** Remember where the pieces were, to draw between two steps. */
@@ -81,12 +88,12 @@ export class Gore{
   if(this.bits.length)this.drops.instanceMatrix.needsUpdate=this.drops.instanceColor.needsUpdate=true;
   for(const s of this.stumps){
    const a=s.who.actor.a,[n,m]=s.cut.bone,A=bone(a,n),B=s.cut.limb==='head'?A.clone().multiplyScalar(2).sub(bone(a,0)):bone(a,m);
-   s.out.copy(B).sub(A).normalize();s.at.copy(A);if(s.cut.limb!=='head')s.at.lerp(B,s.who.down?1:s.cut.at);else s.at.addScaledVector(s.out,.03);
+   s.out.copy(B).sub(A).normalize();s.at.copy(A);if(s.cut.limb!=='head')s.at.lerp(B,s.who.down?1:s.cut.at);else s.at.lerp(B,.19); // on top of the neck, which belongs to the trunk
    s.m.position.copy(s.at);s.m.quaternion.setFromUnitVectors(UP,s.out);
   }
   for(const l of this.limbs){
    const p=l.piece.doll.p,at=k=>V(...[0,1,2].map(i=>l.was[k*3+i]+(p[k*3+i]-l.was[k*3+i])*t));for(const o of l.own)limpMesh(o,at,l.q,l.piece.left);
-   const [a,b]=l.piece.cut.piece,A=at(a),out=A.clone().sub(at(b)).normalize();l.far.position.copy(l.piece.cut.limb==='head'?at(b).addScaledVector(out,.085*l.q):A);l.far.quaternion.setFromUnitVectors(UP,out);
+   const [a,b]=l.piece.cut.piece,A=at(a),out=A.clone().sub(at(b)).normalize();const skull=l.piece.cut.limb==='head'&&l.own[0].m;if(skull){out.set(0,-1,0).applyQuaternion(skull.quaternion);A.copy(skull.position).addScaledVector(out,.2*l.q)}l.far.position.copy(A);l.far.quaternion.setFromUnitVectors(UP,out);
   }
  }
 }
