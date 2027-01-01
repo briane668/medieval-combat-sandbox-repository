@@ -23,8 +23,8 @@ await Promise.all([V(.6,0,-1.4),V(-1.4,0,0),V(1.5,0,.4),V(0,0,1.6),V(0,0,-3),V(3
  const d=await make(n+1,lost,fling.clone()),f=d.foe,id=n+' '+lost,far=V(0,0,1);let i=0,hand,axe,tip,low=9;
  while(!f.grip&&i++<2400){const events=d.step(dt,i<300?far:V());if(f.down)break;
   const h=bone(f.actor.a,7),g=f.pose.grip,e=f.pose.end;
-  for(const [p,q] of [[3,5],[5,7]])assert(Math.abs(bone(f.actor.a,p).distanceTo(bone(f.actor.a,q))-.29*Q)<.002,id+' arm length');
-  if(hand&&i>1){assert(h.distanceTo(hand)<.085,id+' hand jumps '+h.distanceTo(hand).toFixed(3)+' bend '+f.bend.toFixed(2)+f.lifting);assert(g.distanceTo(axe)<.06&&e.distanceTo(tip)<.16,id+' axe jumps '+g.distanceTo(axe).toFixed(3)+' '+e.distanceTo(tip).toFixed(3)+' bend '+f.bend.toFixed(2)+f.lifting)}
+  for(const [p,q] of [[3,5],[5,7]])assert(Math.abs(bone(f.actor.a,p).distanceTo(bone(f.actor.a,q))-.29*f.actor.a.arm*Q)<.002,id+' arm length');
+  if(hand&&i>1){assert(h.distanceTo(hand)<.085*f.actor.a.arm,id+' hand jumps '+h.distanceTo(hand).toFixed(3)+' bend '+f.bend.toFixed(2)+f.lifting);assert(g.distanceTo(axe)<.06*f.actor.a.arm&&e.distanceTo(tip)<.16,id+' axe jumps '+g.distanceTo(axe).toFixed(3)+' '+e.distanceTo(tip).toFixed(3)+' bend '+f.bend.toFixed(2)+f.lifting)}
   if(f.lifting){low=Math.min(low,h.y);assert(h.distanceTo(g)<.10,id+' hand on the axe '+h.distanceTo(g).toFixed(3)+' bend '+f.bend.toFixed(2)+' '+h.toArray().map(x=>x.toFixed(2))+' / '+g.toArray().map(x=>x.toFixed(2)))}
   hand=h;axe=g.clone();tip=e.clone();if(f.grip)assert(events.some(e=>e.type==='armed'));
  }

@@ -70,7 +70,7 @@ export function pose(A) {
   const hold = act === 'xbow' ? A.raise || 0 : 0; if (hold) tw += .5 * hold;
   const man = !A.orc, guard = M && !A.dead ? Math.min(1, (A.poise || 0) * 2) * (1 - mv) : 0; // 備戰時左腳在前。人類站直；獸人弓背、兩腳張開、膝蓋朝外
   const lz2 = climb && lads ? .8 * slope - .04 : 0, sway = climb && lads ? (lads[1][1] - lads[0][1]) * .045 : 0, pel = [sway, climb && lads ? .84 + (lads[0][1] + lads[1][1]) * .035 : sit ? .5 : .93 - .042*brace - .032*thrust - c * .36 - limp - knee * .4 - ow * .1 - squat + Math.abs(Math.cos(ph)) * .025 * upperMv - (man ? (Math.sin(ph) ** 2 * .045 + .015) * upperMv + aim * .03 + hold * .02 : 0), lz + lz2], sl = Math.sin(lean), cl = Math.cos(lean);
-  const at = (h, z = 0) => [sway * (1 - h), pel[1] + h * cl - z * sl, h * sl + z * cl + lz + lz2], neck = at(.5 + breath), head = at(.7 + breath, (A.orc ? JUT : .03) - ow * od * (op === 'head' ? .17 : -.07));
+  const at = (h, z = 0) => [sway * (1 - h), pel[1] + h * cl - z * sl, h * sl + z * cl + lz + lz2], neck = at(.5 + breath), head = at((A.orc ? .655 : .7) + breath, (A.orc ? JUT : .03) - ow * od * (op === 'head' ? .17 : -.07));
   const sc = at(.44 + breath), width = .2 * (A.build || 1), sx = Math.cos(tw) * width, sz = Math.sin(tw) * width, shL = [sx, sc[1], sc[2] + sz], shR = [-sx, sc[1], sc[2] - sz];
   const s = Math.sin(ph), k = Math.cos(ph), sp = aim * .2 + hold * .12 + guard * .13 + (A.stance || 0) * .15 * (1 - mv), reach = man ? .31 : .34, wide = man ? .11 : .11 + .065 * (1 - mv * .5) * (A.build || 1);
   let foL = [wide + sp * .2, .06 + Math.max(0, k) * .15 * mv, s * reach * mv + sp], foR = [-wide - sp * .2, .06 + Math.max(0, -k) * .15 * mv, -s * reach * mv - sp];
@@ -144,7 +144,7 @@ export function pose(A) {
   if (act === 'lie') { const b = .05 * sin((A.t || 0) * 1.6); haL = [.16, 1.12, .2 + b]; haR = [-.3, .82, .08]; foL = [.13, .06, .04]; foR = [-.15, A.seed > .5 ? .2 : .06, .02]; }
   else if (fall) { const f = fall; haL = L(haL, [.5, sc[1] + .22, .1], f * .8); haR = L(haR, [-.42, sc[1] - .1, .16], f * .8); foL = L(foL, [.24, .1, .05], f); foR = L(foR, [-.13, .16, .12], f); }
   const hiL = [.1 + sway, pel[1], lz + lz2], hiR = [-.1 + sway, pel[1], lz + lz2], out = man ? .3 : .5, kn = s => sit ? [0, 1, .3] : lads ? [s * .5, .35, .8] : [s * out, .1, 1], leg = man ? .44 : .45; // 膝蓋跟著腳尖微微朝外
-  const elL = ik(shL, haL, .29, ...poleL), elR = ik(shR, haR, .29, ...poleR), knL = ik(hiL, foL, leg, ...kn(1)), knR = ik(hiR, foR, leg, ...kn(-1));
+  const elL = ik(shL, haL, .29 * (A.arm || 1), ...poleL), elR = ik(shR, haR, .29 * (A.arm || 1), ...poleR), knL = ik(hiL, foL, leg, ...kn(1)), knR = ik(hiR, foR, leg, ...kn(-1));
   const pts = [pel, neck, head, shL, shR, elL, elR, haL, haR, hiL, hiR, knL, knR, foL, foR], j = A.j || (A.j = new Float32Array(45));
   const a = fall * Math.PI / 2, fd = A.fallDir || 1, sa = Math.sin(a), ca = Math.cos(a), spin = M ? M.s : 0, sy = Math.sin(A.yaw + spin), cy = Math.cos(A.yaw + spin), tb = A.tumble || 0, st2 = Math.sin(tb), ct2 = Math.cos(tb);
   for (let i = 0; i < 15; i++) {

@@ -17,7 +17,7 @@ async function play(kind,keys,{active=true,yaw=Math.PI,hits=true}={}){
   if(!made){lab.makeWeapon(kind,pose.grip,pose.q,true);made=true}
   applyArm(p,pose.arm);const hit=lab.stepControlled(pose.grip,pose.q,on,dt);if(hit&&hits)s.impact();
   const Q=SCALE*p.a.size,S=bone(p.a,4),E=bone(p.a,6),H=bone(p.a,8);
-  for(const l of [S.distanceTo(E),E.distanceTo(H),bone(p.a,3).distanceTo(bone(p.a,5)),bone(p.a,5).distanceTo(bone(p.a,7))])assert(Math.abs(l-.29*Q)<1e-4,'bones keep their length');
+  for(const l of [S.distanceTo(E),E.distanceTo(H),bone(p.a,3).distanceTo(bone(p.a,5)),bone(p.a,5).distanceTo(bone(p.a,7))])assert(Math.abs(l-.29*p.a.arm*Q)<1e-4,'bones keep their length');
   assert(lab.endPoint().distanceTo(pose.end)<.003,'collider and visible weapon agree');
   assert(pose.arm.wrist.distanceTo(pose.grip)<1e-6,'weapon stays in the hand');
   log.push({t:log.length*dt,aim:{...s.aim},twist:p.a.aimTwist,hand:H,elbow:E,tip:pose.end,q:pose.q,pose,hit,lag:s.blade.angleTo(s.lastRest),tipSpeed:lab.tipSpeed,

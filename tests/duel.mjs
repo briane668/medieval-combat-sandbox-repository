@@ -29,7 +29,7 @@ assert.deepEqual(problems.sort(),[]);
 for(const orc of [false,true]){
  const d=await make(3),f=orc?d.foe:d.me,r=seeded(7);d.spar=false;f.strike.guard(true);let last,lastQ,prevV,worst={acc:0,spin:0,head:9,trunk:9,floor:9};
  for(let i=0;i<2400;i++){if(i%40===0)f.strike.guardWay=Math.floor(r()*8);if(i%400===380)f.strike.guard(false);if(i%400===0)f.strike.guard(true);d.step(dt,V());
-  const a=f.actor.a,Q=1.3*a.size;assert(Math.abs(bone(a,4).distanceTo(bone(a,6))-.29*Q)<1e-4&&Math.abs(bone(a,6).distanceTo(bone(a,8))-.29*Q)<1e-4);
+  const a=f.actor.a,Q=1.3*a.size;assert(Math.abs(bone(a,4).distanceTo(bone(a,6))-.29*a.arm*Q)<1e-4&&Math.abs(bone(a,6).distanceTo(bone(a,8))-.29*a.arm*Q)<1e-4);
   const p=f.pose,root=p.grip.clone().add(V(0,.1,0).applyQuaternion(p.q));
   worst.head=Math.min(worst.head,gapTo(root,p.end,bone(a,2),bone(a,2)),gapTo(p.arm.elbow,p.grip,bone(a,2),bone(a,2)));worst.trunk=Math.min(worst.trunk,gapTo(root,p.end,bone(a,0),bone(a,1)));worst.floor=Math.min(worst.floor,p.end.y);
   const v=last&&p.grip.clone().sub(last).divideScalar(dt);if(prevV)worst.acc=Math.max(worst.acc,v.distanceTo(prevV)/dt);if(lastQ)worst.spin=Math.max(worst.spin,p.q.angleTo(lastQ)/dt);last=p.grip;lastQ=p.q;prevV=v;

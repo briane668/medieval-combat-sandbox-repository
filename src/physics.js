@@ -24,9 +24,9 @@ return {id,label,center:A.clone().add(B).multiplyScalar(.5),rotation:D.lengthSq(
 export function damageFor(speed,mass,mul){return Math.round(clamp(speed*speed*mass*.04*mul,3,42))}
 export class LabPhysics{
  constructor(){this.world=new RAPIER.World({x:0,y:0,z:0});this.world.timestep=1/120;this.queue=new RAPIER.EventQueue(true);this.parts=new Map;this.weaponColliders=new Set;this.weapon=null;this.kind='sword';this.contacts=new Set;this.cooldown=0;this.hp=100;this.hits=0;this.lastHit=null;this.tipSpeed=0;this.power=1;this.bite=0;/* share of a blow on arm or leg that costs health */this.limbShare=1;this.ward=false;}
- makeTarget(j,scale){for(const p of this.parts.values())this.world.removeRigidBody(p.body);this.parts.clear();
+ makeTarget(j,scale,bulk=1){for(const p of this.parts.values())this.world.removeRigidBody(p.body);this.parts.clear();
  for(const spec of PARTS){const t=partTransform(j,spec,scale),body=this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(...t.center.toArray()).setRotation(t.rotation));
- let desc=t.half>0?RAPIER.ColliderDesc.capsule(t.half,t.r):RAPIER.ColliderDesc.ball(t.r);let col=this.world.createCollider(desc.setFriction(.6).setRestitution(.08).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),body);this.parts.set(col.handle,{...t,body,col,spec});}}
+ let desc=t.half>0?RAPIER.ColliderDesc.capsule(t.half,t.r*(/upper|fore/.test(spec[0])?bulk:1)):RAPIER.ColliderDesc.ball(t.r);let col=this.world.createCollider(desc.setFriction(.6).setRestitution(.08).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),body);this.parts.set(col.handle,{...t,body,col,spec});}}
  updateTarget(j,scale){for(const p of this.parts.values()){let t=partTransform(j,p.spec,scale);p.body.setNextKinematicTranslation(t.center);p.body.setNextKinematicRotation(t.rotation);Object.assign(p,t)}}
  /** Limbs that came off can no longer be hit. */
  detach(ids){for(const p of this.parts.values())if(ids.includes(p.id)&&!p.gone){p.gone=true;p.col.setEnabled(false)}}
