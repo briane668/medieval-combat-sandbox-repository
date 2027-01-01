@@ -13,7 +13,7 @@ export const WAYS=[
  way('right','右',[R,M+.1],[L,M],null,1,.24),way('upRight','右上',[R*D,H*D],[L*D,B*.8]),
  way('up','上',[-.12,H],[.05,B]),way('upLeft','左上',[L*D,H*D],[R*D,B*.8],null,1.15,.16),
  way('left','左',[L,M+.1],[R*.75,M],[.76,.30,-.58],1,.24),way('downLeft','左下',[L*D,B],[R*.7,-.55],[.62,-.35,-.70],1.1),
- way('down','下',[-.95,B],[.4,-.45],[-.25,-.45,-.86],1.3),way('downRight','右下',[R*D,B],[L*.8,-.55],[-.40,-.45,-.80],1.3)
+ way('down','下',[-.95,B],[.4,-.45],[-.25,-.45,-.86],1.3),way('downRight','右下',[R*D,B],[L*.8,-.55],[-.40,-.45,-.80],1.3,.12)
 ];
 /** Straight ahead, with the point. Its path is not swept but pushed: see FORMS. */
 export const THRUST=8,STAB={...way('thrust','刺',[-.55,-.17],[-.30,-.17]),form:true};

@@ -218,7 +218,7 @@ export class Swing{
  /** The free arm guards the chest and counterbalances the swing. */
  offHand(actor,G){
   const a=actor.a,m=actor.left?-1:1,k=actor.left?1:0,Q=unit(actor),yaw=new T.Quaternion().setFromAxisAngle(UP,a.yaw),S=bone(a,3+k);
-  const hand=(a.orc?V((.31+.05*G.u)*m,-.50-.05*G.v,.05-.12*G.u):V((.05+.09*G.u)*m,-.22-.05*G.v,.27-.17*G.u)).lerp(V((.40+.03*Math.sin((a.t||0)*61))*m,-.10,.14),a.rack||0).multiplyScalar(Q).applyQuaternion(yaw).add(S);
+  const hand=(a.orc?V((.105+.06*G.u)*m,-.36-.05*G.v,.21-.12*G.u-(a.drive?.counter||0)*m):V((.05+.09*G.u)*m,-.22-.05*G.v,.27-.17*G.u)).lerp(V((.40+.03*Math.sin((a.t||0)*61))*m,-.10,.14),a.rack||0).multiplyScalar(Q).applyQuaternion(yaw).add(S);
   const s=twoBone(S,hand,V(.75*m,-.6,-.3).applyQuaternion(yaw),BONE*a.arm*Q);
   a.j.set(s.elbow.toArray(),(5+k)*3);a.j.set(s.wrist.toArray(),(7+k)*3);
  }

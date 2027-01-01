@@ -70,7 +70,7 @@ export function makeActor(scene,parts,orc=false){
   for(const side of [0,1]){
     for(const [i,j,w] of [[3,5,1],[5,7,.82],[9,11,1.42],[11,13,1.02]]){inside('mflesh',i+side,j+side,orc&&i<9?w*.84:w);inside('mbone',i+side,j+side)}
     add(orc?'b_arm':'f_arm',3+side,5+side,orc?skin:cloth);add(orc?'b_fore':'f_fore',5+side,7+side,orc?skin:cloth);add((orc?'b_hand':'f_hand')+(side?'R':'L'),7+side,7+side,hands,true,orc?BRUTE.hand:1);if(orc){meshes.at(-1).held=true;add('b_claw'+(side?'R':'L'),7+side,7+side,hands,true,BRUTE.hand);meshes.at(-1).held=false}
-    add('f_thigh',9+side,11+side,cloth,false,orc?1.14:1);add('f_shin',11+side,13+side,cloth,false,orc?1.12:1);add('f_foot',13+side,13+side,boots,true);
+    add('f_thigh',9+side,11+side,cloth,false,orc?1.04:1);add('f_shin',11+side,13+side,cloth,false,orc?1.04:1);add('f_foot',13+side,13+side,boots,true);
   }
   const plain=meshes.length;
   /** Joints that were cut off, and where: see wounds.js. */

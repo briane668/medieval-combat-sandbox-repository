@@ -43,7 +43,7 @@ export function rung(A, hi, half) {
   const y = (n + e - half) * step * sp, top = A.rungs ? A.rungs * sp : 1e9; return [Math.min(top, Math.max(0, y)) - A.y, y >= top || y <= 0 ? 0 : Math.sin(Math.PI * e)];
 }
 /** 獸人弓著背。 */
-const HUNCH = -.10, JUT = .05; // chest out, head high. Castle Builder: .23 and .115, a stoop that hides the chest and looks like an old man
+const HUNCH = -.10, JUT = .032; // chest out, head high. Castle Builder: .23 and .115, a stoop that hides the chest and looks like an old man
 const still0 = mv => 1 - mv * .8;
 /** 依 A 的動作欄位算出世界座標關節，寫入 A.j（45 個數）。 */
 const pulse = (t,mid,end) => Math.max(0,Math.min(t/mid,(end-t)/(end-mid)));
@@ -64,18 +64,19 @@ export function pose(A) {
   if (attack) lean += .085*thrust - .075*brace;
   const onLad = (climb || A.perch) && !fall && !A.team, slope = onLad ? A.slope || 0 : 0, off = (A.away ?? .34) / Q, lads = onLad ? [rung(A, .56, 0), rung(A, .56, .5), rung(A, 2.3, .5), rung(A, 2.3, 0)] : null; // 左腳、右腳、左手、右手
   if (climb && lads) { lean = Math.atan(slope) + .1 - ow * .3; tw += (lads[2][0] - lads[3][0]) * .3; } else if (lads) lean += Math.atan(slope) * .6 - .05;
-  const limp = A.limp ? Math.max(0, Math.sin(ph)) * .1 : 0, breath = A.stableCombat?0:Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
+  const limp = A.limp ? Math.max(0, Math.sin(ph)) * .1 * mv : 0, breath = A.stableCombat?0:Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
   if (wind) lean += wind.bend; if (act === 'push') lean += .4; if (act === 'drag') lean += .62; if (act === 'tend') lean += .25;
   const aim = act === 'bow' ? A.raise || 0 : 0;
   if (aim) tw = 1.3 * aim; // 側身對著目標
   const hold = act === 'xbow' ? A.raise || 0 : 0; if (hold) tw += .5 * hold;
-  const man = !A.orc, guard = M && !A.dead ? Math.min(1, (A.poise || 0) * 2) * (1 - mv) : 0; // 備戰時左腳在前。人類站直；獸人弓背、兩腳張開、膝蓋朝外
+  const man = !A.orc, guard = M && !A.dead ? Math.min(1, (A.poise || 0) * 2) * (1 - mv) : 0; // 備戰時左腳在前。膝蓋跟著腳尖
   const D = A.drive || STILL, lz2 = D.z + (climb && lads ? .8 * slope - .04 : 0), /* 從腳底發力：骨盆、重心和步伐，見 drive.js */ sway = climb && lads ? (lads[1][1] - lads[0][1]) * .045 : 0, pel = [sway + D.x, climb && lads ? .84 + (lads[0][1] + lads[1][1]) * .035 : sit ? .5 : .93 + D.y - .042*brace - .032*thrust - c * .36 - limp - knee * .4 - ow * .1 - squat + Math.abs(Math.cos(ph)) * .025 * upperMv - (man ? (Math.sin(ph) ** 2 * .045 + .015) * upperMv + aim * .03 + hold * .02 : 0), lz + lz2], sl = Math.sin(lean), cl = Math.cos(lean);
-  const at = (h, z = 0) => [sway * (1 - h) + D.x + h * D.bank * .35, pel[1] + h * cl - z * sl, h * sl + z * cl + lz + lz2], neck = at(.5 + breath), head = at((A.orc ? .655 : .7) + breath, (A.orc ? JUT : .03) - ow * od * (op === 'head' ? .17 : -.07));
+  const at = (h, z = 0) => [sway * (1 - h) + D.x + h * D.bank * .35, pel[1] + h * cl - z * sl, h * sl + z * cl + lz + lz2], neck = at(.5 + breath), head = at((A.orc ? .68 : .7) + breath, (A.orc ? JUT : .03) - ow * od * (op === 'head' ? .17 : -.07));
   const sc = at(.44 + breath), width = .2 * (A.build || 1), sx = Math.cos(tw) * width, sz = Math.sin(tw) * width, roll = D.bank * width, shL = [sx + sc[0], sc[1] - roll, sc[2] + sz], shR = [-sx + sc[0], sc[1] + roll, sc[2] - sz];
-  const s = Math.sin(ph), k = Math.cos(ph), sp = aim * .2 + hold * .12 + guard * .13 + (A.stance || 0) * .15 * (1 - mv), reach = man ? .31 : .34, wide = man ? .11 : .11 + .065 * (1 - mv * .5) * (A.build || 1);
+  const s = Math.sin(ph), k = Math.cos(ph), sp = aim * .2 + hold * .12 + guard * .13 + (A.stance || 0) * .15 * (1 - mv), reach = man ? .31 : .34, wide = man ? .11 : .128;
   let foL = [wide + sp * .2, .06 + Math.max(0, k) * .15 * mv, s * reach * mv + sp], foR = [-wide - sp * .2, .06 + Math.max(0, -k) * .15 * mv, -s * reach * mv - sp];
-  if (D.feet) { foL[2] += D.feet[0].z; foL[1] += D.feet[0].lift; foR[2] += D.feet[1].z; foR[1] += D.feet[1].lift; }
+  if (D.walk) [foL,foR] = D.walk;
+  else if (D.feet) { foL[2] += D.feet[0].z; foL[1] += D.feet[0].lift; foR[2] += D.feet[1].z; foR[1] += D.feet[1].lift; }
   if (M && lz) { const lead = M.f * still * 1.7, back = -M.f * still * .8, q = (MOVES[A.move] || {}).side < 0 && A.swing; foL[2] += q ? back : lead; foR[2] += q ? lead : back; foL[0] += Math.abs(lz) * .25; foR[0] -= Math.abs(lz) * .25; } // 踏步：重心和前腳一起往前
   if (ow && !climb && !A.perch && !A.team && od > 0) { const q = still0(mv) * ow; foR[2] -= .3 * q; foR[1] += .06 * q * (1 - reel); foL[2] += .06 * q; } // 被打得往後踩一步撐住
   if (attack) {
@@ -145,7 +146,7 @@ export function pose(A) {
   if (A.meal) haR=L(haR,[-.04,head[1]-.09,head[2]+.19],A.meal);
   if (act === 'lie') { const b = .05 * sin((A.t || 0) * 1.6); haL = [.16, 1.12, .2 + b]; haR = [-.3, .82, .08]; foL = [.13, .06, .04]; foR = [-.15, A.seed > .5 ? .2 : .06, .02]; }
   else if (fall) { const f = fall; haL = L(haL, [.5, sc[1] + .22, .1], f * .8); haR = L(haR, [-.42, sc[1] - .1, .16], f * .8); foL = L(foL, [.24, .1, .05], f); foR = L(foR, [-.13, .16, .12], f); }
-  const hx = .1 * Math.cos(D.hip), hz = .1 * Math.sin(D.hip), hiL = [hx + sway + D.x, pel[1], lz + lz2 + hz], hiR = [-hx + sway + D.x, pel[1], lz + lz2 - hz], out = man ? .3 : .5, kn = s => sit ? [0, 1, .3] : lads ? [s * .5, .35, .8] : [s * out, .1, 1], leg = man ? .44 : .45; // 膝蓋跟著腳尖微微朝外
+  const hx = .1 * Math.cos(D.hip), hz = .1 * Math.sin(D.hip), hiL = [hx + sway + D.x, pel[1], lz + lz2 + hz], hiR = [-hx + sway + D.x, pel[1], lz + lz2 - hz], out = man ? .3 : .24, kn = s => sit ? [0, 1, .3] : lads ? [s * .5, .35, .8] : [s * out, .1, 1], leg = man ? .44 : .45; // 膝蓋跟著腳尖微微朝外
   const elL = ik(shL, haL, .29 * (A.arm || 1), ...poleL), elR = ik(shR, haR, .29 * (A.arm || 1), ...poleR), knL = ik(hiL, foL, leg, ...kn(1)), knR = ik(hiR, foR, leg, ...kn(-1));
   const pts = [pel, neck, head, shL, shR, elL, elR, haL, haR, hiL, hiR, knL, knR, foL, foR], j = A.j || (A.j = new Float32Array(45));
   const a = fall * Math.PI / 2, fd = A.fallDir || 1, sa = Math.sin(a), ca = Math.cos(a), spin = M ? M.s : 0, sy = Math.sin(A.yaw + spin), cy = Math.cos(A.yaw + spin), tb = A.tumble || 0, st2 = Math.sin(tb), ct2 = Math.cos(tb);

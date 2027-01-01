@@ -1,3 +1,4 @@
+import {Footwork} from './footwork.js';
 import {Balance} from './balance.js';
 import {Matrix4,Quaternion} from 'three';
 import {applyArm,bone,V} from './models.js';
@@ -22,14 +23,14 @@ export const knock=(kind,force)=>Math.min(4,.8+.08*force*SHOVE[kind]);
 export const KNIGHT={force:.7,both:true},ORC={kind:'axe',force:.82,tempo:1.15,maim:true,feels:true};
 export class Fighter{
  constructor(actor,lab,{kind='sword',force=1,tempo=1,maim=false,feels=false,both=false}={}){
-  Object.assign(this,{actor,lab,force,both,swing:new Swing,strike:new Strike,tempo,wounds:new Wounds(maim),pain:new Pain(feels),heft:new Heft,drive:new Drive});this.reset(kind);
+  Object.assign(this,{actor,lab,force,both,swing:new Swing,strike:new Strike,tempo,wounds:new Wounds(maim),pain:new Pain(feels),heft:new Heft,feet:actor.a.orc?new Footwork:null,drive:new Drive});this.reset(kind);
  }
  /** Call again after moving the actor to its starting place. */
  reset(kind=this.kind){
   this.kind=kind;this.swing.reset(kind);this.strike.reset(kind);this.push=V();this.shock=0;this.chain=this.calm=0;this.fallSpeed=0;this.down=false;this.doll=null;this.fling=V();this.bled=0;this.kneel=0;/* what its blade is stuck in, see skewer() */this.skew=null;this.clutch=0;this.half=null;
   /* grip: arm that holds the weapon. bend: 0..1 down to the weapon on the floor. lifting: it is on its way up. */
   this.grip='armR';this.bend=this.dip=0;this.stoop=this.lifting=false;this.strike.left=false;
-  this.balance=new Balance;this.pain.reset();this.heft.reset();this.drive.reset();this.actor.a.drive=null;this.actor.elbowSide=null;this.strike.heavy=1;
+  this.balance=new Balance;this.pain.reset();this.heft.reset();this.drive.reset();this.feet?.reset(this.actor.a);this.actor.a.drive=null;this.actor.elbowSide=null;this.strike.heavy=1;
   this.wounds.reset();this.actor.whole();this.strike.slow=this.tempo;
   Object.assign(this.actor.a,{fall:0,fallDir:-1,ouch:0,stag:0,mv:0,phase:0,knee:0,nod:0,tilt:0,rack:0,limp:0,stableCombat:true});
   this.swing.body(this.actor,READY,false,1/120);this.actor.pose();this.place(1/120);
@@ -69,8 +70,8 @@ export class Fighter{
  get rams(){return !this.grip&&!this.wounds.hand}
  /** Bend down to the weapon and come up with it in the left hand. @returns true when it is ready to fight */
  fetch(dt){
-  if(this.lifting){this.bend=Math.max(0,this.bend-dt/(.5*this.actor.a.arm));if(this.bend)return false;this.lifting=false;this.grip='armL';return true}
-  this.bend=clamp(this.bend+(this.stoop?dt/(.55*this.actor.a.arm):-dt/.3),0,1);
+  if(this.lifting){this.bend=Math.max(0,this.bend-dt/.68);if(this.bend)return false;this.lifting=false;this.grip='armL';return true}
+  this.bend=clamp(this.bend+(this.stoop?dt/.69:-dt/.3),0,1);
   if(this.bend===1){this.lifting=true;this.stoop=false;this.floor={grip:this.pose.grip.clone(),q:this.pose.q.clone(),t:1};this.actor.left=this.strike.left=true;this.swing.change()}
   return false;
  }
@@ -179,7 +180,7 @@ export class Brain{
 
 export class Duel{
  constructor(me,foe,brain=new Brain){Object.assign(this,{me,foe,brain});this.spar=true;this.time=0;this.pieces=[];this.retarget()}
- retarget(){this.pieces.length=0;for(const [a,b] of [[this.me,this.foe],[this.foe,this.me]]){a.lab.limbShare=.6;a.lab.makeTarget(b.actor.a.j,SCALE*b.actor.a.size,b.actor.a.orc?1.2:1)}}
+ retarget(){this.pieces.length=0;for(const [a,b] of [[this.me,this.foe],[this.foe,this.me]]){a.lab.limbShare=.6;a.lab.makeTarget(b.actor.a.j,SCALE*b.actor.a.size,b.actor.a.orc?1.08:1)}}
  /** walk: player's wish (-1..1). free: {target,active} while the mouse drives the arm directly. Returns what happened. */
  step(dt,walk,free=null){
   const {me,foe}=this,events=[];this.time+=dt;
@@ -204,6 +205,7 @@ export class Duel{
     const buckle=Math.sin(Math.PI*f.balance.stumble/.55)*up;
     a.crouch+=.16*buckle;a.lean+=.14*buckle;a.nod+=.24*buckle;
    }
+   f.feet?.step(a,dt);
    f.actor.pose();f.place(dt);this.grasp(f,other,dt);if(s.cutting&&s.thrusting&&!f.lunged&&f.at.distanceTo(other.at)>.95)f.push.add(V(Math.sin(a.yaw),0,Math.cos(a.yaw)).multiplyScalar(2));f.lunged=s.cutting;if(f.lifting)f.lab.stepControlled(f.pose.grip,f.pose.q,false,dt);else if(!f.grip)this.drop(f,dt);
   }
   for(const p of this.pieces)p.doll.step();

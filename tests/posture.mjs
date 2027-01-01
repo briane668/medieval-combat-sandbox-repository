@@ -14,3 +14,31 @@ for(const mode of ['ready','fighting','hurt']){
 }
 console.table(out);
 if(!process.argv.includes('--show')){for(const [k,o] of Object.entries(out))assert(Math.abs(o.back)<=9&&o.neck<=22,k+' stands upright');console.log('PASS posture')}
+
+// Follow actual displacement, including strafing, backing away and turning in place.
+for(const [x,z,turn] of [[0,1,0],[0,-1,0],[1,0,0],[-.7,0,0],[0,0,2]]){
+ const a=makeActor(scene,parts,true),f=new Fighter(a,await initPhysics(),ORC);
+ const root=a.a,dt=1/120,scale=1.3*root.size;
+ assert(Math.abs(root.arm-1)<.05&&Math.abs(root.build-1)<.08);
+ let previous,plants=0;
+ const raised=new Set;
+ for(let n=0;n<450;n++){
+  if(n<330){root.x+=x*dt;root.z+=z*dt;root.yaw+=turn*dt}
+  root.drive=f.drive.step(f.strike,dt);root.aimTwist=root.lean=0;
+  f.feet.step(root,dt);a.pose();
+  const boots=[bone(root,13),bone(root,14)];
+  const grounded=p=>Math.abs(p.y-.06*scale)<.0001;
+  assert(boots.some(grounded),'keep one foot planted');
+  assert(root.drive.walk[0][0]>root.drive.walk[1][0]+.09,'feet do not cross');
+  boots.forEach((p,i)=>{
+   if(!grounded(p))raised.add(i);
+   if(previous&&grounded(previous[i])&&grounded(p)){
+    assert(p.distanceTo(previous[i])<.001,'planted foot slides');
+    plants++;
+   }
+  });
+  previous=boots;
+ }
+ assert.equal(raised.size,2);assert(plants>330);assert(!f.feet.swing,'settles after stopping');
+}
+console.log('PASS footwork: both feet step, plant and settle in every direction');
