@@ -1,11 +1,11 @@
 import * as T from 'three';
 import {SCALE} from './castle/pose.js';
 import {limpMesh,bone,V} from './models.js';
-import {wound,torn} from './torn.js';
+import {wound,torn,draw as drawCut,whereIs} from './torn.js';
 
 // Blood, stumps and the limbs that came off. Only draws: duel.js decides what happens.
 // Stump and stain shapes are adapted from Castle Builder's flesh.js and props.js.
-const DROPS=420,STAINS=260,UP=V(0,1,0),RED=[0xb3201a,0x7d120f,0x5c0b0a].map(c=>new T.Color(c)),DRY=[0x560b08,0x6b100b,0x420806].map(c=>new T.Color(c));
+const DROPS=900,STAINS=520,UP=V(0,1,0),RED=[0xb3201a,0x7d120f,0x5c0b0a].map(c=>new T.Color(c)),DRY=[0x560b08,0x6b100b,0x420806].map(c=>new T.Color(c));
 const rnd=(a,b)=>a+Math.random()*(b-a),hash=(x,y,z)=>{const q=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5;return q-Math.floor(q)};
 const M=new T.Matrix4,QT=new T.Quaternion,S=V(),P=V(),D=V();
 
@@ -33,8 +33,8 @@ function stainTexture(){
 
 export class Gore{
  constructor(scene){
-  this.scene=scene;this.bits=[];this.stains=0;this.next=0;this.pools=[];this.stumps=[];this.limbs=[];
-  this.drops=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.3}),DROPS);
+  this.scene=scene;this.bits=[];this.stains=0;this.next=0;this.pools=[];this.stumps=[];this.limbs=[];this.cuts=new Map;this.leaks=[];
+  this.drops=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.3,emissive:0x4a0604}),DROPS);
   const plane=new T.PlaneGeometry(2.4,2.4).rotateX(-Math.PI/2),sheet=new Float32Array(STAINS*2);for(let i=0;i<STAINS;i++){sheet[i*2]=i%2*.5;sheet[i*2+1]=(i>>1)%2*.5}plane.setAttribute('sheet',new T.InstancedBufferAttribute(sheet,2));
   const wet=new T.MeshStandardMaterial({map:stainTexture(),roughness:.42,transparent:true,opacity:.86,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   wet.onBeforeCompile=s=>{s.vertexShader='attribute vec2 sheet;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n vMapUv=uv*.5+sheet;')};
@@ -43,10 +43,10 @@ export class Gore{
   this.stumpShape=stumpGeometry();this.stumpLook=new T.MeshStandardMaterial({vertexColors:true,roughness:.4,side:T.DoubleSide});
   const first=new T.Mesh(this.stumpShape,this.stumpLook);first.visible=false;scene.add(first); // known to the renderer from the start
  }
- reset(){this.bits.length=this.pools.length=0;this.stains=this.next=this.floor.count=this.drops.count=0;for(const s of this.stumps)this.scene.remove(s.m);for(const l of this.limbs)this.scene.remove(l.group);this.stumps=[];this.limbs=[]}
+ reset(){this.cuts.clear();this.leaks.length=0;this.bits.length=this.pools.length=0;this.stains=this.next=this.floor.count=this.drops.count=0;for(const s of this.stumps)this.scene.remove(s.m);for(const l of this.limbs)this.scene.remove(l.group);this.stumps=[];this.limbs=[]}
  /** Blood from `at`, thrown along `way`. */
- spray(at,way,count,speed,spread=.8){
-  for(let i=0;i<count&&this.bits.length<DROPS;i++)this.bits.push({p:at.clone(),v:way.clone().multiplyScalar(speed*rnd(.35,1.1)).add(V(rnd(-1,1),rnd(-.3,1.1),rnd(-1,1)).multiplyScalar(spread)),r:rnd(.007,.021),c:i%3});
+ spray(at,way,count,speed,spread=.8,size=1){
+  for(let i=0;i<count&&this.bits.length<DROPS;i++)this.bits.push({p:at.clone(),v:way.clone().multiplyScalar(speed*rnd(.35,1.1)).add(V(rnd(-1,1),rnd(-.3,1.1),rnd(-1,1)).multiplyScalar(spread)),r:rnd(.006,.017)*size*(Math.random()<.18?1.7:1),c:i%3});
  }
  stain(x,z,size){
   const i=this.next;this.next=(i+1)%STAINS;this.stains=Math.min(STAINS,this.stains+1);this.floor.count=this.stains;
@@ -58,7 +58,22 @@ export class Gore{
  /** e: a 'hit' event. Opens the body, unless the limb comes off anyway. */
  strike(e){
   const {hit}=e,mark=hit.ram||hit.wound?.state==='cut'?null:wound(e.who.actor,hit,{deadly:e.who.down}),at=mark?.point??hit.point;
-  this.spray(at,e.way,10+Math.round(hit.force*.7),2.2,.9);if(mark&&hit.force>12)this.spray(at,mark.out,Math.round(hit.force*.5),1.3,.5);
+  // Out of the wound towards the attacker, and on with the blade.
+  const k=Math.min(1,hit.force/40),n=hit.ram?8:18+Math.round(46*k),out=mark?.out??e.way.clone().negate(),swing=hit.swing??e.way;
+  this.spray(at,out.clone().addScaledVector(swing,.7).add(V(0,.35,0)),n,1.5+1.5*k,.75,1+.5*k);this.spray(at,swing.clone().addScaledVector(e.way,.5),n>>1,2.2+1.6*k,.7,1+.4*k);
+  if(hit.ram)return;const marks=new Map;if(mark){marks.set(mark.part,{first:mark.hole.at.clone(),out:mark.hole.out.clone(),hole:mark.hole,part:mark.part});this.leak(mark,e.who,k)}
+  this.cuts.set(e.by,{actor:e.who.actor,who:e.who,hit,marks,k});
+ }
+ /** An open wound goes on bleeding: first in spurts, then it drips. */
+ leak(mark,who,force){this.leaks.push({part:mark.part,hole:mark.hole,who,force,age:0,next:.05});if(this.leaks.length>14)this.leaks.shift()}
+ /** After every step of the fight: blades that are still in a body cut on. */
+ follow(){
+  for(const [by,cut] of this.cuts){
+   const s=by.strike;if(!s.cutting||s.t>.93||!by.grip){this.cuts.delete(by);continue}
+   const known=cut.marks.size,now=drawCut(cut,[by.pose.grip,by.pose.end]);if(!now)continue;
+   if(cut.marks.size>known)this.leak(now.mark,cut.who,cut.k);
+   this.spray(now.point,now.out.clone().multiplyScalar(.8).addScaledVector(cut.hit.swing,1).add(V(0,.2,0)),2+Math.round(3*cut.k),1.4+1.4*cut.k,.5,1+.4*cut.k);
+  }
  }
  /** e: the 'cut' event of a duel. */
  sever(e){
@@ -74,7 +89,13 @@ export class Gore{
  /** Remember where the pieces were, to draw between two steps. */
  mark(){for(const l of this.limbs)l.was.set(l.piece.doll.p)}
  step(dt){
-  for(let i=this.bits.length-1;i>=0;i--){const b=this.bits[i];b.v.y-=9*dt;b.p.addScaledVector(b.v,dt);if(b.p.y<.015){if(Math.random()<.22)this.stain(b.p.x,b.p.z,rnd(.02,.075));this.bits[i]=this.bits.at(-1);this.bits.pop()}}
+  for(let i=this.bits.length-1;i>=0;i--){const b=this.bits[i];b.v.y-=9*dt;b.p.addScaledVector(b.v,dt);if(b.p.y<.015){if(Math.random()<.3)this.stain(b.p.x,b.p.z,rnd(.025,.07)*(b.r>.018?1.5:1));this.bits[i]=this.bits.at(-1);this.bits.pop()}}
+  for(let i=this.leaks.length-1;i>=0;i--){
+   const l=this.leaks[i];l.age+=dt;if(l.age>16||!l.part.m.visible||!l.part.holes.list.includes(l.hole)){this.leaks.splice(i,1);continue}
+   if((l.next-=dt)>0)continue;const {point,out}=whereIs(l),power=l.force*Math.exp(-l.age/1.1),beat=Math.max(0,Math.sin(l.age*11));
+   if(power>.06){l.next=.018;this.spray(point.addScaledVector(out,.01),out.add(V(0,.25,0)),beat>.4?2:1,(.3+1.7*beat)*power+.15,.16+.25*power,1+.3*power)}
+   else{l.next=rnd(.10,.22)*(1+l.age*.18);this.spray(point.addScaledVector(out,.015),out,1,.12,.06,1.1)}
+  }
   for(const s of this.stumps){ // spurts with the heartbeat, weaker and weaker
    s.age+=dt;s.drip-=dt;if(s.drip>0||s.age>14)continue;
    const force=Math.exp(-s.age/2.2),beat=.55+.45*Math.sin(s.age*9);s.drip=.022+s.age*.012;this.spray(s.at,s.out,force>.15?2:1,(.3+1.9*beat)*force+.15,.12+.3*force);
@@ -84,7 +105,7 @@ export class Gore{
  }
  /** Call after the fighters have been drawn: stumps follow the drawn joints. */
  draw(t){
-  this.drops.count=this.bits.length;this.bits.forEach((b,i)=>{const v=b.v.length();M.compose(b.p,QT.setFromUnitVectors(UP,D.copy(b.v).divideScalar(v||1)),S.set(b.r*.8,b.r*(1+Math.min(2.5,v*.5)),b.r*.8));this.drops.setMatrixAt(i,M);this.drops.setColorAt(i,RED[b.c])});
+  this.drops.count=this.bits.length;this.bits.forEach((b,i)=>{const v=b.v.length();M.compose(b.p,QT.setFromUnitVectors(UP,D.copy(b.v).divideScalar(v||1)),S.set(b.r*.62,b.r*(.9+Math.min(3.2,v*.75)),b.r*.62));this.drops.setMatrixAt(i,M);this.drops.setColorAt(i,RED[b.c])});
   if(this.bits.length)this.drops.instanceMatrix.needsUpdate=this.drops.instanceColor.needsUpdate=true;
   for(const s of this.stumps){
    const a=s.who.actor.a,[n,m]=s.cut.bone,A=bone(a,n),B=s.cut.limb==='head'?A.clone().multiplyScalar(2).sub(bone(a,0)):bone(a,m);

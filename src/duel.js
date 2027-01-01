@@ -162,7 +162,7 @@ export class Duel{
    f.plan=own?free:plan;f.sharp=own?free.active:f.strike.sharp;
    f.swing.body(f.actor,f.plan.target,f.plan.active,dt,f.plan);
    // Bent down to the floor; or the head thrown back and then forward.
-   const s=f.strike,nod=!f.rams?0:s.phase==='wind'?-.3*s.charge:s.cutting&&!s.spent&&s.t>.05&&s.t<.75?.7:0;f.dip+=(nod-f.dip)*ease(nod>0?18:9,dt);a.lean+=.9*soft(f.bend)+f.dip;a.nod=1.35*soft(f.bend)+Math.max(0,f.dip)*1.3;
+   const s=f.strike,nod=!f.rams?0:s.phase==='wind'?-.3*s.charge:s.cutting&&!s.spent&&s.t>.05&&s.t<.75?.7:0;f.dip+=(nod-f.dip)*ease(nod>0?18:9,dt);a.lean+=1.05*soft(f.bend)+f.dip;a.nod=1.35*soft(f.bend)+Math.max(0,f.dip)*1.3;
    f.actor.pose();f.place(dt);if(f.lifting)f.lab.stepControlled(f.pose.grip,f.pose.q,false,dt);else if(!f.grip)this.drop(f,dt);
   }
   for(const p of this.pieces)p.doll.step();

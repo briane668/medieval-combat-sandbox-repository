@@ -10,15 +10,15 @@ const MOST=5,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),clamp=(v,a,b)=>Math.max(a,Mat
 const MARKS={sword:[.17,.050],axe:[.11,.072],mace:[.035,.088]};
 /** How much of a hole each layer loses: less and less further in, so the layers show at the rim. */
 export const LAYERS={skin:1,plate:.86,flesh:.56};
-/** Longest and widest that fits: trunk, head, limbs. */
-const FIT={trunk:[.2,.12],head:[.10,.066],limb:[.075,.054]};
+/** Longest and widest that fits, and how much the bulge of the body counts: a long cut follows the curve of the chest. */
+const FIT={trunk:[.26,.12,.2],head:[.10,.066,.6],limb:[.075,.054,.85]};
 
 export class Holes{
  /** down: which way along the bone blood runs, -1 for trunk and head (their bones point up). */
- constructor(down=1){this.down=down;this.list=[];this.uniforms={tears:{value:Array.from({length:MOST*2},()=>new T.Vector4)},tornN:{value:0},tornDown:{value:down}}}
- /** w: {at:Vector3, along:Vector3, long, wide} */
+ constructor(down=1){this.down=down;this.list=[];this.uniforms={tears:{value:Array.from({length:MOST*3},()=>new T.Vector4)},tornN:{value:0},tornDown:{value:down}}}
+ /** w: {at:Vector3, along:Vector3, long, wide, out:Vector3, curve} */
  add(w){const size=q=>q.long+q.wide;if(this.list.length>=MOST)this.list.splice(this.list.reduce((b,q,i,L)=>size(q)<size(L[b])?i:b,0),1);this.list.push(w);this.send()}
- send(){this.list.forEach((w,i)=>{this.uniforms.tears.value[i*2].set(w.at.x,w.at.y,w.at.z,w.long);this.uniforms.tears.value[i*2+1].set(w.along.x,w.along.y,w.along.z,w.wide)});this.uniforms.tornN.value=this.list.length}
+ send(){this.list.forEach((w,i)=>{this.uniforms.tears.value[i*3].set(w.at.x,w.at.y,w.at.z,w.long);this.uniforms.tears.value[i*3+1].set(w.along.x,w.along.y,w.along.z,w.wide);this.uniforms.tears.value[i*3+2].set(w.out?.x??0,w.out?.y??0,w.out?.z??0,w.curve??1)});this.uniforms.tornN.value=this.list.length}
  clear(){this.list.length=0;this.send()}
  /** The bone is cut at `t`: wounds above stay, the others go with the piece. */
  split(t){
@@ -37,14 +37,14 @@ export function torn(material,holes,layer='skin'){
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRaw;varying float vLong;')
    .replace('#include <begin_vertex>','#include <begin_vertex>\nvec3 tornScale=vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));vRaw=position*tornScale;vLong=tornScale.y;');
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-varying vec3 vRaw;varying float vLong;uniform vec4 tears[${MOST*2}];uniform int tornN;uniform float tornDown;
+varying vec3 vRaw;varying float vLong;uniform vec4 tears[${MOST*3}];uniform int tornN;uniform float tornDown;
 ${NOISE}`).replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
 float gEdge=0.,gSoak=0.;
 if(tornN>0){float rag=(gn(vRaw*38.)-.5)*.55+(gn(vRaw*105.)-.5)*.28;
-for(int i=0;i<${MOST};i++){if(i>=tornN)break;vec4 A=tears[i*2],B=tears[i*2+1];
-vec3 q=vRaw-vec3(A.x,A.y*vLong,A.z);float s=clamp(dot(q,B.xyz),-A.w,A.w),k=s/A.w,d=length(q-B.xyz*s),w=B.w*(1.-.8*k*k),e=d/(w*${depth})+rag;
+for(int i=0;i<${MOST};i++){if(i>=tornN)break;vec4 A=tears[i*3],B=tears[i*3+1],C=tears[i*3+2];
+vec3 q=vRaw-vec3(A.x,A.y*vLong,A.z);float s=clamp(dot(q,B.xyz),-A.w,A.w),k=s/A.w;vec3 r=q-B.xyz*s;r-=C.xyz*max(0.,dot(r,C.xyz))*(1.-C.w);float d=length(r),w=B.w*(1.-.8*k*k),e=d/(w*${depth})+rag;
 if(e<1.)discard;gEdge=max(gEdge,1.-smoothstep(1.,1.45,e));
-float y=q.y*tornDown,run=length(vec2(length(q.xz),y>0.?y*.42:y*1.6));
+float y=r.y*tornDown,run=length(vec2(length(r.xz),y>0.?y*.42:y*1.6));
 gSoak=max(gSoak,(1.-smoothstep(w*.9,w*1.5+.085,min(d,run)))*(.5+.8*gn(vRaw*vec3(46.,9.,46.))));}}`)
    .replace('#include <color_fragment>',`#include <color_fragment>
 ${meat?`diffuseColor.rgb*=mix(.72,1.15,gn(vRaw*70.));if(!gl_FrontFacing)diffuseColor.rgb=vec3(.12,.008,.008);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.012,.01),gEdge*.7);`
@@ -66,7 +66,7 @@ export function wound(actor,hit,{deadly=false}={}){
  const spec=PARTS.find(p=>p[0]===(NEAR[hit.id]??hit.id));let [id,,i,j]=spec;
  const o=actor.meshes.find(o=>o.i===i&&o.j===j&&o.layer==='skin');if(!o?.m.visible)return null;
  const m=o.m,Q=SCALE*actor.a.size,head=id==='head',trunk=id==='torso';m.updateMatrixWorld(true);
- const at=f=>m.localToWorld(V(0,f,0)),fraction=NEAR[hit.id]?.84:head?0:along([at(0),at(1)],hit.blade),y=head?clamp(along([at(-.1),at(.13)],hit.blade)*.16-.06,-.05,.09):clamp(fraction,trunk?.22:.14,trunk?.9:.86);
+ const at=f=>m.localToWorld(V(0,f,0)),fraction=NEAR[hit.id]?.84:head?0:along([at(0),at(1)],hit.blade),y=head?clamp(along([at(-.1),at(.13)],hit.blade)*.16-.06,-.05,.09):clamp(fraction,trunk?.1:.14,trunk?.94:.86);
  // In from the side the blow came from, straight towards the bone.
  const spin=m.quaternion.clone().invert(),out=hit.way.clone().negate().applyQuaternion(spin).setY(0);if(out.lengthSq()<.02)out.set(0,0,1);out.normalize();
  const turned=out.clone().applyQuaternion(m.quaternion),middle=at(y);ray.set(middle.clone().addScaledVector(turned,.5*Q),turned.clone().negate());ray.far=.5*Q;
@@ -74,6 +74,37 @@ export function wound(actor,hit,{deadly=false}={}){
  const local=m.worldToLocal(touch.point.clone()),s=m.scale,raw=V(local.x*s.x,local.y,local.z*s.z);
  const cut=hit.swing.clone().applyQuaternion(spin);cut.addScaledVector(out,-cut.dot(out));if(cut.lengthSq()<.01)cut.set(out.z,.4,-out.x);cut.normalize();
  const fit=FIT[head?'head':trunk?'trunk':'limb'],grow=clamp(.55+hit.force/48,.6,1.3)*(deadly?1.25:1),[long,wide]=MARKS[hit.kind];
- o.holes.add({at:raw,along:cut,long:Math.min(fit[0],long*grow)*actor.a.size,wide:Math.min(fit[1],wide*grow)*actor.a.size});
- return {point:touch.point,out:turned};
+ const hole={at:raw,along:cut,long:Math.min(fit[0],long*grow)*actor.a.size,wide:Math.min(fit[1],wide*grow)*actor.a.size,out,curve:fit[2]};o.holes.add(hole);
+ return {point:touch.point,out:turned,hole,part:o};
+}
+/** Where a wound is in the world now, and which way it faces. */
+export function whereIs({part:{m},hole}){
+ return {point:V(hole.at.x/m.scale.x,hole.at.y,hole.at.z/m.scale.z).multiply(m.scale).applyQuaternion(m.quaternion).add(m.position),out:hole.out.clone().applyQuaternion(m.quaternion)};
+}
+/** A blade that is still going through the body draws the cut on, from where it went in to where it is now.
+ * Call every step after a hit. cut: {actor, hit, marks:Map} keeps what this blow has opened so far. @returns where it cuts now, or null */
+export function draw(cut,blade){
+ const {actor,hit,marks}=cut,[grip,end]=blade;if(hit.kind==='mace')return null;
+ // A sword cuts where it enters the body, an axe where its edge is.
+ const sword=hit.kind==='sword',from=sword?grip.clone():end.clone().addScaledVector(hit.way,-.5),line=end.clone().sub(from),Q=SCALE*actor.a.size;let found=null;
+ const struck=PARTS.find(p=>p[0]===(NEAR[hit.id]??hit.id));
+ for(const o of actor.meshes){
+  const trunk=o.i===0;if(o.layer!=='skin'||!o.m.visible||!trunk&&!(o.i===struck[2]&&o.j===struck[3]))continue;
+  const m=o.m,s=m.scale;m.updateMatrixWorld(true);ray.set(from,line.clone().normalize());ray.far=line.length();const touch=ray.intersectObject(m,false)[0];if(!touch)continue;
+  const l=m.worldToLocal(touch.point.clone()),at=V(l.x*s.x,l.y,l.z*s.z),fit=FIT[trunk?'trunk':o.j===2?'head':'limb'],size=actor.a.size;
+  const out=V(l.x,0,l.z);if(out.lengthSq()<1e-6)out.set(0,0,1);out.normalize();
+  let k=marks.get(o);
+  if(!k){ // the blade has gone on to another part
+   const along=hit.swing.clone().applyQuaternion(m.quaternion.clone().invert());along.addScaledVector(out,-along.dot(out)).normalize();
+   const hole={at:at.clone(),along,long:.03*Q,wide:Math.min(fit[1],MARKS[hit.kind][1]*clamp(.6+hit.force/60,.65,1.15))*size,out:out.clone(),curve:fit[2]};
+   marks.set(o,k={first:at.clone(),out:out.clone(),hole,part:o});o.holes.add(hole);
+  }else if(o.holes.list.includes(k.hole)){
+   const h=k.hole,d=at.clone().sub(k.first);d.y*=s.y;const n=d.length();
+   if(n/2+.03>h.long&&n<2*fit[0]*size){
+    k.out.add(out);h.along.copy(d).divideScalar(n);h.at.copy(k.first).add(at).multiplyScalar(.5);h.long=n/2+.03;h.out.copy(k.out).addScaledVector(h.along,-k.out.dot(h.along)).normalize();o.holes.send();
+   }
+  }
+  if(!found||trunk)found={point:touch.point.clone(),out:out.applyQuaternion(m.quaternion),mark:k};
+ }
+ return found;
 }

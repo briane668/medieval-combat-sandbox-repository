@@ -3,15 +3,16 @@ import {LIMITS,READY} from './control.js';
 // Directional fighting: pull the mouse to wind up on that side, let go to cut through to the opposite side.
 // The whole cut is known when it starts, so it can be timed as one motion instead of chasing the mouse.
 const R=-LIMITS.sweep,L=LIMITS.sweep,H=LIMITS.high,B=LIMITS.low,M=(H+B)/2,D=.92; // D: diagonals stop short of the joint limits
-const way=(id,label,from,to,cock=null,weight=1)=>({id,label,cock,weight,from:{sweep:from[0],raise:from[1]},to:{sweep:to[0],raise:to[1]}});
+const way=(id,label,from,to,cock=null,weight=1,dip=0)=>({id,label,cock,weight,dip,from:{sweep:from[0],raise:from[1]},to:{sweep:to[0],raise:to[1]}});
 /** Counter-clockwise from the right, 45 degrees apart. `from` is the wind-up, `to` the follow-through.
  * `cock`: blade direction (left, up, forward) held in the wind-up where the plain guard points too far ahead.
+ * `dip`: how far the middle of the cut sinks, so that it goes through the chest and not over the shoulders.
  * `weight`: rising cuts take longer, they lift the weapon.
  * The three low ones sweep at thigh height, the level ones meet the arms, the high ones head and shoulders. */
 export const WAYS=[
- way('right','右',[R,M+.1],[L,M]),way('upRight','右上',[R*D,H*D],[L*D,B*.8]),
- way('up','上',[-.12,H],[.05,B]),way('upLeft','左上',[L*D,H*D],[R*D,B*.8]),
- way('left','左',[L,M+.1],[R*.75,M],[.76,.30,-.58]),way('downLeft','左下',[L*D,B],[R*.7,-.55],[.62,-.35,-.70],1.1),
+ way('right','右',[R,M+.1],[L,M],null,1,.24),way('upRight','右上',[R*D,H*D],[L*D,B*.8]),
+ way('up','上',[-.12,H],[.05,B]),way('upLeft','左上',[L*D,H*D],[R*D,B*.8],null,1,.16),
+ way('left','左',[L,M+.1],[R*.75,M],[.76,.30,-.58],1,.24),way('downLeft','左下',[L*D,B],[R*.7,-.55],[.62,-.35,-.70],1.1),
  way('down','下',[-.95,B],[.4,-.45],[-.25,-.45,-.86],1.3),way('downRight','右下',[R*D,B],[L*.8,-.55],[-.40,-.45,-.80],1.3)
 ];
 /** Seconds. wind: shortest wind-up. slow/fast: length of a cut without and with full charge.
@@ -102,6 +103,6 @@ export class Strike{
   }
   return {target:READY,active:false};
  }
- at(t){const s=pace(t),bend=Math.sin(Math.PI*s),o={};for(const k of ['sweep','raise'])o[k]=this.start[k]+(this.end[k]-this.start[k])*s+this.steer[k]*bend;if(WAYS[this.own(this.way)].from.raise>-1)o.raise-=.65*this.low*bend;return o}
+ at(t){const s=pace(t),bend=Math.sin(Math.PI*s),o={};for(const k of ['sweep','raise'])o[k]=this.start[k]+(this.end[k]-this.start[k])*s+this.steer[k]*bend;const w=WAYS[this.own(this.way)];o.raise-=w.dip*(1-this.low)*bend;if(w.from.raise>-1)o.raise-=.65*this.low*bend;return o}
 }
 const WINDUP={freq:13,damp:1,accel:85},DAZED={freq:8,damp:1,accel:60};

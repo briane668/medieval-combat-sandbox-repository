@@ -43,7 +43,7 @@ export function rung(A, hi, half) {
   const y = (n + e - half) * step * sp, top = A.rungs ? A.rungs * sp : 1e9; return [Math.min(top, Math.max(0, y)) - A.y, y >= top || y <= 0 ? 0 : Math.sin(Math.PI * e)];
 }
 /** 獸人弓著背。 */
-const HUNCH = .23;
+const HUNCH = .08; // Castle Builder: .23, but there the head hides the chest and every wound on it
 const still0 = mv => 1 - mv * .8;
 /** 依 A 的動作欄位算出世界座標關節，寫入 A.j（45 個數）。 */
 const pulse = (t,mid,end) => Math.max(0,Math.min(t/mid,(end-t)/(end-mid)));
