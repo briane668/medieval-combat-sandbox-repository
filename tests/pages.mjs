@@ -2,10 +2,11 @@ import {chromium} from 'playwright-core';
 import serverChromium from '@sparticuz/chromium';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
+import {basename} from 'node:path';
 const live=process.argv[2],server=live?null:spawn('python',['-m','http.server','4176','--bind','127.0.0.1','--directory','..'],{stdio:'ignore'});
 let browser;
 try{
-  const url=live||'http://127.0.0.1:4176/medieval-combat-sandbox/';
+  const url=live||'http://127.0.0.1:4176/'+basename(process.cwd())+'/';
   if(server)for(let i=0;i<30;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,200))}
   browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
   const page=await browser.newPage({viewport:{width:1280,height:800},ignoreHTTPSErrors:true});
