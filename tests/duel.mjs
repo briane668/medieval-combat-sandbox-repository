@@ -4,12 +4,12 @@ import * as T from 'three';
 import {buildParts,makeActor,bone,V} from '../src/models.js';
 import {initPhysics} from '../src/physics.js';
 import {Strike,WAYS,mirrorWay,wayGap} from '../src/strike.js';
-import {Fighter,Duel,Brain} from '../src/duel.js';
+import {Fighter,Duel,Brain,KNIGHT,ORC} from '../src/duel.js';
 const parts=buildParts(),scene=new T.Scene,dt=1/120;
 const seeded=s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 async function make(seed=1,kind='sword'){
  const A=makeActor(scene,parts,false),B=makeActor(scene,parts,true);Object.assign(A.a,{x:0,z:1.12,yaw:Math.PI});Object.assign(B.a,{x:0,z:0,yaw:0});
- const me=new Fighter(A,await initPhysics(),{kind,force:.7}),foe=new Fighter(B,await initPhysics(),{kind:'axe',force:.82,tempo:1.15});
+ const me=new Fighter(A,await initPhysics(),{...KNIGHT,kind}),foe=new Fighter(B,await initPhysics(),ORC);
  return new Duel(me,foe,new Brain(seeded(seed)));
 }
 const gapTo=(p,q,a,b)=>{let m=9;const d=b.clone().sub(a);for(let i=0;i<=16;i++){const x=p.clone().lerp(q,i/16),t=clampT(x.clone().sub(a).dot(d)/(d.lengthSq()||1));m=Math.min(m,x.distanceTo(a.clone().addScaledVector(d,t)))}return m},clampT=t=>Math.max(0,Math.min(1,t));
@@ -44,9 +44,9 @@ const plain=await timed(5);assert.equal(plain.type,'block');assert(!plain.perfec
 const sharp=await timed(plain.i-18);assert(sharp.perfect,'late guard is perfect');assert(!(await timed(plain.i-18,true)).perfect,'mashing is not');
 // Whole fights with different players.
 async function bout(seed,play,kind){
- const d=await make(seed,kind),r=seeded(seed+99),log={blocks:0,foeBlocks:0,hits:0,foeHits:0,foeCuts:0,ways:new Set};let was='';
+ const d=await make(seed,kind),r=seeded(seed+99),log={blocks:0,foeBlocks:0,hits:0,foeHits:0,foeCuts:0,lost:[],ways:new Set};let was='';
  for(let i=0;i<120*90;i++){
-  const walk=play(d,i,r)??V();for(const e of d.step(dt,walk)){if(e.type==='block')e.by===d.me?log.blocks++:log.foeBlocks++;if(e.type==='hit')e.by===d.me?log.hits++:log.foeHits++}
+  const walk=play(d,i,r)??V();for(const e of d.step(dt,walk)){if(e.type==='block')e.by===d.me?log.blocks++:log.foeBlocks++;if(e.type==='hit')e.by===d.me?log.hits++:log.foeHits++;if(['cut','broken'].includes(e.type)){assert(e.who===d.foe,'only the orc loses limbs');log.lost.push(e.limb)}if(e.bled)log.bled=1}
   const p=d.foe.strike.phase;if(p==='cut'&&was!=='cut'){log.foeCuts++;log.ways.add(d.foe.strike.way)}was=p;
   for(const f of [d.me,d.foe])for(const v of [f.pose.grip,f.pose.end])assert(Number.isFinite(v.x+v.y+v.z));
   if(d.me.down||d.foe.down){log.end=d.foe.down?'win':'loss';log.time=i*dt;for(let k=0;k<200;k++)d.step(dt,V());const f=d.me.down?d.me:d.foe;assert(f.pose.end.y<.3,'the weapon falls');break}
@@ -59,7 +59,7 @@ const react=(skill,charge=30)=>{let seen=-1,at=0,read=0,hold=0,cool=0;return (d,
  else{seen=-1;if(s.guardHeld)s.guard(false);if(s.phase==='ready'&&!s.held&&i>cool){s.way=Math.floor(r()*8);s.press();hold=i+charge}if(s.held&&i>hold){s.release();cool=i+50+r()*60}}
  const g=d.foe.at.sub(d.me.at);return g.length()>1.15?g.normalize():V()}};
 const mash=()=>(d,i,r)=>{const s=d.me.strike;if(i%50===0){s.way=Math.floor(r()*8);s.press()}if(i%50===10)s.release();const g=d.foe.at.sub(d.me.at);return g.length()>1.15?g.normalize():V()};
-const report=(name,L)=>{const n=L.length,sum=k=>L.reduce((a,l)=>a+l[k],0)/n;console.log(name.padEnd(9),'wins',L.filter(l=>l.end==='win').length+'/'+n,'undecided',L.filter(l=>!l.end).length,'time',(L.reduce((a,l)=>a+(l.time??90),0)/n).toFixed(0)+'s','my hits',sum('hits').toFixed(1),'blocked by foe',sum('foeBlocks').toFixed(1),'foe cuts',sum('foeCuts').toFixed(1),'foe hits',sum('foeHits').toFixed(1),'I blocked',sum('blocks').toFixed(1))};
+const report=(name,L)=>{const n=L.length,sum=k=>L.reduce((a,l)=>a+l[k],0)/n;console.log(name.padEnd(9),'wins',L.filter(l=>l.end==='win').length+'/'+n,'undecided',L.filter(l=>!l.end).length,'time',(L.reduce((a,l)=>a+(l.time??90),0)/n).toFixed(0)+'s','my hits',sum('hits').toFixed(1),'blocked by foe',sum('foeBlocks').toFixed(1),'foe cuts',sum('foeCuts').toFixed(1),'foe hits',sum('foeHits').toFixed(1),'I blocked',sum('blocks').toFixed(1),'| lost',L.map(l=>l.lost.join('+')||'-').join(' '),'bled out',L.filter(l=>l.bled).length)};
 const seeds=[1,2,3,4,5,6,7,8,9,10],all=async f=>Promise.all(seeds.map(s=>bout(s,f())));
 const I=await all(()=>idle),S=await all(()=>react(1)),M=await all(mash);report('idle',I);report('defender',S);report('masher',M);const C=await all(()=>react(1,80));report('patient',C);const Z=await all(()=>react(.45,60));report('sloppy',Z);
 assert(I.every(l=>l.end==='loss'),'standing still loses');assert(S.filter(l=>l.end==='win').length>=7,'reading the opponent wins');

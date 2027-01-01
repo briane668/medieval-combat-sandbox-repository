@@ -1,4 +1,4 @@
-# Iron Trial — Medieval Combat Sandbox V0.11
+# Iron Trial — Medieval Combat Sandbox V0.12
 
 獨立的三維近戰實驗場；Castle Builder 完整保留、不修改。目標是先驗證武器三維操控和命中部位，暫不做完整遊戲。
 
@@ -11,13 +11,15 @@ npm ci
 npm run dev
 ```
 
-瀏覽器開啟終端顯示的本機 URL（預設 http://localhost:5173）。V0.11 使用 ES modules + WebAssembly，**不能像 V0.1 一樣直接雙擊 index.html**。
+瀏覽器開啟終端顯示的本機 URL（預設 http://localhost:5173）。V0.12 使用 ES modules + WebAssembly，**不能像 V0.1 一樣直接雙擊 index.html**。
 如需發佈：`npm run build`，將 dist 放在靜態 HTTP 伺服器。舊版仍可直接打開 `public/legacy/v0.1.html` 或在新版點 V0.1。
 
 ## 操作
 
 - WASD / 方向鍵移動，移動時保持原本朝向和攻擊方向；站定且放開左鍵才自動朝向靜止獸人。
 - **方向揮砍（預設）**：按住左鍵拉向八個方向之一（上、下、左、右、左上、右上、左下、右下），武器就舉到那一側蓄力；放開後砍向對側。按越久傷害越高、出手越快；直接點擊會重複上一個方向。揮砍途中移動滑鼠可小幅修正落點，每刀最多命中一次。匆忙點擊只有一半力道。
+- **瞄準部位**：上、左上、右上砍頭和肩膀；左、右砍手臂；下、左下、右下掃腿。左右以你看到的為準，獸人持武器的手在你的左邊。
+- **部位傷害**：同一個部位先「重傷」（變黃），再砍就斷（變紅）；長劍和戰斧砍斷，鋼錘打斷骨頭。獸人斷了右手就丟下武器、只能後退；斷左手格擋變弱；斷一條腿就跪著打、不能走；斷兩條腿或頭就倒下。被砍斷的地方會持續失血。手腳受的傷只有六成算進總血量。你自己的手腳只會受傷變弱，不會斷。
 - **格擋**：按住右鍵並拉向來刀的那一側，涵蓋該方向及左右相鄰兩個方向。擋下後對手會硬直，是反擊的機會。在被砍中前約 0.3 秒內才舉起就是**完美格擋**，對手硬直更久；連續亂按不會觸發。蓄力中按右鍵會取消出刀並改為格擋（假動作）。
 - **看懂獸人**：你身邊的橘色箭頭是獸人正在蓄力的方向，變紅代表已經出刀；藍弧是格擋範圍，獸人身邊有藍弧時，換沒被擋住的方向砍。
 - T 切換獸人會出招／當木樁。方向模式下會一直面向敵人，只有出刀途中方向鎖定，可以趁獸人出刀時側移閃開。
@@ -34,7 +36,7 @@ npm run dev
 - Three.js 0.180.0 負責渲染；Rapier 0.19.3 WASM 負責真正的三維剛體碰撞，固定 120Hz 更新、快速揮擊進行額外三維碰撞子步。
 - `src/castle/` 從原專案讀取的 figure、horrors、arsenal、armour、pose、span、moves、weapon 模組，將本地 Three.js import 換成 npm 套件。來源： https://github.com/briane668/castle-builder 。保留原本生成式網格、人形關節命名、武器與盔甲，並以 `models.js` 轉接 Three.js Mesh；不依賴守城遊戲的經濟、地形或 AI。
 - `models.js`：原 15 關節骨架；雙臂由 `control.js` 以固定骨長的二骨 IK 擺放，備戰步伐由 `pose.js` 的 `stance` 欄位（本專案新增）控制。
-- `physics.js`：14 個身體碰撞體跟隨骨架；武器為 kinematic 剛體，跟隨 `control.js` 解出的握持姿態，Rapier sensor overlap 事件判定部位；快速移動以多子步掃掠降低穿透風險。敵人也是 kinematic 身體，沒有真實反彈、阻擋或全身 Ragdoll。依碰撞時武器速度和質量轉成遊戲化 HP。
+- `physics.js`：14 個身體碰撞體跟隨骨架；武器為 kinematic 剛體，跟隨 `control.js` 解出的握持姿態，Rapier sensor overlap 事件判定部位；快速移動以多子步掃掠降低穿透風險。敵人也是 kinematic 身體，活著時沒有真實反彈或阻擋；倒下後由 `ragdoll.js` 接手。依碰撞時武器速度和質量轉成遊戲化 HP。
 - `main.js`：控制、攝影機、碰撞除錯、HP、簡單受擊姿勢／倒地；畫面在兩個固定物理步之間內插，60／144 Hz 都平順。無音效或盾牌。
 - 武器和身體 collider 近似模型外型；握柄與手腕使用同一個可及姿態；命中時揮擊會損失速度，但不模擬反彈。傷害規則與真實人體傷害無關。
 
@@ -77,6 +79,13 @@ npm run test:browser
 
 `Fighter` 是一名戰士（玩家和獸人規則相同），`Duel` 負責移動、格擋、受擊硬直和倒地，`Brain` 是獸人的判斷：它和玩家一樣只能透過 `Strike` 出招，看到你的蓄力後要過一段反應時間才能格擋，所以途中換方向可以騙過它。格擋時間在 `strike.js` 的 `PARRY`，格擋姿勢在 `control.js` 的 `BLOCKS`。
 
-調難度：獸人傷害是 `main.js` 裡 `foe` 的 `force`，出刀速度是 `tempo`（越大越慢）；攻擊間隔、格擋機率、反應時間在 `Brain`。`node tests/duel.mjs` 會用幾種假玩家各打十場並列出勝率。
+調難度：獸人傷害是 `duel.js` 裡 `ORC` 的 `force`，出刀速度是 `tempo`（越大越慢），`maim` 決定手腳會不會斷；攻擊間隔、格擋機率、反應時間在 `Brain`。`node tests/duel.mjs` 會用幾種假玩家各打十場並列出勝率。
+
+### 部位傷害與斷肢
+
+- `src/wounds.js`：純規則。`LIMBS` 是每個部位耐多少傷害、斷了每秒失血多少；`CUTS` 是砍中哪裡從哪裡斷；`Wounds` 算出變慢、變弱、跪下等後果。
+- `src/ragdoll.js`：倒地的身體和斷下的肢體，15 個關節當質點、骨頭是固定長度的連桿（改自 Castle Builder 的 `react.js`）。
+- `src/gore.js`：只管畫，噴血、地上血跡、斷口、飛出去的肢體（斷口與血跡圖樣改自 `flesh.js`、`props.js`）。
+- `VERBOSE=1 node tests/wounds.mjs` 列出每種武器、每個方向砍中的部位和傷害。
 
 想調手感：太重或太輕改 `accel`，跟手程度改 `freq`，甩劍感改 `lag` 和 `RELEASE`，姿勢不好看改 `GUARDS`。`VERBOSE=1 node tests/swing.mjs` 會列出每種武器、每種揮法的劍尖速度、滯後、與自己身體的間距及命中結果。

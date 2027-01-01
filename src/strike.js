@@ -6,18 +6,20 @@ const R=-LIMITS.sweep,L=LIMITS.sweep,H=LIMITS.high,B=LIMITS.low,M=(H+B)/2,D=.92;
 const way=(id,label,from,to,cock=null,weight=1)=>({id,label,cock,weight,from:{sweep:from[0],raise:from[1]},to:{sweep:to[0],raise:to[1]}});
 /** Counter-clockwise from the right, 45 degrees apart. `from` is the wind-up, `to` the follow-through.
  * `cock`: blade direction (left, up, forward) held in the wind-up where the plain guard points too far ahead.
- * `weight`: rising cuts take longer, they lift the weapon. */
+ * `weight`: rising cuts take longer, they lift the weapon.
+ * The three low ones sweep at thigh height, the level ones meet the arms, the high ones head and shoulders. */
 export const WAYS=[
  way('right','右',[R,M+.1],[L,M]),way('upRight','右上',[R*D,H*D],[L*D,B*.8]),
  way('up','上',[-.12,H],[.05,B]),way('upLeft','左上',[L*D,H*D],[R*D,B*.8]),
- way('left','左',[L,M+.1],[R*.75,M],[.76,.30,-.58]),way('downLeft','左下',[L*D,B*.9],[R*.7,H*.6],[.62,-.35,-.70],1.1),
- way('down','下',[-.95,B],[.15,H*.6],[-.25,-.45,-.86],1.3),way('downRight','右下',[R*D,B*.9],[L*.8,H*.7],[-.40,-.45,-.80],1.3)
+ way('left','左',[L,M+.1],[R*.75,M],[.76,.30,-.58]),way('downLeft','左下',[L*D,B],[R*.7,-.55],[.62,-.35,-.70],1.1),
+ way('down','下',[-.95,B],[.4,-.45],[-.25,-.45,-.86],1.3),way('downRight','右下',[R*D,B],[L*.8,-.55],[-.40,-.45,-.80],1.3)
 ];
-/** Seconds. wind: shortest wind-up. slow/fast: length of a cut without and with full charge. */
+/** Seconds. wind: shortest wind-up. slow/fast: length of a cut without and with full charge.
+ * bite: m/s a cut counts for at least, so that one which meets a limb early still goes in. */
 export const TEMPO={
- sword:{wind:.20,slow:.46,fast:.36,charge:.60},
- axe:{wind:.27,slow:.55,fast:.43,charge:.75},
- mace:{wind:.31,slow:.61,fast:.48,charge:.85}
+ sword:{wind:.20,slow:.46,fast:.36,charge:.60,bite:17},
+ axe:{wind:.27,slow:.55,fast:.43,charge:.75,bite:12.5},
+ mace:{wind:.31,slow:.61,fast:.48,charge:.85,bite:10}
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),STEP=Math.PI/4,PULL=60,DEAD=14,STEER=.26;
 /** Progress of a cut: builds up, is fastest just past the middle, then runs out softly. */
@@ -38,7 +40,7 @@ export const PARRY={up:.06,fresh:.28,again:.45};
 
 /** One fighter's intentions: ready, wind, cut, follow, guard, stun. */
 export class Strike{
- constructor(){this.way=1;this.guardWay=2;this.slow=1;this.reset()}
+ constructor(){this.way=1;this.guardWay=2;this.slow=1;/* 0..1: the target kneels, aim lower */this.low=0;this.reset()}
  reset(kind='sword'){this.kind=kind;this.phase='ready';this.time=0;this.held=false;this.pull={x:0,y:0};this.steer={sweep:0,raise:0};this.charge=0;this.spent=false;this.stall=0;this.guardHeld=false;this.guardAge=0;this.sinceGuard=9;this.stunned=0;this.clean=true}
  get guarding(){return this.phase==='guard'}
  /** A guard covers its own side and both neighbours. `way` is seen by the defender. */
@@ -47,6 +49,7 @@ export class Strike{
  get cutting(){return this.phase==='cut'}
  /** Damage multiplier of a charged cut. */
  get power(){return 1+.4*this.charge}
+ get bite(){return TEMPO[this.kind].bite*(.72+.43*this.charge)}
  /** Only the driven part of the cut can wound, once. */
  get sharp(){return this.cutting&&!this.spent&&this.t>.18&&this.t<.9}
  press(){this.held=true;this.pull={x:0,y:0};if(!this.cutting&&this.phase!=='stun')this.begin()}
@@ -97,6 +100,6 @@ export class Strike{
   }
   return {target:READY,active:false};
  }
- at(t){const s=pace(t),bend=Math.sin(Math.PI*s),o={};for(const k of ['sweep','raise'])o[k]=this.start[k]+(this.end[k]-this.start[k])*s+this.steer[k]*bend;return o}
+ at(t){const s=pace(t),bend=Math.sin(Math.PI*s),o={};for(const k of ['sweep','raise'])o[k]=this.start[k]+(this.end[k]-this.start[k])*s+this.steer[k]*bend;if(WAYS[this.way].from.raise>-1)o.raise-=.65*this.low*bend;return o}
 }
 const WINDUP={freq:13,damp:1,accel:85},DAZED={freq:8,damp:1,accel:60};

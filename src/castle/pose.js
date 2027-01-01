@@ -81,7 +81,7 @@ export function pose(A) {
     foR[0] -= .055*brace*still;
     foR[1] += .042*thrust*still;
   }
-  if (knee) { foL = L(foL, [.14, .06, .3], knee); foR = L(foR, [-.12, .08, -.4], knee); }
+  if (knee) { const k = A.kneeLeft ? [[.12, .08, -.4], [-.14, .06, .3]] : [[.14, .06, .3], [-.12, .08, -.4]]; foL = L(foL, k[0], knee); foR = L(foR, k[1], knee); }
   if (sit) { foL = [.12, .06, .45]; foR = [-.12, .06, .4]; }
   if (wind) { foL = L(foL, [.19, .06, -.06], wind.down); foR = L(foR, [-.05, .07, .33], wind.down); } // 右腳踩住弩頭的鐵環
   const hang = (l, x, back) => { const y = l[0] / Q; return [x, y, off + y * slope - back - l[1] * .1]; }; // 梯面上那一級的位置，換手換腳時離開梯子一點

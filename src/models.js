@@ -16,6 +16,17 @@ export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const UP=V(0,1,0),GRIP_FRAME=new T.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2);
 export function bone(a,i){return V(a.j[i*3],a.j[i*3+1],a.j[i*3+2])}
 function setBone(m,a,b,q){const v=b.clone().sub(a);m.position.copy(a);m.quaternion.setFromUnitVectors(UP,v.clone().normalize());m.scale.set(q,v.length(),q)}
+const stumpOf=(cuts,o)=>cuts.find(c=>c.limb!=='head'&&c.bone[0]===o.i&&c.bone[1]===o.j);
+/** A cut bone keeps its near end. Hides what is gone. */
+function shown(o,lost,cuts){return o.m.visible=!lost.has(o.j)||!o.single&&!!stumpOf(cuts,o)}
+function end(a,cuts,o,k){const c=k===o.j&&stumpOf(cuts,o),B=bone(a,k);return c?bone(a,o.i).lerp(B,c.at):B}
+const frame=(up,left)=>{const y=up.clone().normalize(),x=left.clone().addScaledVector(y,-left.dot(y));if(x.lengthSq()<1e-5)x.set(y.y,-y.x,0);x.normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,V().crossVectors(x,y)))};
+const ALONG={2:[1,2],7:[7,5],8:[8,6],13:[13,11],14:[14,12]};
+/** at(k): where joint k is. left: the owner's left-hand side. */
+export function limpMesh(o,at,q,left){
+  const A=at(o.i);if(!o.single){setBone(o.m,A,at(o.j),q);if(o.i===0)o.m.quaternion.copy(frame(at(1).sub(A),left));return}
+  const [k,l]=ALONG[o.j];o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.quaternion.copy(frame(at(l).sub(at(k)),left));
+}
 export function makeActor(scene,parts,orc=false){
   const a={x:0,y:0,z:0,yaw:0,size:orc?.95:.9,orc,build:orc?1.1:1,t:0,seed:orc?1:2,act:'idle',mv:0,phase:0,stag:0,ouch:0};
   const group=new T.Group;scene.add(group);const meshes=[];
@@ -32,7 +43,14 @@ export function makeActor(scene,parts,orc=false){
     add('f_thigh',9+side,11+side,cloth);add('f_shin',11+side,13+side,cloth);add('f_foot',13+side,13+side,white,true);
     if(!orc){add('rarm',3+side,5+side,armorMat);add('rfore',5+side,7+side,armorMat);add('rthigh',9+side,11+side,armorMat);add('rshin',11+side,13+side,armorMat)}
   }
-  return {a,group,meshes,pose(){pose(a)},draw(handQ,upperQ,foreQ=handQ){let q=SCALE*a.size;for(let o of meshes){const A=bone(a,o.i),B=bone(a,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.rotation.set(0,a.yaw,0);if(o.key==='f_handR'&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);}else {setBone(o.m,A,B,q);if(o.i===4&&o.j===6&&upperQ)o.m.quaternion.copy(upperQ).multiply(GRIP_FRAME);if(o.i===6&&o.j===8&&foreQ)o.m.quaternion.copy(foreQ).multiply(GRIP_FRAME);if(o.i===0&&o.j===1)o.m.quaternion.multiply(new T.Quaternion().setFromAxisAngle(UP,a.yaw-(a.aimTwist||0)));}}}};
+  /** Joints that were cut off, and where: see wounds.js. */
+  const lost=new Set,cuts=[];
+  return {a,group,meshes,lost,cuts,pose(){pose(a)},
+  lose(cut){cuts.push(cut);for(const k of cut.lose)lost.add(k)},
+  whole(){cuts.length=0;lost.clear();for(const o of meshes)o.m.visible=true},
+  /** A body without will: everything follows its bones. `stubs`: cut bones already end at the cut. */
+  drawLimp(stubs=true){const q=SCALE*a.size,left=bone(a,3).sub(bone(a,4)).normalize();for(const o of meshes)if(shown(o,lost,cuts))limpMesh(o,k=>stubs?bone(a,k):end(a,cuts,o,k),q,left)},
+  draw(handQ,upperQ,foreQ=handQ){let q=SCALE*a.size;for(let o of meshes){if(!shown(o,lost,cuts))continue;const A=bone(a,o.i),B=end(a,cuts,o,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.rotation.set(0,a.yaw,0);if(o.key==='f_handR'&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);}else {setBone(o.m,A,B,q);if(o.i===4&&o.j===6&&upperQ)o.m.quaternion.copy(upperQ).multiply(GRIP_FRAME);if(o.i===6&&o.j===8&&foreQ)o.m.quaternion.copy(foreQ).multiply(GRIP_FRAME);if(o.i===0&&o.j===1)o.m.quaternion.multiply(new T.Quaternion().setFromAxisAngle(UP,a.yaw-(a.aimTwist||0)));}}}};
 }
 /** Pure two-bone IK; a fixed elbow pole is supplied for held-weapon poses. */
 export function armSolution(actor,hand,preferredPole){

@@ -18,3 +18,11 @@ body:not(.free) .fre,body.free .dir{display:none}
 .duel .blow:before{content:"";position:absolute;right:-22px;top:70px;border:15px solid transparent;border-right:26px solid #e9a13b;border-left:0}
 .duel.hot .blow:before{border-right-color:#ff4a36}
 .duel.guard .shield,.duel.threat .blow{opacity:.95}
+
+.brand,.target{position:relative}.brand{padding-right:78px}.target{padding-right:78px}
+.chart{position:absolute;right:16px;top:50%;height:72px;transform:translateY(-50%);fill:#6f7d62;stroke:#6f7d62;stroke-width:0}
+.chart path:not(.trunk){fill:none;stroke-width:6;stroke-linecap:round}
+.chart .head[data-s=hurt]{fill:#e0a23c}.chart path[data-s=hurt]{stroke:#e0a23c}
+.chart .head[data-s=broken],.chart .head[data-s=cut]{fill:#a32b22}.chart path[data-s=broken]{stroke:#a32b22;stroke-dasharray:7 7}
+.chart [data-s=cut]{opacity:.9}.chart path[data-s=cut]{stroke:#a32b22;stroke-width:2;stroke-dasharray:2 4}
+@media(max-width:660px){.brand,.target{padding-right:46px}.chart{height:48px;right:8px}}

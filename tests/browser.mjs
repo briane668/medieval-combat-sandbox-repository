@@ -9,7 +9,7 @@ try {
  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.11',{timeout:30000});
+ await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.12',{timeout:30000});
  const state=()=>page.evaluate(()=>window.__iron.state());
  // Default mode: each of the eight pulls winds up its own side, and letting go cuts once.
  const wait=(f,arg)=>page.waitForFunction(f,arg,{timeout:15000});
@@ -24,6 +24,11 @@ try {
  }
  await page.keyboard.press('KeyR');await page.mouse.move(640,520);await page.mouse.down();await page.mouse.move(700,460);await page.mouse.down({button:'right'});await page.mouse.up({button:'right'});await page.mouse.up();
  await page.waitForTimeout(900);assert.equal((await state()).hits,0,'right button cancels');assert.equal((await state()).phase,'ready');
+ // Two full cuts low on its left take the leg; R makes the orc whole again.
+ await page.keyboard.press('KeyR');
+ for(let n=0;n<4&&(await state()).limbs.foe.legL!=='cut';n++){await page.keyboard.down('KeyW');await page.waitForTimeout(250);await page.keyboard.up('KeyW');await page.mouse.move(640,520);await page.mouse.down();await page.mouse.move(690,570,{steps:3});await wait(()=>window.__iron.state().charge>.95);await page.mouse.up();await wait(()=>['wind','cut'].every(p=>window.__iron.state().phase!==p));if(n===0)assert.equal((await state()).limbs.foe.legL,'hurt')}
+ let cut=await state();assert.equal(cut.limbs.foe.legL,'cut');assert.equal(cut.pieces,1);assert(cut.hp>0);await wait(()=>window.__iron.state().foeKneel>.9);await page.screenshot({path:'/tmp/iron-v12-leg.png'});
+ await page.keyboard.press('KeyR');cut=await state();assert.equal(cut.limbs.foe.legL,'ok');assert.equal(cut.pieces,0);
  // The orc attacks: read its side and hold the right button towards it. Unanswered blows cost health.
  await page.keyboard.press('KeyT');await page.keyboard.press('KeyR');await wait(()=>window.__iron.state().myHp<100);
  const pull={right:[60,0],upRight:[50,-50],up:[0,-60],upLeft:[-50,-50],left:[-60,0],downLeft:[-50,50],down:[0,60],downRight:[50,50]};

@@ -3,7 +3,9 @@ import {buildParts,makeActor,bone,V} from './models.js';
 import {initPhysics,WEAPONS,Q} from './physics.js';
 import {READY,dragAim,weaponPose} from './control.js';
 import {WAYS,mirrorWay} from './strike.js';
-import {Fighter,Duel} from './duel.js';
+import {Fighter,Duel,KNIGHT,ORC} from './duel.js';
+import {LIMBS} from './wounds.js';
+import {Gore} from './gore.js';
 const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),UP=V(0,1,0);
 async function start(){
  const view=$('viewport'),renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.setClearColor(0x333a36);view.append(renderer.domElement);
@@ -22,10 +24,10 @@ async function start(){
  const armMarker=new T.Mesh(new T.SphereGeometry(.038,12,8),new T.MeshBasicMaterial({color:0xe4c98c,depthTest:false}));armMarker.renderOrder=5;scene.add(armMarker);
  const cursorMarker=new T.Mesh(new T.RingGeometry(.047,.057,24),new T.MeshBasicMaterial({color:0xf8e4b2,side:T.DoubleSide,depthTest:false}));cursorMarker.renderOrder=6;scene.add(cursorMarker);
  Object.assign(player.a,{x:0,z:1.12,yaw:Math.PI});
- const me=new Fighter(player,lab,{force:.7}),foe=new Fighter(enemy,foeLab,{kind:'axe',force:.82,tempo:1.15}),duel=new Duel(me,foe),swing=me.swing,strike=me.strike;
+ const me=new Fighter(player,lab,KNIGHT),foe=new Fighter(enemy,foeLab,ORC),gore=new Gore(scene),duel=new Duel(me,foe),swing=me.swing,strike=me.strike;
  const foeWeapon=new T.Mesh(parts.axeOrc.clone().scale(.95,.95,.95),new T.MeshStandardMaterial({vertexColors:true,metalness:.35,roughness:.7}));foeWeapon.castShadow=true;scene.add(foeWeapon);
  const sparks=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(new Float32Array(72),3)),new T.PointsMaterial({color:0xffe0a0,size:5,sizeAttenuation:false,transparent:true,depthTest:false}));sparks.frustumCulled=false;sparks.visible=false;scene.add(sparks);let sparkTime=0,sparkFly=[];
- let attack=false,lastX=0,lastY=0,aim={...READY},directional=true,mirror=1,before=null,keys=new Set,time=0,noticeTimer=3,hitTimer=0,paused=false;
+ let attack=false,lastX=0,lastY=0,aim={...READY},directional=true,mirror=1,before=null,keys=new Set,time=0,noticeTimer=3,hitTimer=0,slow=0;
  function show(s,d=2){$('notice').textContent=s;$('notice').classList.add('show');noticeTimer=d}
  function targetPose(){return weaponPose(player,weaponKind,directional?(strike.phase==='wind'?WAYS[strike.way].from:strike.cutting?strike.end:READY):attack?aim:READY)}
  function clearDebug(){for(let x of debugParts){scene.remove(x.mesh);x.mesh.geometry.dispose()}debugParts=[];}
@@ -35,7 +37,7 @@ async function start(){
  attack=false;buttons=0;Object.assign(aim,READY);before=null;me.kind=kind;if(!me.down){swing.reset(kind);strike.reset(kind);swing.body(player,READY,false,1/120);player.pose();me.place(1/120);lab.makeWeapon(kind,me.pose.grip,me.pose.q,true)}debugWeapon=new T.Group();for(let s of w.shape){const m=new T.Mesh(new T.BoxGeometry(...s.half.map(x=>x*2)),new T.MeshBasicMaterial({wireframe:true,color:0xf1c36b,depthTest:false,transparent:true,opacity:.7}));m.position.set(...s.at);debugWeapon.add(m)}debugWeapon.visible=debug;scene.add(debugWeapon);
  document.querySelectorAll('[data-weapon]').forEach(e=>e.classList.toggle('sel',e.dataset.weapon===kind));}
  const help=()=>directional?'拉向一側蓄力、放開砍出 · 右鍵拉向來刀方向格擋':'按住左鍵拖曳：拉回蓄力，甩出揮砍 · 右鍵格擋';
- function reset(){Object.assign(player.a,{x:0,z:1.12,y:0,yaw:Math.PI});Object.assign(enemy.a,{x:0,z:0,y:0,yaw:0});Object.assign(aim,READY);attack=false;hitTimer=sparkTime=0;keys.clear();me.reset(weaponKind);foe.reset();duel.brain.reset();duel.retarget();rebuildDebug();choose(weaponKind);show(help(),3)}
+ function reset(){Object.assign(player.a,{x:0,z:1.12,y:0,yaw:Math.PI});Object.assign(enemy.a,{x:0,z:0,y:0,yaw:0});Object.assign(aim,READY);attack=false;hitTimer=sparkTime=slow=0;gore.reset();keys.clear();me.reset(weaponKind);foe.reset();duel.brain.reset();duel.retarget();rebuildDebug();choose(weaponKind);show(help(),3)}
  function setSpar(on){duel.spar=on;foe.strike.reset(foe.kind);duel.brain.reset();$('spar').textContent=on?'T 敵人會出招':'T 敵人當木樁';$('spar').classList.toggle('sel',on);show(on?'獸人會出招：看紅色箭頭，右鍵拉向那一側格擋':'獸人站著讓你練習',3)}
  $('spar').onclick=()=>setSpar(!duel.spar);
  function toggleDebug(){debug=!debug;$('debug').classList.toggle('sel',debug);aimLine.visible=debug;debugWeapon.visible=debug;for(let o of debugParts)o.mesh.visible=debug}
@@ -56,31 +58,40 @@ async function start(){
  function simulation(dt){time+=dt;noticeTimer-=dt;if(noticeTimer<=0)$('notice').classList.remove('show');
  const dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),dz=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
  for(const e of duel.step(dt,V(dx,0,dz),directional?null:{target:attack?aim:READY,active:attack})){
-  if(e.type==='hit'){hitTimer=.32;hitMarker.position.copy(e.hit.point);show((e.by===me?'':'你被砍中 ')+e.hit.label+' · −'+e.hit.damage+' HP',1.1)}
+  if(e.type==='hit'){hitTimer=.32;gore.spray(e.hit.point,e.way,10+Math.round(e.hit.force*.7),2.2,.9);hitMarker.position.copy(e.hit.point);show((e.by===me?'':'你被砍中 ')+e.hit.label+' · −'+e.hit.damage+' HP',1.1)}
   if(e.type==='block'){spark(e.point,e.perfect);show(e.perfect?'完美格擋！快反擊':e.by===me?'格擋成功':'被獸人擋下',.9)}
-  if(e.type==='down')show(e.who===foe?'獲勝 · R 再戰':'你倒下了 · R 再戰',99)}
+  if(e.type==='cut'){gore.sever(e);slow=.45;show('砍斷'+e.cut.label+'！'+(e.who.down?'':LOSS[e.limb]),2.4)}
+  if(e.type==='broken')show((e.limb==='head'?'敲碎頭顱！':'打斷'+LIMBS[e.limb].label+'！')+(e.who.down?'':LOSS[e.limb]),2.4);
+  if(e.type==='hurt')show(e.who===me?'你的'+LIMBS[e.limb].label+'受傷：'+HURT[e.limb]:'獸人'+LIMBS[e.limb].label+'重傷，再砍就斷',1.6);
+  if(e.type==='down'){ending=e;show(e.who===foe?(e.bled?'獸人失血過多 · 獲勝':'獲勝')+' · R 再戰':'你倒下了 · R 再戰',99)}}
+ gore.step(dt);if(ending&&ending.who.doll?.landed){const c=bone(ending.who.actor.a,1);gore.pool(c.x,c.z,.5);ending=null}
+
  hitTimer=Math.max(0,hitTimer-dt);sparkTime=Math.max(0,sparkTime-dt);
  }
+ let ending=null;
+ const LOSS={armR:'牠拿不了武器了',armL:'牠的格擋變弱了',legL:'牠站不起來了',legR:'牠站不起來了',head:''},HURT={armR:'揮砍變慢變弱',armL:'格擋變弱',legL:'走不快',legR:'走不快',head:'更容易暈眩'};
  function spark(at,big){sparkTime=.3;sparkFly=Array.from({length:24},()=>({p:at.clone(),v:V(Math.random()-.5,Math.random()*.9,Math.random()-.5).multiplyScalar(big?7:4)}));sparks.material.color.set(big?0xbfe6ff:0xffe0a0)}
- const shot=f=>({j:f.actor.a.j.slice(),pos:f.pose.grip.clone(),q:f.pose.q.clone(),upperQ:f.pose.upperQ,foreQ:f.pose.foreQ});
+ const shot=f=>({down:f.down,j:f.actor.a.j.slice(),pos:f.pose.grip.clone(),q:f.pose.q.clone(),upperQ:f.pose.upperQ,foreQ:f.pose.foreQ});
  function snapshot(){return [shot(me),shot(foe)]}
  // Render between two fixed steps: 60/144 Hz displays never line up with the 120 Hz simulation.
- function drawFighter(f,mesh,old,now,t){const mix=(a,b)=>a&&b?a.clone().slerp(b,t):b??undefined;f.actor.a.j=now.j.map((x,i)=>old.j[i]+(x-old.j[i])*t);mesh.position.copy(old.pos).lerp(now.pos,t);mesh.quaternion.copy(old.q).slerp(now.q,t);f.actor.draw(f.down?undefined:mesh.quaternion,mix(old.upperQ,now.upperQ),mix(old.foreQ,now.foreQ))}
+ function drawFighter(f,mesh,old,now,t){const mix=(a,b)=>a&&b?a.clone().slerp(b,t):b??undefined;f.actor.a.j=now.j.map((x,i)=>old.j[i]+(x-old.j[i])*t);mesh.position.copy(old.pos).lerp(now.pos,t);mesh.quaternion.copy(old.q).slerp(now.q,t);if(f.down)f.actor.drawLimp();else f.actor.draw(f.wounds.armed?mesh.quaternion:undefined,mix(old.upperQ,now.upperQ),mix(old.foreQ,now.foreQ))}
  /** Ring round a fighter on the screen: blue arc for the guard, arrow for a blow on its way. `side` is a way seen by the player. */
  const turn=side=>-side*45*mirror+(mirror<0?180:0)+'deg';
  function halo(el,f,guard,threat,hot){const [x,y]=screen(bone(f.actor.a,1));el.style.transform='translate('+x+'px,'+y+'px)';el.classList.toggle('guard',guard!==null);el.classList.toggle('threat',threat!==null);el.classList.toggle('hot',!!hot);if(guard!==null)el.style.setProperty('--guard',turn(guard));if(threat!==null)el.style.setProperty('--threat',turn(threat))}
- function draw(t=1){const now=snapshot(),old=before??now;drawFighter(me,weaponMesh,old[0],now[0],t);drawFighter(foe,foeWeapon,old[1],now[1],t);debugWeapon.position.copy(weaponMesh.position);debugWeapon.quaternion.copy(weaponMesh.quaternion);
- if(!buttons)mirror=facing();const coming=!me.down&&!foe.down&&(foe.strike.phase==='wind'||foe.strike.cutting&&foe.strike.t<.55);
+ function draw(t=1){const now=snapshot(),old=before??now;now.forEach((s,i)=>{if(s.down&&!old[i].down)old[i]=s});drawFighter(me,weaponMesh,old[0],now[0],t);drawFighter(foe,foeWeapon,old[1],now[1],t);gore.draw(t);debugWeapon.position.copy(weaponMesh.position);debugWeapon.quaternion.copy(weaponMesh.quaternion);
+ if(!buttons)mirror=facing();const coming=!me.down&&!foe.down&&foe.wounds.armed&&(foe.strike.phase==='wind'||foe.strike.cutting&&foe.strike.t<.55);
  halo($('meRing'),me,strike.guarding?strike.guardWay:null,coming?mirrorWay(foe.strike.way):null,foe.strike.cutting);halo($('foeRing'),foe,foe.strike.guarding?mirrorWay(foe.strike.guardWay):null,null);
  sparks.visible=sparkTime>0;if(sparkTime>0){const age=.3-sparkTime,a=sparks.geometry.attributes.position;sparkFly.forEach(({p,v},i)=>a.setXYZ(i,p.x+v.x*age,p.y+v.y*age-6*age*age,p.z+v.z*age));a.needsUpdate=true;sparks.material.opacity=sparkTime/.3}
- for(let {p,mesh} of debugParts){let x=p.body.translation();mesh.position.set(x.x,x.y,x.z);mesh.quaternion.copy(Q(p.body.rotation()))}
+ for(let {p,mesh} of debugParts){let x=p.body.translation();mesh.position.set(x.x,x.y,x.z);mesh.quaternion.copy(Q(p.body.rotation()));mesh.visible=debug&&!p.gone}
  player.a.j=now[0].j;enemy.a.j=now[1].j;let actualArm=lab.endPoint(),goal=targetPose().end;armMarker.position.copy(bone(player.a,6));armMarker.visible=debug;cursorMarker.position.copy(goal);cursorMarker.quaternion.copy(camera.quaternion);cursorMarker.visible=(attack&&!directional)||debug;const winding=directional&&strike.phase==='wind'||strike.guarding,side=strike.guarding?strike.guardWay:strike.way;$('compass').classList.toggle('block',strike.guarding);$('compass').classList.toggle('show',winding);if(winding){$('compass').style.setProperty('--turn',turn(side));$('compass').style.setProperty('--charge',strike.guarding?1:strike.charge);$('way').textContent=(mirror<0?WAYS[mirrorWay(side)]:WAYS[side]).label}aimLine.geometry.attributes.position.setXYZ(0,...actualArm.toArray());aimLine.geometry.attributes.position.setXYZ(1,...goal.toArray());aimLine.geometry.attributes.position.needsUpdate=true;hitMarker.visible=hitTimer>0;hitMarker.scale.setScalar(.75+hitTimer);
- $('hp').textContent=lab.hp+' / 100';$('hpbar').style.width=lab.hp+'%';$('myhp').textContent=foeLab.hp+' / 100';$('myhpbar').style.width=foeLab.hp+'%';$('hits').textContent=lab.hits;$('part').textContent=lab.lastHit?.label??'—';$('dmg').textContent=lab.lastHit?.damage??'—';$('speed').textContent=lab.tipSpeed.toFixed(1);$('pitch').textContent='右臂抬舉 '+Math.round(swing.aim.raise*180/Math.PI)+'°';renderer.render(scene,camera)}
+ $('hp').textContent=lab.hp+' / 100';$('hpbar').style.width=lab.hp+'%';$('myhp').textContent=foeLab.hp+' / 100';$('myhpbar').style.width=foeLab.hp+'%';$('hits').textContent=lab.hits;$('part').textContent=lab.lastHit?.label??'—';$('dmg').textContent=lab.lastHit?.damage??'—';$('speed').textContent=lab.tipSpeed.toFixed(1);$('pitch').textContent='右臂抬舉 '+Math.round(swing.aim.raise*180/Math.PI)+'°';chart($('mychart'),me.wounds);chart($('foechart'),foe.wounds);renderer.render(scene,camera)}
  reset();let last=performance.now(),acc=0;
- function frame(now){acc+=Math.min(.05,(now-last)/1000);last=now;while(acc>=1/120){if(!paused){before=snapshot();simulation(1/120)}acc-=1/120}draw(acc*120);requestAnimationFrame(frame)}
+ /* A lost limb slows time for a moment, so that it can be seen. */
+ function frame(now){const real=Math.min(.05,(now-last)/1000);slow=Math.max(0,slow-real);acc+=real*(slow>0?.3:1);last=now;while(acc>=1/120){before=snapshot();gore.mark();simulation(1/120);acc-=1/120}draw(acc*120);requestAnimationFrame(frame)}
+ function chart(el,w){for(const k in LIMBS){const s=w.state[k],e=el.querySelector('.'+k);if(e.dataset.s!==s)e.dataset.s=s}}
  function screen(v){let p=v.clone().project(camera);return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2]}
  // Explicit read-only state hook for browser regression tests.
- window.__iron={state:()=>({mode:directional?'directional':'free',phase:strike.phase,way:WAYS[strike.way].id,charge:strike.charge,myHp:foeLab.hp,spar:duel.spar,guarding:strike.guarding,guardWay:WAYS[strike.guardWay].id,foePhase:foe.strike.phase,foeGuarding:foe.strike.guarding,incoming:WAYS[mirrorWay(foe.strike.way)].id,down:me.down?'me':foe.down?'foe':null,hp:lab.hp,hits:lab.hits,part:lab.lastHit?.id,attack,end:lab.endPoint().toArray(),armTarget:targetPose().arm.elbow.toArray(),armScreen:screen(bone(player.a,6)),handScreen:screen(bone(player.a,8)),endScreen:screen(lab.endPoint()),targetScreen:screen(bone(enemy.a,1)),kind:weaponKind,debug,parts:lab.parts.size,weaponPosition:weaponMesh.position.toArray(),weaponQuaternion:weaponMesh.quaternion.toArray(),hand:bone(player.a,8).toArray(),gripError:bone(player.a,8).distanceTo(V().copy(lab.weapon.translation())),twist:player.a.aimTwist,wristLag:swing.blade.angleTo(swing.lastRest),elbow:bone(player.a,6).toArray(),armAngles:{...swing.aim},armAnglesTarget:{...aim},elbowFlex:me.pose.flex,playerPosition:[player.a.x,player.a.y,player.a.z],bodyYaw:player.a.yaw,head:bone(player.a,2).toArray(),shoulder:bone(player.a,4).toArray()}),version:'0.11'};
+ window.__iron={state:()=>({mode:directional?'directional':'free',phase:strike.phase,way:WAYS[strike.way].id,charge:strike.charge,myHp:foeLab.hp,spar:duel.spar,guarding:strike.guarding,guardWay:WAYS[strike.guardWay].id,foePhase:foe.strike.phase,foeGuarding:foe.strike.guarding,incoming:WAYS[mirrorWay(foe.strike.way)].id,limbs:{me:{...me.wounds.state},foe:{...foe.wounds.state}},pieces:duel.pieces.length,foeKneel:foe.kneel,down:me.down?'me':foe.down?'foe':null,hp:lab.hp,hits:lab.hits,part:lab.lastHit?.id,attack,end:lab.endPoint().toArray(),armTarget:targetPose().arm.elbow.toArray(),armScreen:screen(bone(player.a,6)),handScreen:screen(bone(player.a,8)),endScreen:screen(lab.endPoint()),targetScreen:screen(bone(enemy.a,1)),kind:weaponKind,debug,parts:lab.parts.size,weaponPosition:weaponMesh.position.toArray(),weaponQuaternion:weaponMesh.quaternion.toArray(),hand:bone(player.a,8).toArray(),gripError:bone(player.a,8).distanceTo(V().copy(lab.weapon.translation())),twist:player.a.aimTwist,wristLag:swing.blade.angleTo(swing.lastRest),elbow:bone(player.a,6).toArray(),armAngles:{...swing.aim},armAnglesTarget:{...aim},elbowFlex:me.pose.flex,playerPosition:[player.a.x,player.a.y,player.a.z],bodyYaw:player.a.yaw,head:bone(player.a,2).toArray(),shoulder:bone(player.a,4).toArray()}),version:'0.12'};
  requestAnimationFrame(frame);
 }
 start().catch(e=>{console.error(e);$('error').hidden=false;$('error').textContent='無法啟動 3D 場景：'+e.message});
