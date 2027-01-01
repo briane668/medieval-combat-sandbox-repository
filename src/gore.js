@@ -57,7 +57,7 @@ export class Gore{
  pool(x,z,size){this.pools.push({x,z,size,k:.15,i:this.stain(x,z,size*.15),turn:rnd(0,6.3)})}
  /** e: a 'hit' event. Opens the body, unless the limb comes off anyway. */
  strike(e){
-  const {hit}=e,mark=hit.wound?.state==='cut'?null:wound(e.who.actor,hit,{deadly:e.who.down}),at=mark?.point??hit.point;
+  const {hit}=e,mark=hit.ram||hit.wound?.state==='cut'?null:wound(e.who.actor,hit,{deadly:e.who.down}),at=mark?.point??hit.point;
   this.spray(at,e.way,10+Math.round(hit.force*.7),2.2,.9);if(mark&&hit.force>12)this.spray(at,mark.out,Math.round(hit.force*.5),1.3,.5);
  }
  /** e: the 'cut' event of a duel. */

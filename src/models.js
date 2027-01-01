@@ -54,12 +54,14 @@ export function makeActor(scene,parts,orc=false){
   }
   /** Joints that were cut off, and where: see wounds.js. */
   const lost=new Set,cuts=[];
-  return {a,group,meshes,lost,cuts,pose(){pose(a)},
+  /** left: the weapon is in the left hand. */
+  const actor={left:false,a,group,meshes,lost,cuts,pose(){pose(a)},
   lose(cut){cuts.push(cut);for(const k of cut.lose)lost.add(k)},
-  whole(){cuts.length=0;lost.clear();for(const k in bones)bones[k].clear();for(const o of meshes){o.m.visible=o.layer!=='flesh';o.roll=null}},
+  whole(){actor.left=false;cuts.length=0;lost.clear();for(const k in bones)bones[k].clear();for(const o of meshes){o.m.visible=o.layer!=='flesh';o.roll=null}},
   /** A body without will: everything follows its bones. `stubs`: cut bones already end at the cut. */
   drawLimp(stubs=true){const q=SCALE*a.size,left=bone(a,3).sub(bone(a,4)).normalize();for(const o of meshes)if(shown(o,lost,cuts)){if(o.single)o.roll?.slerp(new T.Quaternion,.1);/* the head sinks back in line with the neck */limpMesh(o,k=>stubs?bone(a,k):end(a,cuts,o,k),q,left)}},
-  draw(handQ,upperQ,foreQ=handQ){let q=SCALE*a.size;const left=V(Math.cos(a.yaw),0,-Math.sin(a.yaw));for(let o of meshes){if(!shown(o,lost,cuts))continue;const A=bone(a,o.i),B=end(a,cuts,o,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.rotation.set(0,a.yaw,0);if(o.j===2)o.roll=frame(A.clone().sub(bone(a,1)),left).invert().multiply(o.m.quaternion);if(o.key==='f_handR'&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);}else {setBone(o.m,A,B,q*o.scale,left);const held=o.j===6&&upperQ||o.j===8&&foreQ;o.roll=held?o.m.quaternion.clone().invert().multiply(held).multiply(GRIP_FRAME):null;if(o.i===4&&o.j===6&&upperQ)o.m.quaternion.copy(upperQ).multiply(GRIP_FRAME);if(o.i===6&&o.j===8&&foreQ)o.m.quaternion.copy(foreQ).multiply(GRIP_FRAME);if(o.i===0){const w=a.yaw-(a.aimTwist||0);o.m.quaternion.copy(frame(B.clone().sub(A),V(Math.cos(w),0,-Math.sin(w))))}}}}};
+  draw(handQ,upperQ,foreQ=handQ){let q=SCALE*a.size;const left=V(Math.cos(a.yaw),0,-Math.sin(a.yaw));const s=actor.left?0:1;for(let o of meshes){if(!shown(o,lost,cuts))continue;const A=bone(a,o.i),B=end(a,cuts,o,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.rotation.set(o.j===2&&a.nod||0,a.yaw,0,'YXZ');if(o.j===2)o.roll=frame(A.clone().sub(bone(a,1)),left).invert().multiply(o.m.quaternion);if(o.key===(s?'f_handR':'f_handL')&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);}else {setBone(o.m,A,B,q*o.scale,left);const held=o.j===5+s&&upperQ||o.j===7+s&&foreQ;o.roll=held?o.m.quaternion.clone().invert().multiply(held).multiply(GRIP_FRAME):null;if(held)o.m.quaternion.copy(held).multiply(GRIP_FRAME);if(o.i===0){const w=a.yaw-(a.aimTwist||0);o.m.quaternion.copy(frame(B.clone().sub(A),V(Math.cos(w),0,-Math.sin(w))))}}}}};
+  return actor;
 }
 /** Pure two-bone IK; a fixed elbow pole is supplied for held-weapon poses. */
 export function armSolution(actor,hand,preferredPole){
@@ -74,6 +76,6 @@ export function armSolution(actor,hand,preferredPole){
  return {elbow:S.clone().addScaledVector(dir,u).addScaledVector(pole,h),wrist:S.clone().addScaledVector(dir,d)};
 }
 export function applyArm(actor,arm){
- if(arm.shoulder)actor.a.j.set(arm.shoulder.toArray(),4*3);actor.a.j.set(arm.elbow.toArray(),6*3);actor.a.j.set(arm.wrist.toArray(),8*3);return arm.wrist;
+ const s=actor.left?0:1;if(arm.shoulder)actor.a.j.set(arm.shoulder.toArray(),(3+s)*3);actor.a.j.set(arm.elbow.toArray(),(5+s)*3);actor.a.j.set(arm.wrist.toArray(),(7+s)*3);return arm.wrist;
 }
 export function solveArm(actor,hand){return applyArm(actor,armSolution(actor,hand))}

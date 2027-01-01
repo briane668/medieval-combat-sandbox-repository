@@ -9,7 +9,7 @@ try {
  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.13',{timeout:30000});
+ await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.14',{timeout:30000});
  const state=()=>page.evaluate(()=>window.__iron.state());
  // Default mode: each of the eight pulls winds up its own side, and letting go cuts once.
  const wait=(f,arg)=>page.waitForFunction(f,arg,{timeout:15000});
@@ -29,6 +29,10 @@ try {
  for(let n=0;n<4&&(await state()).limbs.foe.legL!=='cut';n++){await page.keyboard.down('KeyW');await page.waitForTimeout(250);await page.keyboard.up('KeyW');await page.mouse.move(640,520);await page.mouse.down();await page.mouse.move(690,570,{steps:3});await wait(()=>window.__iron.state().charge>.95);await page.mouse.up();await wait(()=>['wind','cut'].every(p=>window.__iron.state().phase!==p));if(n===0)assert.equal((await state()).limbs.foe.legL,'hurt')}
  let cut=await state();assert.equal(cut.limbs.foe.legL,'cut');assert.equal(cut.pieces,1);assert(cut.hp>0);assert(cut.wounds[1]>0,'the first blow left an open wound');await wait(()=>window.__iron.state().foeKneel>.9);await page.screenshot({path:'/tmp/iron-v12-leg.png'});
  await page.keyboard.press('KeyR');cut=await state();assert.equal(cut.limbs.foe.legL,'ok');assert.equal(cut.pieces,0);assert.deepEqual(cut.wounds,[0,0]);
+ // Without its right arm it picks the axe up again and strikes with the left.
+ for(let n=0;n<5&&(await state()).limbs.foe.armR!=='cut';n++){await page.keyboard.down('KeyW');await page.waitForTimeout(250);await page.keyboard.up('KeyW');await page.mouse.move(640,520);await page.mouse.down();await page.mouse.move(580,520,{steps:3});await wait(()=>window.__iron.state().charge>.95);await page.mouse.up();await wait(()=>['wind','cut'].every(p=>window.__iron.state().phase!==p))}
+ cut=await state();assert.equal(cut.limbs.foe.armR,'cut');assert.equal(cut.foeGrip,null);await page.keyboard.press('KeyT');await wait(()=>window.__iron.state().foeGrip==='armL');await wait(()=>window.__iron.state().foePhase==='wind');await page.screenshot({path:'/tmp/iron-v14-left.png'});await wait(()=>window.__iron.state().myHp<100);
+ await page.keyboard.press('KeyR');assert.equal((await state()).foeGrip,'armR');await page.keyboard.press('KeyT');
  // The orc attacks: read its side and hold the right button towards it. Unanswered blows cost health.
  await page.keyboard.press('KeyT');await page.keyboard.press('KeyR');await wait(()=>window.__iron.state().myHp<100);
  const pull={right:[60,0],upRight:[50,-50],up:[0,-60],upLeft:[-50,-50],left:[-60,0],downLeft:[-50,50],down:[0,60],downRight:[50,50]};

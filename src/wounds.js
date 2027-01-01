@@ -3,7 +3,7 @@
 /** size: how much damage a limb takes. bleed: health lost per second once it is cut off. */
 export const LIMBS={
  head:{label:'頭',size:60,bleed:0},
- armL:{label:'左臂',size:40,bleed:2},armR:{label:'右臂',size:40,bleed:3},
+ armL:{label:'左臂',size:40,bleed:1.5},armR:{label:'右臂',size:40,bleed:1.5},
  legL:{label:'左腿',size:50,bleed:2.5},legR:{label:'右腿',size:50,bleed:2.5}
 };
 /** Where a blow on a part takes the limb off. bone: joints on both sides of the cut, at: how far along it,
@@ -27,14 +27,15 @@ export class Wounds{
  constructor(maim=false){this.maim=maim;this.reset()}
  reset(){this.left={};this.state={};for(const k in LIMBS){this.left[k]=LIMBS[k].size;this.state[k]='ok'}this.cuts=[];this.loss=0}
  out(limb){return this.state[limb]==='cut'||this.state[limb]==='broken'}
- /** Can still use a weapon. */
- get armed(){return !this.out('armR')}
+ /** The arm left to fight with: 'armR', after that 'armL', then null. */
+ get hand(){return ['armR','armL'].find(k=>!this.out(k))??null}
  get kneeling(){return this.out('legL')||this.out('legR')}
  get legless(){return this.out('legL')&&this.out('legR')}
  get beheaded(){return this.out('head')}
  /** Length of the own cuts. */
- get slow(){return (this.state.armR==='hurt'?1.25:1)*(this.state.armL==='ok'?1:this.state.armL==='hurt'?1.08:1.18)}
- get strength(){return this.state.armR==='hurt'?.7:1}
+ get slow(){const h=this.hand,s=this.state;if(!h)return 1;const other=s[h==='armR'?'armL':'armR'];return (h==='armL'?1.12:1)*(s[h]==='hurt'?1.25:1)*(other==='ok'?1:other==='hurt'?1.08:1.18)}
+ /** The left hand is the weaker one. */
+ get strength(){const h=this.hand;return h?(h==='armL'?.7:1)*(this.state[h]==='hurt'?.7:1):1}
  /** Nobody steadies the weapon any more: guards give way. */
  get shaky(){return this.state.armL!=='ok'||this.state.armR==='hurt'}
  get pace(){return this.kneeling?0:(this.state.legL==='hurt'?.62:1)*(this.state.legR==='hurt'?.62:1)}

@@ -40,9 +40,11 @@ export const PARRY={up:.06,fresh:.28,again:.45};
 
 /** One fighter's intentions: ready, wind, cut, follow, guard, stun. */
 export class Strike{
- constructor(){this.way=1;this.guardWay=2;this.slow=1;/* 0..1: the target kneels, aim lower */this.low=0;this.reset()}
+ constructor(){this.way=1;this.guardWay=2;this.slow=1;/* fights with the left hand: the arm moves as in a mirror */this.left=false;/* 0..1: the target kneels, aim lower */this.low=0;this.reset()}
  reset(kind='sword'){this.kind=kind;this.phase='ready';this.time=0;this.held=false;this.pull={x:0,y:0};this.steer={sweep:0,raise:0};this.charge=0;this.spent=false;this.stall=0;this.guardHeld=false;this.guardAge=0;this.sinceGuard=9;this.stunned=0;this.clean=true}
  get guarding(){return this.phase==='guard'}
+ /** The motion for a side, as the weapon arm sees it. */
+ own(k){return this.left?mirrorWay(k):k}
  /** A guard covers its own side and both neighbours. `way` is seen by the defender. */
  covers(way){return this.guarding&&this.guardAge>=PARRY.up&&wayGap(way,this.guardWay)<=1}
  get fresh(){return this.guarding&&this.clean&&this.guardAge<=PARRY.fresh}
@@ -73,13 +75,13 @@ export class Strike{
  impact(){this.spent=true;this.stall=.075}
  /** @returns what the arm must do this step: {target, active, path?} */
  step(aim,dt){
-  const w=WAYS[this.way],tempo=TEMPO[this.kind];this.time+=dt;this.sinceGuard+=dt;
+  const w=WAYS[this.own(this.way)],tempo=TEMPO[this.kind];this.time+=dt;this.sinceGuard+=dt;
   if(this.phase==='stun'){
    if(this.time<this.stunned)return {target:this.rest,active:true,drive:DAZED};
    this.phase='ready';if(this.held)this.begin();
   }
   if(this.phase==='ready'&&this.guardHeld){this.phase='guard';this.guardAge=0}
-  if(this.guarding){this.guardAge+=dt;const a=this.guardWay*STEP;return {target:{sweep:-.35*Math.cos(a),raise:.1+.3*Math.sin(a)},active:true,drive:WINDUP,block:this.guardWay}}
+  if(this.guarding){this.guardAge+=dt;const side=this.own(this.guardWay),a=side*STEP;return {target:{sweep:-.35*Math.cos(a),raise:.1+.3*Math.sin(a)},active:true,drive:WINDUP,block:side}}
   if(this.phase==='wind'){
    this.charge=clamp((this.time-tempo.wind)/tempo.charge,0,1);
    const gap=Math.hypot(aim.sweep-w.from.sweep,aim.raise-w.from.raise),near=gap<.30;
@@ -100,6 +102,6 @@ export class Strike{
   }
   return {target:READY,active:false};
  }
- at(t){const s=pace(t),bend=Math.sin(Math.PI*s),o={};for(const k of ['sweep','raise'])o[k]=this.start[k]+(this.end[k]-this.start[k])*s+this.steer[k]*bend;if(WAYS[this.way].from.raise>-1)o.raise-=.65*this.low*bend;return o}
+ at(t){const s=pace(t),bend=Math.sin(Math.PI*s),o={};for(const k of ['sweep','raise'])o[k]=this.start[k]+(this.end[k]-this.start[k])*s+this.steer[k]*bend;if(WAYS[this.own(this.way)].from.raise>-1)o.raise-=.65*this.low*bend;return o}
 }
 const WINDUP={freq:13,damp:1,accel:85},DAZED={freq:8,damp:1,accel:60};

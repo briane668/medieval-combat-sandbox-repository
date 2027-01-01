@@ -58,10 +58,11 @@ async function start(){
  function simulation(dt){time+=dt;noticeTimer-=dt;if(noticeTimer<=0)$('notice').classList.remove('show');
  const dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),dz=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
  for(const e of duel.step(dt,V(dx,0,dz),directional?null:{target:attack?aim:READY,active:attack})){
-  if(e.type==='hit'){hitTimer=.32;gore.strike(e);hitMarker.position.copy(e.hit.point);show((e.by===me?'':'你被砍中 ')+e.hit.label+' · −'+e.hit.damage+' HP',1.1)}
+  if(e.type==='hit'){hitTimer=.32;gore.strike(e);hitMarker.position.copy(e.hit.point);show((e.by===me?'':e.hit.ram?'你被頭槌撞中 ':'你被砍中 ')+e.hit.label+' · −'+e.hit.damage+' HP',1.1)}
   if(e.type==='block'){spark(e.point,e.perfect);show(e.perfect?'完美格擋！快反擊':e.by===me?'格擋成功':'被獸人擋下',.9)}
-  if(e.type==='cut'){gore.sever(e);slow=.45;show('砍斷'+e.cut.label+'！'+(e.who.down?'':LOSS[e.limb]),2.4)}
-  if(e.type==='broken')show((e.limb==='head'?'敲碎頭顱！':'打斷'+LIMBS[e.limb].label+'！')+(e.who.down?'':LOSS[e.limb]),2.4);
+  if(e.type==='cut'){gore.sever(e);slow=.45;show('砍斷'+e.cut.label+'！'+(e.who.down?'':lossOf(e)),2.4)}
+  if(e.type==='broken')show((e.limb==='head'?'敲碎頭顱！':'打斷'+LIMBS[e.limb].label+'！')+(e.who.down?'':lossOf(e)),2.4);
+  if(e.type==='armed')show('獸人用左手撿起了斧頭！',1.8);
   if(e.type==='hurt')show(e.who===me?'你的'+LIMBS[e.limb].label+'受傷：'+HURT[e.limb]:'獸人'+LIMBS[e.limb].label+'重傷，再砍就斷',1.6);
   if(e.type==='down'){ending=e;show(e.who===foe?(e.bled?'獸人失血過多 · 獲勝':'獲勝')+' · R 再戰':'你倒下了 · R 再戰',99)}}
  gore.step(dt);if(ending&&ending.who.doll?.landed){const c=bone(ending.who.actor.a,1);gore.pool(c.x,c.z,.5);ending=null}
@@ -69,17 +70,18 @@ async function start(){
  hitTimer=Math.max(0,hitTimer-dt);sparkTime=Math.max(0,sparkTime-dt);
  }
  let ending=null;
- const LOSS={armR:'牠拿不了武器了',armL:'牠的格擋變弱了',legL:'牠站不起來了',legR:'牠站不起來了',head:''},HURT={armR:'揮砍變慢變弱',armL:'格擋變弱',legL:'走不快',legR:'走不快',head:'更容易暈眩'};
+ const lossOf=e=>e.limb[0]!=='a'?LOSS[e.limb]:e.who.rams?'牠只剩頭槌了':e.who.grip?'牠的格擋變弱了':'牠要用左手撿斧頭，趁現在';
+ const LOSS={legL:'牠站不起來了',legR:'牠站不起來了',head:''},HURT={armR:'揮砍變慢變弱',armL:'格擋變弱',legL:'走不快',legR:'走不快',head:'更容易暈眩'};
  function spark(at,big){sparkTime=.3;sparkFly=Array.from({length:24},()=>({p:at.clone(),v:V(Math.random()-.5,Math.random()*.9,Math.random()-.5).multiplyScalar(big?7:4)}));sparks.material.color.set(big?0xbfe6ff:0xffe0a0)}
  const shot=f=>({down:f.down,j:f.actor.a.j.slice(),pos:f.pose.grip.clone(),q:f.pose.q.clone(),upperQ:f.pose.upperQ,foreQ:f.pose.foreQ});
  function snapshot(){return [shot(me),shot(foe)]}
  // Render between two fixed steps: 60/144 Hz displays never line up with the 120 Hz simulation.
- function drawFighter(f,mesh,old,now,t){const mix=(a,b)=>a&&b?a.clone().slerp(b,t):b??undefined;f.actor.a.j=now.j.map((x,i)=>old.j[i]+(x-old.j[i])*t);mesh.position.copy(old.pos).lerp(now.pos,t);mesh.quaternion.copy(old.q).slerp(now.q,t);if(f.down)f.actor.drawLimp();else f.actor.draw(f.wounds.armed?mesh.quaternion:undefined,mix(old.upperQ,now.upperQ),mix(old.foreQ,now.foreQ))}
+ function drawFighter(f,mesh,old,now,t){const mix=(a,b)=>a&&b?a.clone().slerp(b,t):b??undefined;f.actor.a.j=now.j.map((x,i)=>old.j[i]+(x-old.j[i])*t);mesh.position.copy(old.pos).lerp(now.pos,t);mesh.quaternion.copy(old.q).slerp(now.q,t);if(f.down)f.actor.drawLimp();else f.actor.draw(f.grip||f.lifting?mesh.quaternion:undefined,mix(old.upperQ,now.upperQ),mix(old.foreQ,now.foreQ))}
  /** Ring round a fighter on the screen: blue arc for the guard, arrow for a blow on its way. `side` is a way seen by the player. */
  const turn=side=>-side*45*mirror+(mirror<0?180:0)+'deg';
  function halo(el,f,guard,threat,hot){const [x,y]=screen(bone(f.actor.a,1));el.style.transform='translate('+x+'px,'+y+'px)';el.classList.toggle('guard',guard!==null);el.classList.toggle('threat',threat!==null);el.classList.toggle('hot',!!hot);if(guard!==null)el.style.setProperty('--guard',turn(guard));if(threat!==null)el.style.setProperty('--threat',turn(threat))}
  function draw(t=1){const now=snapshot(),old=before??now;now.forEach((s,i)=>{if(s.down&&!old[i].down)old[i]=s});drawFighter(me,weaponMesh,old[0],now[0],t);drawFighter(foe,foeWeapon,old[1],now[1],t);gore.draw(t);debugWeapon.position.copy(weaponMesh.position);debugWeapon.quaternion.copy(weaponMesh.quaternion);
- if(!buttons)mirror=facing();const coming=!me.down&&!foe.down&&foe.wounds.armed&&(foe.strike.phase==='wind'||foe.strike.cutting&&foe.strike.t<.55);
+ if(!buttons)mirror=facing();const coming=!me.down&&!foe.down&&(foe.strike.phase==='wind'||foe.strike.cutting&&foe.strike.t<.55);
  halo($('meRing'),me,strike.guarding?strike.guardWay:null,coming?mirrorWay(foe.strike.way):null,foe.strike.cutting);halo($('foeRing'),foe,foe.strike.guarding?mirrorWay(foe.strike.guardWay):null,null);
  sparks.visible=sparkTime>0;if(sparkTime>0){const age=.3-sparkTime,a=sparks.geometry.attributes.position;sparkFly.forEach(({p,v},i)=>a.setXYZ(i,p.x+v.x*age,p.y+v.y*age-6*age*age,p.z+v.z*age));a.needsUpdate=true;sparks.material.opacity=sparkTime/.3}
  for(let {p,mesh} of debugParts){let x=p.body.translation();mesh.position.set(x.x,x.y,x.z);mesh.quaternion.copy(Q(p.body.rotation()));mesh.visible=debug&&!p.gone}
@@ -91,7 +93,7 @@ async function start(){
  function chart(el,w){for(const k in LIMBS){const s=w.state[k],e=el.querySelector('.'+k);if(e.dataset.s!==s)e.dataset.s=s}}
  function screen(v){let p=v.clone().project(camera);return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2]}
  // Explicit read-only state hook for browser regression tests.
- window.__iron={state:()=>({mode:directional?'directional':'free',phase:strike.phase,way:WAYS[strike.way].id,charge:strike.charge,myHp:foeLab.hp,spar:duel.spar,guarding:strike.guarding,guardWay:WAYS[strike.guardWay].id,foePhase:foe.strike.phase,foeGuarding:foe.strike.guarding,incoming:WAYS[mirrorWay(foe.strike.way)].id,limbs:{me:{...me.wounds.state},foe:{...foe.wounds.state}},pieces:duel.pieces.length,wounds:[player,enemy].map(p=>new Set(p.meshes.map(o=>o.holes).filter(Boolean))).map(s=>[...s].reduce((n,h)=>n+h.list.length,0)),foeKneel:foe.kneel,down:me.down?'me':foe.down?'foe':null,hp:lab.hp,hits:lab.hits,part:lab.lastHit?.id,attack,end:lab.endPoint().toArray(),armTarget:targetPose().arm.elbow.toArray(),armScreen:screen(bone(player.a,6)),handScreen:screen(bone(player.a,8)),endScreen:screen(lab.endPoint()),targetScreen:screen(bone(enemy.a,1)),kind:weaponKind,debug,parts:lab.parts.size,weaponPosition:weaponMesh.position.toArray(),weaponQuaternion:weaponMesh.quaternion.toArray(),hand:bone(player.a,8).toArray(),gripError:bone(player.a,8).distanceTo(V().copy(lab.weapon.translation())),twist:player.a.aimTwist,wristLag:swing.blade.angleTo(swing.lastRest),elbow:bone(player.a,6).toArray(),armAngles:{...swing.aim},armAnglesTarget:{...aim},elbowFlex:me.pose.flex,playerPosition:[player.a.x,player.a.y,player.a.z],bodyYaw:player.a.yaw,head:bone(player.a,2).toArray(),shoulder:bone(player.a,4).toArray()}),version:'0.13'};
+ window.__iron={state:()=>({mode:directional?'directional':'free',phase:strike.phase,way:WAYS[strike.way].id,charge:strike.charge,myHp:foeLab.hp,spar:duel.spar,guarding:strike.guarding,guardWay:WAYS[strike.guardWay].id,foePhase:foe.strike.phase,foeGuarding:foe.strike.guarding,incoming:WAYS[mirrorWay(foe.strike.way)].id,limbs:{me:{...me.wounds.state},foe:{...foe.wounds.state}},pieces:duel.pieces.length,wounds:[player,enemy].map(p=>new Set(p.meshes.map(o=>o.holes).filter(Boolean))).map(s=>[...s].reduce((n,h)=>n+h.list.length,0)),foeKneel:foe.kneel,foeGrip:foe.grip,foeRams:foe.rams,down:me.down?'me':foe.down?'foe':null,hp:lab.hp,hits:lab.hits,part:lab.lastHit?.id,attack,end:lab.endPoint().toArray(),armTarget:targetPose().arm.elbow.toArray(),armScreen:screen(bone(player.a,6)),handScreen:screen(bone(player.a,8)),endScreen:screen(lab.endPoint()),targetScreen:screen(bone(enemy.a,1)),kind:weaponKind,debug,parts:lab.parts.size,weaponPosition:weaponMesh.position.toArray(),weaponQuaternion:weaponMesh.quaternion.toArray(),hand:bone(player.a,8).toArray(),gripError:bone(player.a,8).distanceTo(V().copy(lab.weapon.translation())),twist:player.a.aimTwist,wristLag:swing.blade.angleTo(swing.lastRest),elbow:bone(player.a,6).toArray(),armAngles:{...swing.aim},armAnglesTarget:{...aim},elbowFlex:me.pose.flex,playerPosition:[player.a.x,player.a.y,player.a.z],bodyYaw:player.a.yaw,head:bone(player.a,2).toArray(),shoulder:bone(player.a,4).toArray()}),version:'0.14'};
  requestAnimationFrame(frame);
 }
 start().catch(e=>{console.error(e);$('error').hidden=false;$('error').textContent='無法啟動 3D 場景：'+e.message});

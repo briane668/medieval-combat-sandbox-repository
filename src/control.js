@@ -9,6 +9,7 @@ import {WEAPONS} from './physics.js';
 //   2. arm      a sprung mass per weapon: it accelerates, carries through and settles
 //   3. blade    a pendulum driven by the hand: it lags on the way in and whips through
 // All local vectors are body space: +x is the character's LEFT, +y up, +z forward.
+// A left-handed fighter (actor.left) is worked out as a right-handed one and mirrored when leaving body space.
 export const READY={sweep:-.54,raise:.36};
 export const LIMITS={sweep:1.20,low:-1.36,high:1.02};
 const MID=(LIMITS.low+LIMITS.high)/2,HALF=(LIMITS.high-LIMITS.low)/2,UP=V(0,1,0),BONE=.29;
@@ -81,7 +82,7 @@ const unit=actor=>SCALE*actor.a.size;
 /** Arm in body space for a guard. The shoulder girdle rises and reaches with the arm. */
 function solveArm(actor,G){
  const a=actor.a,Q=unit(actor),inv=-a.yaw;
- const S=bone(a,4).sub(V(a.x,a.y,a.z)).applyAxisAngle(UP,inv);
+ const S=bone(a,actor.left?3:4).sub(V(a.x,a.y,a.z)).applyAxisAngle(UP,inv);if(actor.left)S.x*=-1;
  S.addScaledVector(V(0,.045*smooth(G.v,.1,1),.03*(1-G.u*G.u)),Q);
  return {S,...twoBone(S,G.hand.clone().multiplyScalar(Q).add(S),G.pole,BONE*Q)};
 }
@@ -91,13 +92,21 @@ function restEdge(blade,forearm){
  if(e.lengthSq()<1e-6)e.set(0,0,1).addScaledVector(blade,-blade.z);return e.normalize();
 }
 function toWorld(actor,kind,arm,blade,edge){
- const a=actor.a,yaw=new T.Quaternion().setFromAxisAngle(UP,a.yaw),at=p=>p.clone().applyQuaternion(yaw).add(V(a.x,a.y,a.z)),turn=d=>d.clone().applyQuaternion(yaw);
- const y=blade.clone().normalize(),z=edge.clone().addScaledVector(y,-edge.dot(y)).normalize();
+ const a=actor.a,yaw=new T.Quaternion().setFromAxisAngle(UP,a.yaw),flip=V(actor.left?-1:1,1,1),turn=d=>d.clone().multiply(flip).applyQuaternion(yaw),at=p=>turn(p).add(V(a.x,a.y,a.z));
+ const y=blade.clone().multiply(flip).normalize(),z=edge.clone().multiply(flip).addScaledVector(y,-edge.dot(y)).normalize();
  const q=yaw.clone().multiply(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(V().crossVectors(y,z),y,z)));
  const shoulder=at(arm.S),elbow=at(arm.elbow),grip=at(arm.wrist),flexSide=turn(arm.pole).negate();
  const upper=elbow.clone().sub(shoulder).normalize(),forearm=grip.clone().sub(elbow).normalize();
  return {grip,q,arm:{shoulder,elbow,wrist:grip},upperQ:limbFrame(upper,flexSide),foreQ:limbFrame(forearm,flexSide),forearm,flex:arm.flex,
   end:grip.clone().add(V(...WEAPONS[kind].end).applyQuaternion(q))};
+}
+/** Bend the left arm so that its hand gets to `hand` (world). `like`: an arm pose whose elbow side is taken over by `share`. */
+export function reachLeft(actor,hand,like=null,share=0){
+ const a=actor.a,Q=unit(actor),S=bone(a,3),yaw=new T.Quaternion().setFromAxisAngle(UP,a.yaw),pole=V(.75,-.6,-.3).applyQuaternion(yaw);
+ if(like){const p=like.elbow.clone().sub(like.shoulder),d=like.wrist.clone().sub(like.shoulder).normalize();p.addScaledVector(d,-p.dot(d)).normalize();pole.lerp(p,share)}
+ if(like)S.lerp(like.shoulder,share);
+ const s=twoBone(S,hand,pole.normalize(),BONE*Q),flex=s.pole.clone().negate();
+ return {arm:{shoulder:S,elbow:s.elbow,wrist:s.wrist},upperQ:limbFrame(s.elbow.clone().sub(S),flex),foreQ:limbFrame(s.wrist.clone().sub(s.elbow),flex)};
 }
 /** Resting pose for an aim, without any momentum. */
 export function weaponPose(actor,kind,aim){
@@ -112,6 +121,8 @@ export class Swing{
   this.kind=kind;this.aim={...READY};this.vel={sweep:0,raise:0};this.commit=this.chop=this.cocked=0;this.numb=this.brace=this.braceSoft=0;this.stand=null;
   this.twist=this.lean=null;this.blade=this.lastHand=this.lastRest=null;
  }
+ /** The weapon is in the other hand now; the body carries on. */
+ change(){this.aim={...READY};this.vel={sweep:0,raise:0};this.commit=this.chop=this.cocked=this.numb=this.brace=this.braceSoft=0;this.stand=this.blade=null}
  /** A body was struck: the weapon bites, loses speed, and the arm needs a moment to drive again. */
  impact(){this.vel.sweep*=.35;this.vel.raise*=.35;this.omega?.multiplyScalar(.3);this.numb=.09}
  /** The own cut was stopped by a guard: the weapon springs back. */
@@ -146,7 +157,7 @@ export class Swing{
   this.chop+=(chop-this.chop)*ease(chop>this.chop?30:7,dt);
   // Hips and torso answer the intention, the arm follows: that order is what reads as effort.
   const u=(target.sweep*.75+this.aim.sweep*.25)/LIMITS.sweep,v=((target.raise*.6+this.aim.raise*.4)-MID)/HALF;
-  const sink=.10+.10*smooth(-v,.1,1),twist=-u*.46,lean=.05-.09*v+.07*Math.max(0,1-u*u)*(1-Math.abs(v)),r=ease(active?17:7,dt);
+  const sink=.10+.10*smooth(-v,.1,1),twist=u*(actor.left?.46:-.46),lean=.05-.09*v+.07*Math.max(0,1-u*u)*(1-Math.abs(v)),r=ease(active?17:7,dt);
   if(this.twist===null){this.twist=this.twistSoft=twist;this.lean=this.leanSoft=lean;this.crouch=this.crouchSoft=sink}
   this.twistSoft+=(twist-this.twistSoft)*ease(active?45:14,dt);this.twist+=(this.twistSoft-this.twist)*r*1.3;
   this.leanSoft+=(lean-this.leanSoft)*ease(active?45:14,dt);this.lean+=(this.leanSoft-this.lean)*r;
@@ -184,10 +195,10 @@ export class Swing{
  }
  /** The free arm guards the chest and counterbalances the swing. */
  offHand(actor,G){
-  const a=actor.a,Q=unit(actor),yaw=new T.Quaternion().setFromAxisAngle(UP,a.yaw),S=bone(a,3);
-  const hand=V(.05+.09*G.u,-.22-.05*G.v,.27-.17*G.u).multiplyScalar(Q).applyQuaternion(yaw).add(S);
-  const s=twoBone(S,hand,V(.75,-.6,-.3).applyQuaternion(yaw),BONE*Q);
-  a.j.set(s.elbow.toArray(),15);a.j.set(s.wrist.toArray(),21);
+  const a=actor.a,m=actor.left?-1:1,k=actor.left?1:0,Q=unit(actor),yaw=new T.Quaternion().setFromAxisAngle(UP,a.yaw),S=bone(a,3+k);
+  const hand=V((.05+.09*G.u)*m,-.22-.05*G.v,.27-.17*G.u).multiplyScalar(Q).applyQuaternion(yaw).add(S);
+  const s=twoBone(S,hand,V(.75*m,-.6,-.3).applyQuaternion(yaw),BONE*Q);
+  a.j.set(s.elbow.toArray(),(5+k)*3);a.j.set(s.wrist.toArray(),(7+k)*3);
  }
 }
 const WRIST=.80,RELEASE=.034;
