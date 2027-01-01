@@ -35,7 +35,7 @@ for(const kind of Object.keys(WEAPONS)){
  for(let i=0;i<300;i++){for(const e of d.step(dt,V()))assert(e.by!==f,'no weapon, no blows');assert(f.strike.phase!=='wind'&&f.strike.phase!=='cut'&&!f.strike.guarding)}
  assert(f.pose.end.y<.12&&Math.abs(V(0,0,1).applyQuaternion(f.pose.q).y)<.1,'the weapon falls flat');if(kind!=='mace'){assert(d.me.lab.hp<100-15);assert(d.pieces.length===1&&last.piece.cut.limb==='armR')}
  const leg=await lose(kind,['downRight'],'legL');for(let i=0;i<120;i++)leg.d.step(dt,V());
- const b=leg.d.foe;if(!b.down){assert(b.kneel>.95);const from=b.at;leg.d.spar=true;leg.d.me.actor.a.z=1.05;let cuts=0,was='';for(let i=0;i<700&&!b.down&&!leg.d.me.down;i++){leg.d.step(dt,V());if(b.strike.phase==='cut'&&was!=='cut')cuts++;was=b.strike.phase}assert(cuts>0,'still fights on its knees');assert(b.at.distanceTo(from)<.35,'but cannot walk')}
+ const b=leg.d.foe;if(!b.down){assert(b.kneel>.95);const from=b.at;leg.d.spar=true;leg.d.me.actor.a.x=b.at.x;leg.d.me.actor.a.z=b.at.z+1.05;let cuts=0,was='';for(let i=0;i<700&&!b.down&&!leg.d.me.down;i++){leg.d.step(dt,V());if(b.strike.phase==='cut'&&was!=='cut')cuts++;was=b.strike.phase}assert(cuts>0,'still fights on its knees');assert(b.at.distanceTo(from)<.35,'but cannot walk')}
 }
 await lose('sword',['right'],'armL');
 // On its knees it can still be reached from all eight sides.

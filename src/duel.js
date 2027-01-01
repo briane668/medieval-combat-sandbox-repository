@@ -12,6 +12,9 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=a=>Math.atan2(Math.sin(a),Ma
 export const WALK=1.25,GAP=.49,AREA={x:2.6,back:-2.2,front:2.6};
 const zone=id=>id.startsWith('head')?'head':/^(shin|thigh|foot)/.test(id)?'leg':id==='torso'?'torso':'arm';
 
+/** How hard a blow shoves the one it hits, m/s; about a ninth of it in metres. */
+const SHOVE={sword:.85,axe:1.1,mace:1.35};
+export const knock=(kind,force)=>Math.min(3.4,.45+.05*force*SHOVE[kind]);
 /** Who fights. Only the orc can lose limbs: one slip should not end the game for the player. */
 export const KNIGHT={force:.7},ORC={kind:'axe',force:.82,tempo:1.15,maim:true};
 export class Fighter{
@@ -172,7 +175,8 @@ export class Duel{
   if(!f.down&&n>0){const pace=WALK*(crawl?.4:f.wounds.pace)*(s.guarding||s.phase==='stun'?.6:1),d=walk.clone().normalize().multiplyScalar(n*pace*dt);a.x+=d.x;a.z+=d.z}
   a.x+=f.push.x*dt;a.z+=f.push.z*dt;f.push.multiplyScalar(Math.exp(-9*dt));
   a.x=clamp(a.x,-AREA.x,AREA.x);a.z=clamp(a.z,AREA.back,AREA.front);
-  a.mv+=((f.down?0:n)-a.mv)*ease(14,dt);a.phase+=n*dt*10;
+  // Shoved back: the feet have to follow.
+  const slide=f.wounds.kneeling?0:Math.min(.8,f.push.length()*.4),stride=f.down?0:Math.max(n,slide);a.mv+=(stride-a.mv)*ease(14,dt);a.phase+=(n||-slide)*dt*10;
   // Face the opponent, but commit to a direction once the cut is on its way.
   const locked=f.down||(free?n>0||free.active:s.cutting);
   const look=!f.grip&&!f.rams&&!f.lifting?f.pose.grip:other.at;
@@ -207,7 +211,7 @@ export class Duel{
    events.push({type:'block',by:b,perfect,point:stop});
   }else if(hit){
    if(free)a.swing.impact();else{a.strike.impact();a.swing.impact()}
-   b.shock=.99;Object.assign(b.actor.a,{ouchAt:zone(hit.id),jolt:.5});b.push.addScaledVector(away,.8);
+   b.shock=.99;Object.assign(b.actor.a,{ouchAt:zone(hit.id),jolt:.5});b.push.addScaledVector(away,knock(a.kind,hit.force)*(b.wounds.kneeling?.5:1));
    const blow={point:hit.point.clone(),way:away.clone().multiplyScalar(.8).add(swingWay.clone().multiplyScalar(.6)).normalize(),speed:1.5+1.3*(free?.3:a.strike.charge)};
    const wound=b.wounds.take(hit.id,hit.force,a.kind,{deadly:a.lab.hp===0});hit.wound=wound;
    if(wound?.state==='cut')this.sever(a,b,wound.cut,blow,events);
