@@ -82,6 +82,10 @@ export class Feel{
    s.play(e.perfect?'parry':'block',{gain:e.perfect?.95:.75,pan});this.spark(e.point,V(0,.3,0),e.perfect?46:24,e.perfect?6:4,e.perfect?0x9fd4ff:0xffb84d);this.flash(e.point,e.perfect?7:3.2,e.perfect?0xcfe6ff:0xffd9a0);
    this.chip(e.point,V(0,.3,0),e.perfect?5:3,1.6,[0x6b4a30,0x8c928f]);
   }
+  if(e.type==='stab'){this.hold(.10);this.jolt(.35,V(0,0,-1));s.play('cut',{gain:.55,pitch:.8,pan})}
+  if(e.type==='wrench'){this.hold(.035);this.jolt(.22,e.way);s.play('flesh',{gain:.6,pitch:.72,pan});if(this.time-(this.cried??-9)>.9){this.cried=this.time;s.say(e.wrenches>2?'agony':'pain',{gain:.5,pan,weary:e.who.pain.agony})}}
+  if(e.type==='rip'){this.hold(e.side||e.boot?.09:.04);this.jolt(e.side||e.boot?.5:.25,e.way);s.play(e.boot?'blunt':'cut',{gain:e.side||e.boot?.9:.5,pitch:.85,pan})}
+  if(e.type==='halved'){this.hold(.20);this.jolt(.5,e.way);s.play('cut',{gain:1,pitch:.7,pan});s.play('crack',{gain:.8,pitch:.8,pan});this.chip(e.point,V(0,.6,0),9,1.8,[0xe3d6b8,0xcdbb95],.012)}
   if(e.type==='roar')s.say('howl',{pan,weary:e.who.pain.agony,after:.16});
   if(e.type==='armed')s.say('snarl',{pan});
   if(e.type==='down'&&e.who!==me)s.say('death',{pan});

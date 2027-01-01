@@ -15,7 +15,8 @@ export const PARTS=[
  ['handL','左手',7,7,.052,.55],['handR','右手',8,8,.052,.55],
  ['thighL','左大腿',9,11,.091,.76],['thighR','右大腿',10,12,.091,.76],
  ['shinL','左小腿',11,13,.07,.65],['shinR','右小腿',12,14,.07,.65],
- ['footL','左腳',13,13,.07,.52],['footR','右腳',14,14,.07,.52]
+ ['footL','左腳',13,13,.07,.52],['footR','右腳',14,14,.07,.52],
+ ['shoulderL','左肩',1,3,.075,.85],['shoulderR','右肩',1,4,.075,.85]
 ];
 // Initialise once: a second init swaps the WASM memory underneath existing worlds.
 let ready;
@@ -24,10 +25,10 @@ export function partTransform(j,part,scale=1){const [id,label,i,k,r,mul]=part,A=
 return {id,label,center:A.clone().add(B).multiplyScalar(.5),rotation:D.lengthSq()>1e-9?new T.Quaternion().setFromUnitVectors(UP,D.clone().normalize()):new T.Quaternion(),half:D.length()/2,r:r*scale,mul};}
 export function damageFor(speed,mass,mul){return Math.round(clamp(speed*speed*mass*.04*mul,3,42))}
 export class LabPhysics{
- constructor(){this.world=new RAPIER.World({x:0,y:0,z:0});this.world.timestep=1/120;this.queue=new RAPIER.EventQueue(true);this.parts=new Map;this.weaponColliders=new Set;this.weapon=null;this.kind='sword';this.contacts=new Set;this.cooldown=0;this.hp=100;this.hits=0;this.lastHit=null;this.tipSpeed=0;this.power=1;this.bite=0;/* share of a blow on arm or leg that costs health */this.limbShare=1;this.ward=false;}
+ constructor(){this.world=new RAPIER.World({x:0,y:0,z:0});this.world.timestep=1/120;this.queue=new RAPIER.EventQueue(true);this.parts=new Map;this.weaponColliders=new Set;this.weapon=null;this.kind='sword';this.contacts=new Set;this.cooldown=0;this.hp=100;this.hits=0;this.lastHit=null;this.tipSpeed=0;this.power=1;this.bite=0;this.thrust=this.pushed=false;/* share of a blow on arm or leg that costs health */this.limbShare=1;this.ward=false;}
  makeTarget(j,scale,bulk=1){for(const p of this.parts.values())this.world.removeRigidBody(p.body);this.parts.clear();
  for(const spec of PARTS){const t=partTransform(j,spec,scale),body=this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(...t.center.toArray()).setRotation(t.rotation));
- let desc=t.half>0?RAPIER.ColliderDesc.capsule(t.half,t.r*(/upper|fore/.test(spec[0])?bulk:1)):RAPIER.ColliderDesc.ball(t.r);let col=this.world.createCollider(desc.setFriction(.6).setRestitution(.08).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),body);this.parts.set(col.handle,{...t,body,col,spec});}}
+ let desc=t.half>0?RAPIER.ColliderDesc.capsule(t.half,t.r*(/upper|fore|shoulder/.test(spec[0])?bulk:1)):RAPIER.ColliderDesc.ball(t.r);let col=this.world.createCollider(desc.setFriction(.6).setRestitution(.08).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),body);this.parts.set(col.handle,{...t,body,col,spec});}}
  updateTarget(j,scale){for(const p of this.parts.values()){let t=partTransform(j,p.spec,scale);p.body.setNextKinematicTranslation(t.center);p.body.setNextKinematicRotation(t.rotation);Object.assign(p,t)}}
  /** Limbs that came off can no longer be hit. */
  detach(ids){for(const p of this.parts.values())if(ids.includes(p.id)&&!p.gone){p.gone=true;p.col.setEnabled(false)}}
@@ -63,6 +64,7 @@ export class LabPhysics{
  }
  advance(active,speed,dt){const w=WEAPONS[this.kind];this.world.timestep=dt;this.world.step(this.queue);
  let began=[];this.queue.drainCollisionEvents((a,b,started)=>{let part=this.weaponColliders.has(a)?this.parts.get(b):this.weaponColliders.has(b)?this.parts.get(a):null;if(!part||part.gone)return;let key=a+':'+b;if(started){this.contacts.add(key);began.push(part)}else this.contacts.delete(key)});
+ if(this.thrust&&active){/* at close quarters the point is there already when the arm starts to push */if(!this.pushed)for(const key of this.contacts){const [a,b]=key.split(':').map(Number),p=this.parts.get(a)??this.parts.get(b);if(p&&!p.gone)began.push(p)}this.pushed=true;began.sort((a,b)=>(b.id==='torso')-(a.id==='torso'))}else this.pushed=false;
  if(active&&this.hp>0&&this.cooldown<=0&&speed>1.25&&began.length){if(this.ward){this.cooldown=.22;return {warded:true}}let part=began[0],d=Math.round(damageFor(Math.max(speed,this.bite),w.mass,part.mul)*this.power),force=d;if(part.id!=='head'&&part.id!=='torso')d=Math.max(1,Math.round(d*this.limbShare));this.hp=Math.max(0,this.hp-d);this.hits++;this.cooldown=.22;this.lastHit={id:part.id,label:part.label,damage:d,force,point:part.center.clone(),speed};return this.lastHit}
  return null;
  }

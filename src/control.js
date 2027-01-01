@@ -144,14 +144,16 @@ export class Swing{
  jar(away){this.vel.sweep+=3;this.omega?.add(V(away.z,0,-away.x).multiplyScalar(4))}
  get reach(){return WEAPONS[this.kind].length}
  /** Advance the arm, and lead with hips and torso. A planned cut passes its own `path`; `drive` overrides the spring. */
- body(actor,target,active,dt,{path=null,drive:spring=null,cock=null,hold=0,block=null}={}){
+ body(actor,target,active,dt,{path=null,drive:spring=null,cock=null,hold=0,block=null,form=null,quick=34,stuck=false}={}){
+  this.stuck=stuck;
   // Raise or lower a guard; changing sides moves the raised guard across.
-  if(block!==null){
-   const to=BLOCKS[block],copy=()=>({hand:to.hand.clone(),blade:to.blade.clone(),pole:to.pole.clone()}),t=ease(34,dt);
+  const held=block!==null||form;
+  if(held){
+   const to=form?g(form.hand,form.blade,form.pole):BLOCKS[block],copy=()=>({hand:to.hand.clone(),blade:to.blade.clone(),pole:to.pole.clone()}),t=ease(quick,dt);
    if(!this.stand||this.brace<.02){this.stand=copy();this.standSoft=copy()}
    for(const [a,b] of [[this.standSoft,to],[this.stand,this.standSoft]]){a.hand.lerp(b.hand,t);a.pole.lerp(b.pole,t).normalize();a.blade=turnTo(a.blade,b.blade,t)}
   }
-  this.braceSoft+=((block===null?0:1)-this.braceSoft)*ease(path?60:32,dt);this.brace+=(this.braceSoft-this.brace)*ease(path?60:32,dt);
+  this.braceSoft+=((held?1:0)-this.braceSoft)*ease(path?60:32,dt);this.brace+=(this.braceSoft-this.brace)*ease(path?60:32,dt);
   // A planned cut may keep the blade cocked behind the hand until it is released.
   if(cock)this.cockBlade=V(...cock).normalize();const cocked=cock?hold:0;this.cocked+=(cocked-this.cocked)*ease(path&&cocked<this.cocked?60:11,dt);
   const h=spring??HANDLING[this.kind],n=8,s=dt/n;this.numb=Math.max(0,this.numb-dt);
@@ -197,6 +199,7 @@ export class Swing{
    // The wrist only bends so far away from the guard.
    const off=b.angleTo(goal);if(off>WRIST){const axis=V().crossVectors(goal,b).normalize();b.copy(goal).applyAxisAngle(axis,WRIST);const out=this.omega.dot(axis)-restSpin.dot(axis);if(out>0)this.omega.addScaledVector(axis,-out)}
   }
+  if(this.stuck)this.blade.copy(turnTo(this.blade,rest,ease(40,dt))); // held by what it is stuck in
   this.lastRest.copy(rest);
   // Roll the grip so the edge leads the cut; at rest it lines up with the knuckles.
   const b=this.blade,e=this.edge,path=V().crossVectors(this.omega,b).multiplyScalar(WEAPONS[this.kind].length*.7).add(vel);path.addScaledVector(b,-path.dot(b));

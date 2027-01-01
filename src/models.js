@@ -49,6 +49,12 @@ export function limpMesh(o,at,q,left){
   const A=at(o.i);if(!o.single){setBone(o.m,A,at(o.j),q*o.scale,left);if(o.i===0)o.m.quaternion.copy(frame(at(1).sub(A),left));else if(o.roll)o.m.quaternion.multiply(o.roll);return}
   const [k,l]=ALONG[o.j];o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);o.m.quaternion.copy(frame(at(l).sub(at(k)),left));if(o.roll)o.m.quaternion.multiply(o.roll);
 }
+/** Joints to draw half a body by. Cut across, the trunk ends at the cut: the joint beyond it is where it would have been. side 0: upper or left, 1: lower or right. */
+export function halfJoints(h,side,at){
+ if(h.mode==='length'){const s=side?4:3,left=at(s).sub(at(1));if(side)left.negate();return {at,left:left.normalize()}}
+ if(!side){const C=at(0),N=at(1);return {at:k=>k===0?N.clone().add(C.clone().sub(N).divideScalar(1-h.f)):at(k),left:at(3).sub(at(4)).normalize()}}
+ const P=at(0),C=at(1);return {at:k=>k===1?P.clone().add(C.clone().sub(P).divideScalar(h.f)):at(k),left:at(9).sub(at(10)).normalize()};
+}
 export function makeActor(scene,parts,orc=false){
   const a={x:0,y:0,z:0,yaw:0,size:orc?.95:.9,orc,build:orc?BRUTE.build:1,arm:orc?BRUTE.arm:1,t:0,seed:orc?1:2,act:'idle',mv:0,phase:0,stag:0,ouch:0};
   const group=new T.Group;scene.add(group);const meshes=[];
@@ -81,10 +87,17 @@ export function makeActor(scene,parts,orc=false){
    }
    const has=k=>suit.parts.some(p=>p.key===k);for(const o of meshes.slice(0,plain))o.off=o.key==='f_foot'&&(has('sabaton')||has('bear'));return suit;
   },
+  /** half: see Fighter.split. Takes away what belongs to the other half. @returns the parts that one is made of */
+  halve(half,spec){
+   const other=new Set(spec.far),own=new Set(spec.own),open=o=>o.i===0||half.mode==='length'&&o.j===2,seen=meshes.filter(o=>!o.off&&(o.held===undefined||o.held===false)&&(!lost.has(o.j)||!o.single&&!!stumpOf(cuts,o)));
+   const taken=seen.filter(o=>open(o)||other.has(o.i)&&!own.has(o.i)).map(o=>({...o,open:open(o),tears:o.holes?[...o.holes.list]:null}));
+   actor.half=half;for(const o of meshes)if(open(o)&&o.holes){const holes=o.holes;if(!holes.halved){holes.halve(half.n,o.i===0?half.d:0);holes.uniforms.wring.value=0}}
+   for(const k of spec.far)if(!own.has(k))lost.add(k);return taken;
+  },
   lose(cut){cuts.push(cut);for(const k of cut.lose)lost.add(k)},
-  whole(){actor.left=false;cuts.length=0;lost.clear();for(const k in bones)bones[k].clear();for(const o of meshes){o.m.visible=o.layer!=='flesh';o.roll=null}},
+  whole(){actor.left=false;actor.half=null;cuts.length=0;lost.clear();for(const k in bones)bones[k].clear();for(const o of meshes){o.m.visible=o.layer!=='flesh';o.roll=null}},
   /** A body without will: everything follows its bones. `stubs`: cut bones already end at the cut. */
-  drawLimp(stubs=true){const q=SCALE*a.size,left=bone(a,3).sub(bone(a,4)).normalize();for(const o of meshes)if(shown(o,lost,cuts,actor.left)){if(o.single)o.roll?.slerp(new T.Quaternion,.1);/* the head sinks back in line with the neck */limpMesh(o,k=>stubs?bone(a,k):end(a,cuts,o,k),q,left)}},
+  drawLimp(stubs=true){const q=SCALE*a.size,h=actor.half,joint=h?halfJoints(h,0,k=>bone(a,k)):null,left=joint?joint.left:bone(a,3).sub(bone(a,4)).normalize();for(const o of meshes)if(h&&!o.open&&h.far.has(o.i)&&o.i>2)o.m.visible=false;else if(shown(o,lost,cuts,actor.left)){if(joint){limpMesh(o,joint.at,q,left);continue}if(o.single)o.roll?.slerp(new T.Quaternion,.1);/* the head sinks back in line with the neck */limpMesh(o,k=>stubs?bone(a,k):end(a,cuts,o,k),q,left)}},
   draw(handQ,upperQ,foreQ=handQ,off=null){let q=SCALE*a.size;const left=V(Math.cos(a.yaw),0,-Math.sin(a.yaw));const s=actor.left?0:1;for(let o of meshes){if(!shown(o,lost,cuts,actor.left))continue;if(o.place){fitted(o,k=>bone(a,k),q,left);continue}const A=bone(a,o.i),B=end(a,cuts,o,o.j);if(o.single){o.m.position.copy(A);o.m.scale.setScalar(q*o.scale);const foot=o.j>12&&a.drive?.feet[o.j-13];o.m.rotation.set(o.j===2&&a.nod||foot&&foot.tip||0,a.yaw+(foot?foot.turn:0),o.j===2&&a.tilt||0,'YXZ');if(o.j===2)o.roll=frame(A.clone().sub(bone(a,1)),left).invert().multiply(o.m.quaternion);if((o.j===7+s||off&&o.j===8-s)&&handQ)o.m.quaternion.copy(handQ).multiply(GRIP_FRAME);else if(o.held===false){o.m.quaternion.copy(frame(bone(a,o.j-2).sub(A),left));o.roll=null}}else {setBone(o.m,A,B,q*o.scale,left);const held=o.j===5+s&&upperQ||o.j===7+s&&foreQ||off&&(o.j===6-s&&off.upperQ||o.j===8-s&&off.foreQ);o.roll=held?o.m.quaternion.clone().invert().multiply(held).multiply(GRIP_FRAME):null;if(held)o.m.quaternion.copy(held).multiply(GRIP_FRAME);if(o.i===0){const w=a.yaw-(a.aimTwist||0);if(o.holes)o.holes.uniforms.wring.value=(a.aimTwist||0)-(a.drive?a.drive.hip:(a.aimTwist||0));o.m.quaternion.copy(frame(B.clone().sub(A),V(Math.cos(w),0,-Math.sin(w))))}}}}};
   if(!orc)actor.wear('plate');return actor;
 }

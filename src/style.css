@@ -7,6 +7,7 @@
 #compass .ring{background:conic-gradient(#ffcf8d calc(var(--charge)*360deg),#f8e4b244 0);-webkit-mask:radial-gradient(circle,transparent 51px,#000 52px);mask:radial-gradient(circle,transparent 51px,#000 52px)}
 #compass .arrow{transform:rotate(var(--turn))}
 #compass .arrow:before{content:"";position:absolute;right:8px;top:47px;border:9px solid transparent;border-left:15px solid #ffcf8d;border-right:0}
+#compass.point .arrow:before{right:auto;left:50%;top:50%;width:10px;height:10px;margin:22px 0 0 -5px;border:0;border-radius:50%;background:#ffcf8d}#compass.point .arrow{transform:none}
 #compass b{position:absolute;inset:0;display:grid;place-items:center;color:#f8e4b2;font-size:17px;text-shadow:0 1px 4px #000}
 body:not(.free) .fre,body.free .dir{display:none}
 #compass.block .ring{background:#8fc4e8}#compass.block .arrow:before{border-left-color:#8fc4e8}

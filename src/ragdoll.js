@@ -9,12 +9,18 @@ export function shorten(j,cuts){for(const {bone:[a,b],at,limb} of cuts)if(limb!=
 /** Joints of the body that are left after the cuts; stump ends stay. */
 export function remaining(cuts){const live=new Set(Array(15).keys());for(const c of cuts)for(const k of c.lose)if(k!==c.bone[1]||c.limb==='head')live.delete(k);return live}
 
+/** A body in two. Each half keeps the trunk as one bone: across the waist both end at the cut, lengthwise both keep all of it.
+ * own: joints of the half that stays with the fighter, far: of the other one. */
+export const HALVES={
+ waist:{own:[0,1,2,3,4,5,6,7,8],far:[0,1,9,10,11,12,13,14],ends:[0,1],links:[[[0,3],[0,4]],[]]},
+ length:{own:[0,1,2,3,5,7,9,11,13],far:[0,1,2,4,6,8,10,12,14],ends:[],links:[[[0,3]],[[0,4]]]}
+};
 export class Doll{
  /** velocity(i, [x,y,z]) in m/s. brace: seconds in which the legs still resist. */
- constructor(j,{scale=1,live=new Set(Array(15).keys()),stubs=[],velocity=()=>[0,0,0],brace=0}={}){
+ constructor(j,{scale=1,live=new Set(Array(15).keys()),stubs=[],velocity=()=>[0,0,0],brace=0,links=[]}={}){
   this.p=Float64Array.from(j);this.q=Float64Array.from(j);this.scale=scale;this.live=[...live];this.brace=brace;this.time=this.rest=0;this.asleep=false;this.landed=false;
   const on=b=>live.has(b[0])&&live.has(b[1]),whole=b=>!stubs.includes(b[0])&&!stubs.includes(b[1]);
-  this.bones=BONES.filter(on).map(([a,b])=>[a,b,this.gap(a,b),1]);this.soft=SOFT.filter(on).map(([a,b,k])=>[a,b,this.gap(a,b),k]);
+  this.bones=[...BONES,...links].filter(on).map(([a,b])=>[a,b,this.gap(a,b),1]);this.soft=SOFT.filter(on).map(([a,b,k])=>[a,b,this.gap(a,b),k]);
   this.apart=APART.filter(b=>on(b)&&whole(b)).map(([a,b,l])=>[a,b,l*scale,.8]);this.legs=[[9,13],[10,14]].filter(b=>on(b)&&whole(b)).map(([a,b])=>[a,b,this.gap(a,b),.7]);
   for(const i of this.live){const v=velocity(i,[j[i*3],j[i*3+1],j[i*3+2]]);for(let k=0;k<3;k++)this.q[i*3+k]-=v[k]*H}
  }

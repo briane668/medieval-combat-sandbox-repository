@@ -26,6 +26,8 @@ export class Heft{
   for(const s of [0,1])if(s!==this.loose)this.feet[s]??={x:p[(13+s)*3],z:p[(13+s)*3+2],t:-1};
   if(this.loose>=0)this.feet[this.loose]=null;
  }
+ /** Hauled along by something that is stuck in it. go: m/s², on everything above the legs. */
+ haul(go,dt){if(!this.now)return;this.awake=true;this.time=0;this.slack=Math.max(this.slack,.45);for(const i of [0,1,2,3,4,9,10])for(let n=0;n<3;n++)this.v[i*3+n]+=go.getComponent(n)*dt*(i===2?.5:1)}
  /** j: the animated pose; it is moved to where the body really is. weak 0..1: takes longer to recover. */
  step(j,dt,{weak=0,planted=true}={}){
   if(!this.awake){(this.now??=new Float64Array(45)).set(j);return false}

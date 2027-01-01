@@ -10,6 +10,8 @@ export const LIMBS={
  * piece: joints that come away (the first one moves to the cut), lose: joints the body no longer has, parts: colliders that go. */
 const cut=(limb,label,bone,at,piece,parts)=>({limb,label,bone,at,piece,lose:piece.slice(1),parts});
 export const CUTS={
+ // Struck on the shoulder itself, the whole arm comes off at the joint.
+ shoulderL:cut('armL','左臂',[3,5],.16,[3,5,7],['upperL','foreL','handL']),shoulderR:cut('armR','右臂',[4,6],.16,[4,6,8],['upperR','foreR','handR']),
  head:cut('head','頭顱',[1,2],0,[1,2],['head']),
  upperL:cut('armL','左臂',[3,5],.5,[3,5,7],['upperL','foreL','handL']),upperR:cut('armR','右臂',[4,6],.5,[4,6,8],['upperR','foreR','handR']),
  foreL:cut('armL','左前臂',[5,7],.4,[5,7],['foreL','handL']),foreR:cut('armR','右前臂',[6,8],.4,[6,8],['foreR','handR']),

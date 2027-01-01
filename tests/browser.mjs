@@ -10,7 +10,7 @@ try {
  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.25',{timeout:30000});
+ await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.26',{timeout:30000});
  await checkSounds(page);
  const state=()=>page.evaluate(()=>window.__iron.state());
  // Default mode: each of the eight pulls winds up its own side, and letting go cuts once.
@@ -47,9 +47,16 @@ try {
  }
  assert(blocked,'guard stops the blow');assert.equal((await state()).guarding,false);
  await page.keyboard.press('KeyT');
+ // Without a pull the sword thrusts: it stays in, is hauled about and ripped out sideways.
+ await page.keyboard.press('KeyR');assert.equal((await state()).spar,false);await page.mouse.move(640,520);await page.mouse.down();await wait(()=>{const s=window.__iron.state();return s.way==='thrust'&&s.charge>.2});await page.mouse.up();
+ await wait(()=>window.__iron.state().stuck);await page.mouse.down();for(let i=0;i<8&&(await state()).wrenches<1;i++){await page.mouse.move(640+(i%2?-110:110),520,{steps:5});await page.waitForTimeout(120)}
+ assert((await state()).wrenches>=1,'hauled about');await page.screenshot({path:'/tmp/iron-v26-stuck.png'});await page.mouse.up();await wait(()=>!window.__iron.state().stuck);assert((await state()).hp<80);
+ // Level blows until it falls: in two.
+ for(let n=0;n<8&&!(await state()).down;n++){await page.keyboard.down('KeyW');await page.waitForTimeout(200);await page.keyboard.up('KeyW');await page.mouse.move(640,520);await page.mouse.down();await page.mouse.move(590,470,{steps:3});await wait(()=>window.__iron.state().charge>.9);await page.mouse.up();await wait(()=>['wind','cut'].every(p=>window.__iron.state().phase!==p))}
+ {const s=await state();console.log('end',s.down,s.half,'guts',s.guts);assert.equal(s.down,'foe');if(s.part!=='head'){assert.equal(s.half,'waist');assert(s.guts>3)}await page.waitForTimeout(700);await page.screenshot({path:'/tmp/iron-v26-half.png'});await page.keyboard.press('KeyR');const r=await state();assert(!r.half&&!r.guts)}
  // Free mode, as before.
  await page.keyboard.press('KeyV');assert.equal((await state()).mode,'free');await page.keyboard.press('KeyR');
- await page.waitForTimeout(120);let before=await state();assert.equal(before.parts,14);assert(before.gripError<.005);
+ await page.waitForTimeout(120);let before=await state();assert.equal(before.parts,16);assert(before.gripError<.005);
  await page.screenshot({path:'/tmp/iron-v02-start.png'});
  // Drag from the elbow: the elbow, torso and weapon all answer.
  const [x,y]=before.armScreen;
