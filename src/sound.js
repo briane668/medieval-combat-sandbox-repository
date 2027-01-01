@@ -37,7 +37,7 @@ const TEARS=['flesh_tear_01','flesh_tear_02','flesh_tear_03'];
 const SLASHES=['sword_slash_1','sword_slash_2','sword_slash_3','sword_slash_4'];
 const PIERCES=['sword_pierce_1','sword_pierce_2','sword_pierce_3'];
 const GUARDS=['guard_1','guard_2','guard_3','guard_4'];
-const FILES=[...SLASHES,...PIERCES,...GUARDS,'armor_struck','guard_perfect',...TEARS,'blade_slice','orc_hurt_01','orc_hurt_02','orc_hurt_03','orc_attack','orc_roar','orc_death','orc_footstep','arrow_flesh_impact','arrow_shield_impact','metal_clash','sword_swing'];
+const FILES=['blood_spray',...SLASHES,...PIERCES,...GUARDS,'armor_struck','guard_perfect',...TEARS,'blade_slice','orc_hurt_01','orc_hurt_02','orc_hurt_03','orc_attack','orc_roar','orc_death','orc_footstep','arrow_flesh_impact','arrow_shield_impact','metal_clash','sword_swing'];
 /** What a blow sounds like: [recording, loudness, speed, delay, cut after]. `synth` adds the made-up sound of that name. */
 const HITS={
  flesh:{r:[[TEARS,1,1]]},
@@ -99,6 +99,10 @@ export class Sound{
  play(name,{gain=1,pitch=1,pan=0,seconds,weapon,stab=false,force=.5}={}){
   this.played[name]=(this.played[name]??0)+1;const c=this.ctx;if(!this.on||!c||c.state!=='running')return;
   const p=c.createStereoPanner?.();let out=this.out;if(p){p.pan.value=Math.max(-.7,Math.min(.7,pan));p.connect(out);out=p}
+  // Let the edge cut through before the spray. Stabs already have a wet attack.
+  if(name==='flesh'&&(weapon==='sword'||weapon==='axe')){
+   this.take(['blood_spray',stab?.38:.2+.52*force,1.16-.19*force,.075,.32+.52*force],out,gain,1);
+  }
   // Separate rotations keep blocks and thrusts from repeating the last slash.
   if(name==='flesh'&&weapon==='sword'){
    const ready=(stab?PIERCES:SLASHES).filter(key=>this.samples[key]);

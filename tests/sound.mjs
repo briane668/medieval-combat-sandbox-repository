@@ -13,7 +13,7 @@ export async function checkSounds(page){
   for(const [how,name] of [['say','pain'],['say','agony'],['say','howl'],['say','death'],['say','attack'],['say','breath'],['play','flesh'],['play','block'],['play','plate'],['play','parry'],['play','cut'],['play','whoosh']]){
    const c=new OfflineAudioContext(2,44100*4,44100);Object.defineProperty(c,'state',{value:'running'});const s=new Sound;s.samples=from.samples;s.ctx=c;s.out=c.createGain();s.out.connect(c.destination);s[how](name);
    const d=(await c.startRendering()).getChannelData(0);let peak=0,end=0,bad=false;d.forEach((x,i)=>{if(!Number.isFinite(x))bad=true;const a=Math.abs(x);if(a>peak)peak=a;if(a>.01)end=i});out[name]={peak:+peak.toFixed(2),lengthMs:Math.round(end/44.1),bad}}return out});
- console.table(real);assert.equal(real.files,28,'all recordings load');for(const [name,s] of Object.entries(real))if(name!=='files')assert(!s.bad&&s.peak>.08&&s.peak<2.6&&s.lengthMs<3900,name+' level '+s.peak);
+ console.table(real);assert.equal(real.files,29,'all recordings load');for(const [name,s] of Object.entries(real))if(name!=='files')assert(!s.bad&&s.peak>.08&&s.peak<2.6&&s.lengthMs<3900,name+' level '+s.peak);
  // Exercise the actual weapon mix, including the independent round robin.
  const hits=await page.evaluate(async()=>{
   const {Sound,noiseBuffer}=await import('/src/sound.js'),s=new Sound;
@@ -63,7 +63,7 @@ export async function checkSounds(page){
   return keys;
  });
  assert.deepEqual(rotation,Array.from({length:5},(_,i)=>[
-  'sword_slash_'+(1+i%4),'sword_pierce_'+(1+i%3),'guard_'+(1+i%4),'guard_perfect','armor_struck'
+  'blood_spray','sword_slash_'+(1+i%4),'blood_spray','sword_pierce_'+(1+i%3),'guard_'+(1+i%4),'guard_perfect','armor_struck'
  ]).flat());
  console.log('PASS sound');
 }

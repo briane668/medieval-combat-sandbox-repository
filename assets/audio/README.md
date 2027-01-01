@@ -16,3 +16,4 @@
 - `sword_pierce_1` 至 `3` 使用 ragecore29 的 `sword-stabbing-flesh-with-splatter-1-3x-588319` 三次刺入，混入短版 `sword-slice-393847`。
 - `guard_1` 至 `3` 取自 dragon-studio 的 `sword-fight-393849`，疊加 `sword-clashhit-393837` 的起音。第 4 組以 `sword-clashhit-393837` 為主，疊入 u_fe12rqkbth 的 `sword-clash-241729`。重複上傳的 393837 為相同錄音。
 - `guard_perfect` 保留 `sword-clash-241729` 的長餘響，疊入 `sword-clashhit-393837`。鎧甲受擊 `armor_struck` 取自 dragon-studio 的 `armor-impact-from-sword-393843`，搭配少量 `sword-clash-241729`。
+- ragecore29 的 `htf-blood-splatter-explode-478992` 剪成 `blood_spray`，在長劍或戰斧入肉後 75 毫秒播放。直刺使用較小音量，保留原有 588319 三段血肉聲。
