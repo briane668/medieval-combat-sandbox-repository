@@ -41,7 +41,7 @@ export const PARRY={up:.06,fresh:.28,again:.45};
 
 /** One fighter's intentions: ready, wind, cut, follow, guard, stun. */
 export class Strike{
- constructor(){this.way=1;this.guardWay=2;this.slow=1;/* fights with the left hand: the arm moves as in a mirror */this.left=false;/* 0..1: the target kneels, aim lower */this.low=0;this.reset()}
+ constructor(){this.way=1;this.guardWay=2;this.slow=1;/* a badly hurt one also winds up slower */this.heavy=1;/* fights with the left hand: the arm moves as in a mirror */this.left=false;/* 0..1: the target kneels, aim lower */this.low=0;this.reset()}
  reset(kind='sword'){this.kind=kind;this.phase='ready';this.time=0;this.held=false;this.pull={x:0,y:0};this.steer={sweep:0,raise:0};this.charge=0;this.spent=false;this.stall=0;this.guardHeld=false;this.guardAge=0;this.sinceGuard=9;this.stunned=0;this.clean=true}
  get guarding(){return this.phase==='guard'}
  /** The motion for a side, as the weapon arm sees it. */
@@ -84,12 +84,12 @@ export class Strike{
   if(this.phase==='ready'&&this.guardHeld){this.phase='guard';this.guardAge=0}
   if(this.guarding){this.guardAge+=dt;const side=this.own(this.guardWay),a=side*STEP;return {target:{sweep:-.35*Math.cos(a),raise:.1+.3*Math.sin(a)},active:true,drive:WINDUP,block:side}}
   if(this.phase==='wind'){
-   this.charge=clamp((this.time-tempo.wind)/tempo.charge,0,1);
+   this.charge=clamp((this.time-tempo.wind*this.heavy)/(tempo.charge*this.heavy),0,1);
    const gap=Math.hypot(aim.sweep-w.from.sweep,aim.raise-w.from.raise),near=gap<.30;
-   if(!this.held&&this.time>=tempo.wind&&(near||this.time>.7)){
+   if(!this.held&&this.time>=tempo.wind*this.heavy&&(near||this.time>.7*this.heavy)){
     this.phase='cut';this.time=this.t=0;this.spent=false;this.stall=0;this.steer={sweep:0,raise:0};
     this.start={...aim};this.end=w.to;this.length=(tempo.slow+(tempo.fast-tempo.slow)*this.charge)*w.weight*this.slow;
-   }else return {target:w.from,active:true,drive:WINDUP,cock:w.cock,hold:1-clamp(gap/1.1,0,1)};
+   }else return {target:w.from,active:true,drive:this.heavy>1?{...WINDUP,freq:WINDUP.freq/this.heavy,accel:WINDUP.accel/this.heavy}:WINDUP,cock:w.cock,hold:1-clamp(gap/1.1,0,1)};
   }
   if(this.cutting){
    // Biting into a body slows the cut, then it drags through.

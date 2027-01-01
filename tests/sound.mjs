@@ -8,5 +8,11 @@ export async function checkSounds(page){
    out[name]={peak:+peak.toFixed(2),loudestMs:Math.round(at/44.1),lengthMs:Math.round(end/44.1),brightHz:Math.round(cross/2/(4000/44100)),bad:d.some(x=>!Number.isFinite(x))}}return out});
  console.table(all);for(const [name,s] of Object.entries(all)){assert(!s.bad&&s.peak>.1&&s.peak<2.6,name+' level '+s.peak);assert(s.lengthMs<1300,name+' ends');if(name!=='whoosh')assert(s.loudestMs<60,name+' is immediate')}
  assert(all.whoosh.loudestMs>120&&all.whoosh.loudestMs<330,'a swing is loudest in the middle');assert(all.parry.brightHz>all.flesh.brightHz&&all.blunt.brightHz<all.plate.brightHz);
+ // The recordings and the voice of the orc, as loud as they really come out.
+ const real=await page.evaluate(async()=>{const {Sound}=await import('/src/sound.js'),from=new Sound;await from.load();const out={files:Object.keys(from.samples).length};
+  for(const [how,name] of [['say','pain'],['say','agony'],['say','howl'],['say','death'],['say','attack'],['say','breath'],['play','flesh'],['play','block'],['play','cut'],['play','whoosh']]){
+   const c=new OfflineAudioContext(2,44100*4,44100);Object.defineProperty(c,'state',{value:'running'});const s=new Sound;s.samples=from.samples;s.ctx=c;s.out=c.createGain();s.out.connect(c.destination);s[how](name);
+   const d=(await c.startRendering()).getChannelData(0);let peak=0,end=0,bad=false;d.forEach((x,i)=>{if(!Number.isFinite(x))bad=true;const a=Math.abs(x);if(a>peak)peak=a;if(a>.01)end=i});out[name]={peak:+peak.toFixed(2),lengthMs:Math.round(end/44.1),bad}}return out});
+ console.table(real);assert.equal(real.files,11,'all recordings load');for(const [name,s] of Object.entries(real))if(name!=='files')assert(!s.bad&&s.peak>.08&&s.peak<2.6&&s.lengthMs<3900,name+' level '+s.peak);
  console.log('PASS sound');
 }

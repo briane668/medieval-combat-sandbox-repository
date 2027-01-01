@@ -15,7 +15,7 @@ const FIT={trunk:[.26,.12,.2],head:[.10,.066,.6],limb:[.075,.054,.85]};
 
 export class Holes{
  /** down: which way along the bone blood runs, -1 for trunk and head (their bones point up). */
- constructor(down=1){this.down=down;this.list=[];this.uniforms={tears:{value:Array.from({length:MOST*3},()=>new T.Vector4)},tornN:{value:0},tornDown:{value:down}}}
+ constructor(down=1){this.down=down;this.list=[];this.uniforms={tears:{value:Array.from({length:MOST*3},()=>new T.Vector4)},tornN:{value:0},flare:{value:1},tornDown:{value:down}}}
  /** w: {at:Vector3, along:Vector3, long, wide, out:Vector3, curve} */
  add(w){const size=q=>q.long+q.wide;if(this.list.length>=MOST)this.list.splice(this.list.reduce((b,q,i,L)=>size(q)<size(L[b])?i:b,0),1);this.list.push(w);this.send()}
  send(){this.list.forEach((w,i)=>{this.uniforms.tears.value[i*3].set(w.at.x,w.at.y,w.at.z,w.long);this.uniforms.tears.value[i*3+1].set(w.along.x,w.along.y,w.along.z,w.wide);this.uniforms.tears.value[i*3+2].set(w.out?.x??0,w.out?.y??0,w.out?.z??0,w.curve??1)});this.uniforms.tornN.value=this.list.length}
@@ -37,7 +37,7 @@ export function torn(material,holes,layer='skin'){
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRaw;varying float vLong;')
    .replace('#include <begin_vertex>','#include <begin_vertex>\nvec3 tornScale=vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));vRaw=position*tornScale;vLong=tornScale.y;');
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-varying vec3 vRaw;varying float vLong;uniform vec4 tears[${MOST*3}];uniform int tornN;uniform float tornDown;
+varying vec3 vRaw;varying float vLong;uniform vec4 tears[${MOST*3}];uniform int tornN;uniform float tornDown,flare;
 ${NOISE}`).replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
 float gEdge=0.,gSoak=0.;
 if(tornN>0){float rag=(gn(vRaw*38.)-.5)*.55+(gn(vRaw*105.)-.5)*.28;
@@ -47,6 +47,7 @@ if(e<1.)discard;gEdge=max(gEdge,1.-smoothstep(1.,1.45,e));
 float y=r.y*tornDown,run=length(vec2(length(r.xz),y>0.?y*.42:y*1.6));
 gSoak=max(gSoak,(1.-smoothstep(w*.9,w*1.5+.085,min(d,run)))*(.5+.8*gn(vRaw*vec3(46.,9.,46.))));}}`)
    .replace('#include <color_fragment>',`#include <color_fragment>
+if(vColor.r>1.5)diffuseColor.rgb*=flare; // burning eyes
 ${meat?`diffuseColor.rgb*=mix(.72,1.15,gn(vRaw*70.));if(!gl_FrontFacing)diffuseColor.rgb=vec3(.12,.008,.008);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.012,.01),gEdge*.7);`
  :`if(tornN>0){if(!gl_FrontFacing)diffuseColor.rgb=diffuseColor.rgb*.2+vec3(.012,.002,.002);else{diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.008,.006),clamp(gSoak,0.,1.)*.9);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.02,.014),gEdge*.85);}}`}`)
    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.24,clamp(max(gEdge,gSoak),0.,1.));')

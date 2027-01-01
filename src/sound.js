@@ -1,4 +1,5 @@
-// Every sound is made on the spot from noise and a few ringing tones, so there are no files to load.
+// Recordings come from Castle Builder (assets/audio). The rest, and everything until they are loaded, is made on the spot
+// from noise and a few ringing tones.
 // A layer: noise {n:[filter,from Hz,to Hz,Q]} or a tone {f:[from Hz,to Hz]}, v loudness, d seconds, a attack, at start.
 const steel=(base,v,d)=>[1,1.47,2.09,2.76,3.61].map((k,i)=>({f:[base*k*1.004,base*k],v:v/(1+i*.7),d:d/(1+i*.45),a:.001}));
 const SOUNDS={
@@ -32,8 +33,54 @@ export function noiseBuffer(ctx){const b=ctx.createBuffer(1,ctx.sampleRate,ctx.s
 const whoosh=seconds=>[{n:['bandpass',260,320,1.1],mid:1050,v:1.3,d:seconds*.95,a:seconds*.58}];
 export const layersOf=(name,o={})=>name==='whoosh'?whoosh(o.seconds??.4):SOUNDS[name];
 
+const FILES=['orc_hurt_01','orc_hurt_02','orc_hurt_03','orc_attack','orc_roar','orc_death','orc_footstep','arrow_flesh_impact','arrow_shield_impact','metal_clash','sword_swing'];
+/** What a blow sounds like: [recording, loudness, speed, delay, cut after]. `synth` adds the made-up sound of that name. */
+const HITS={
+ flesh:{r:[['arrow_flesh_impact',1.5,.78],['orc_footstep',.8,.9],['arrow_flesh_impact',.7,.55,.05]]},
+ blunt:{r:[['orc_footstep',1.3,.8],['arrow_flesh_impact',1,.6],['arrow_shield_impact',.35,.7]]},
+ plate:{r:[['metal_clash',.9,.86,0,.3],['arrow_shield_impact',.8,.72],['orc_footstep',.5,.9]]},
+ block:{r:[['metal_clash',1.2,.95],['arrow_shield_impact',.6,.75]]},
+ parry:{r:[['metal_clash',1.3,1.2]],synth:.5},
+ cut:{r:[['arrow_flesh_impact',1.6,.6],['sword_swing',.7,1.3],['orc_footstep',.8,1.2,.06]],synth:.6},
+ crack:{r:[['arrow_shield_impact',1.4,.8],['arrow_shield_impact',.9,1.3,.06],['arrow_flesh_impact',1,.6]],synth:.5},
+ fall:{r:[['orc_footstep',1.6,.6]]},drop:{r:[['metal_clash',.35,.7,0,.25],['arrow_shield_impact',.4,1.1]]},
+ whoosh:{r:[['sword_swing',1.5,1]]}
+};
+/** The voice of the monster, always deeper than recorded. Lines with more weight cut off the others. */
+const HURT=['orc_hurt_01','orc_hurt_02','orc_hurt_03'];
+const VOICE={
+ breath:{weight:0,r:[['orc_roar',.5,.52,0,.9]]},attack:{weight:1,r:[['orc_attack',1,.74]]},snarl:{weight:1,r:[['orc_attack',1.1,.6],['orc_roar',.5,.7]]},
+ pain:{weight:2,r:[[HURT,1.5,.76]]},agony:{weight:3,r:[[HURT,1.6,.64],['orc_attack',1,.58,.05]]},
+ howl:{weight:4,r:[['orc_roar',1.9,.74],['orc_death',.9,.66,.04]]},death:{weight:5,r:[['orc_death',1.9,.62],['orc_roar',1,.5,.25]]},
+ man:{weight:0,man:true,r:[[HURT,.7,1.28]]}
+};
 export class Sound{
- constructor(){this.on=true;this.played={}}
+ constructor(){this.on=true;this.played={};this.samples={};this.turn=0}
+ /** Fetch the recordings. Without them the game still sounds, only plainer. */
+ load(){
+  const Off=globalThis.OfflineAudioContext??globalThis.webkitOfflineAudioContext;if(!Off)return Promise.resolve();const dec=new Off(2,1,48000);
+  return Promise.all(FILES.map(async name=>{try{const r=await fetch(new URL(`../assets/audio/${name}.wav`,import.meta.url));if(r.ok)this.samples[name]=await dec.decodeAudioData(await r.arrayBuffer())}catch{}}));
+ }
+ /** A cellar of a throat: some grit, an echo of stone. */
+ throat(c){
+  const grit=c.createWaveShaper(),n=512,curve=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;curve[i]=Math.tanh(x*3.2)/Math.tanh(3.2)}grit.curve=curve;
+  const body=c.createBiquadFilter();body.type='lowshelf';body.frequency.value=190;body.gain.value=6;const dark=c.createBiquadFilter();dark.type='lowpass';dark.frequency.value=4200;
+  const hall=c.createConvolver(),len=c.sampleRate*1.1|0,ir=c.createBuffer(2,len,c.sampleRate);for(let k=0;k<2;k++){const d=ir.getChannelData(k);let low=0;for(let i=0;i<len;i++){low+=(Math.random()*2-1-low)*.22;d[i]=low*Math.exp(-i/len*5.5)}}hall.buffer=ir;
+  const wet=c.createGain();wet.gain.value=.35;grit.connect(body);body.connect(dark);dark.connect(this.out);dark.connect(hall);hall.connect(wet);wet.connect(this.out);return grit;
+ }
+ /** One recording. @returns its gain node, to cut it off */
+ take([name,v,speed,delay=0,len=0],out,gain,pitch){
+  const list=[name].flat().filter(k=>this.samples[k]),c=this.ctx;if(!list.length)return null;const b=this.samples[list[this.turn++%list.length]],s=c.createBufferSource(),g=c.createGain(),t=c.currentTime+delay;
+  s.buffer=b;s.playbackRate.value=speed*pitch*(.96+Math.random()*.08);g.gain.value=v*gain;s.connect(g);g.connect(out);s.start(t);if(len){g.gain.setTargetAtTime(0,t+len*.6,len*.13);s.stop(t+len*1.4)}return g;
+ }
+ side(out,pan){const p=this.ctx.createStereoPanner?.();if(!p)return out;p.pan.value=Math.max(-.7,Math.min(.7,pan));p.connect(out);return p}
+ /** Something the throat does. weary 0..1: the worse it is hurt, the deeper and slower. */
+ say(name,{gain=1,pan=0,weary=0,after=0}={}){
+  this.played[name]=(this.played[name]??0)+1;const c=this.ctx,line=VOICE[name];if(!this.on||!c||c.state!=='running')return;
+  const now=c.currentTime,who=line.man?'man':'orc',old=(this.voice??={})[who];if(old&&now<old.until){if(line.weight<old.weight)return;for(const g of old.nodes){g.gain.cancelScheduledValues(now);g.gain.setTargetAtTime(0,now+after,.02)}}
+  const out=this.side(line.man?this.out:this.mouth??=this.throat(c),pan),pitch=1-.14*weary;
+  const nodes=line.r.map(([n,v,sp,d=0,l])=>this.take([n,v,sp,d+after,l],out,gain,pitch)).filter(Boolean);this.voice[who]={weight:line.weight,until:now+after+(line.weight>3?1.3:.5),nodes};
+ }
  /** Browsers only allow sound after a click or a key. */
  wake(){
   const A=globalThis.AudioContext??globalThis.webkitAudioContext;if(!A)return;
@@ -44,6 +91,7 @@ export class Sound{
  play(name,{gain=1,pitch=1,pan=0,seconds}={}){
   this.played[name]=(this.played[name]??0)+1;const c=this.ctx;if(!this.on||!c||c.state!=='running')return;
   const p=c.createStereoPanner?.();let out=this.out;if(p){p.pan.value=Math.max(-.7,Math.min(.7,pan));p.connect(out);out=p}
+  const real=HITS[name];if(real&&this.samples[[real.r[0][0]].flat()[0]]){for(const r of real.r)this.take(r,out,gain,pitch);if(!real.synth)return;gain*=real.synth}
   lay(c,out,this.noise,layersOf(name,{seconds}),c.currentTime,{gain,pitch:pitch*(.95+Math.random()*.1)});
  }
 }

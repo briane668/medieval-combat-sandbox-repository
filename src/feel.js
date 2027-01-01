@@ -68,6 +68,7 @@ export class Feel{
   if(e.type==='hit'){
    const {hit}=e,k=clamp(hit.force/45,.12,1),by=e.by.kind,plate=e.who===me&&!hit.ram,blunt=hit.ram||by==='mace',at=hit.point,way=e.way,pitch=(hit.ram?.9:PITCH[by])*(1.12-.22*k);
    this.hold(FEEL.stop.least+(FEEL.stop.most-FEEL.stop.least)*k);this.jolt(.18+.5*k,way);this.hurt={actor:e.who.actor,way:way.clone(),k};
+   const gone=e.who.down||hit.wound&&hit.wound.state!=='hurt';if(!gone){if(e.who===me)s.say('man',{gain:.3+.3*k,pan});else s.say(k>.55?'agony':'pain',{gain:.6+.4*k,pan,weary:e.who.pain.agony})}
    s.play(plate?'plate':blunt?'blunt':'flesh',{gain:.45+.55*k,pitch,pan});if(plate)s.play(blunt?'blunt':'flesh',{gain:.35*k+.1,pitch,pan});
    const back=way.clone().multiplyScalar(-1);
    if(plate){this.spark(at,back,8+Math.round(16*k),3.2+2*k);this.chip(at,back,2+Math.round(4*k),1.8,[0x8c928f,0xb4b8b4,0x34495a]);this.flash(at,1.2+2*k)}
@@ -77,6 +78,9 @@ export class Feel{
    s.play(e.perfect?'parry':'block',{gain:e.perfect?.95:.75,pan});this.spark(e.point,V(0,.3,0),e.perfect?46:24,e.perfect?6:4,e.perfect?0x9fd4ff:0xffb84d);this.flash(e.point,e.perfect?7:3.2,e.perfect?0xcfe6ff:0xffd9a0);
    this.chip(e.point,V(0,.3,0),e.perfect?5:3,1.6,[0x6b4a30,0x8c928f]);
   }
+  if(e.type==='roar')s.say('howl',{pan,weary:e.who.pain.agony,after:.16});
+  if(e.type==='armed')s.say('snarl',{pan});
+  if(e.type==='down'&&e.who!==me)s.say('death',{pan});
   if(e.type==='cut'){this.hold(.10);this.drag(.45,.3);this.jolt(.3,e.way);s.play('cut',{pan});this.chip(e.point,e.out,5,1.5,[0xe3d6b8,0xcdbb95],.011)}
   if(e.type==='broken'){this.hold(.12);this.drag(.2,.4);this.jolt(.35,V(0,-1,0));s.play('crack',{pan});this.chip(e.point,V(0,.4,0),6,1.4,[0xe3d6b8,0xcdbb95],.010)}
   if(e.type==='down'&&!e.bled){this.hold(.16);this.drag(FEEL.finish.time,FEEL.finish.rate);this.jolt(.55,V(0,-.5,0));this.finish={who:e.who,time:0};s.play('finish',{gain:.9})}
@@ -85,8 +89,10 @@ export class Feel{
  step(dt,fighters){
   this.time+=dt;
   fighters.forEach((f,i)=>{
-   this.trails[i].step(f,this.time);const was=this.seen.get(f)??{},s=f.strike,now={cutting:s.cutting,landed:!!f.doll?.landed,loose:!f.grip&&!f.lifting,lies:!f.grip&&!f.lifting&&f.pose.grip.y<=.041},pan=f.at.x*.35;
+   this.trails[i].step(f,this.time);const was=this.seen.get(f)??{},s=f.strike,now={cutting:s.cutting,landed:!!f.doll?.landed,winding:s.phase==='wind',loose:!f.grip&&!f.lifting,lies:!f.grip&&!f.lifting&&f.pose.grip.y<=.041},pan=f.at.x*.35;
    if(now.cutting&&!was.cutting&&!f.rams)this.sound.play('whoosh',{gain:.35+.5*s.charge,pitch:PITCH[f.kind],pan,seconds:s.length});
+   // The monster is never silent: it spits with every blow, and the worse it is hurt the harder it breathes.
+   const pain=f.pain;if(pain.feels&&!f.down){if(now.cutting&&!was.cutting)this.sound.say('attack',{gain:.75,pan,weary:pain.agony});now.breath=(was.breath??2)-dt;if(now.breath<=0){if(pain.agony>.25&&!now.cutting)this.sound.say('breath',{gain:.25+.45*pain.agony,pan,weary:pain.agony});now.breath=rnd(1.5,2.4)}}
    if(now.landed&&!was.landed){this.sound.play('fall',{pan});this.jolt(.16,V(0,-1,0))}
    if(now.lies&&!was.lies)this.sound.play('drop',{gain:.7,pan});this.seen.set(f,now);
   });
