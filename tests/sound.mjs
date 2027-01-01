@@ -13,24 +13,37 @@ export async function checkSounds(page){
   for(const [how,name] of [['say','pain'],['say','agony'],['say','howl'],['say','death'],['say','attack'],['say','breath'],['play','flesh'],['play','block'],['play','cut'],['play','whoosh']]){
    const c=new OfflineAudioContext(2,44100*4,44100);Object.defineProperty(c,'state',{value:'running'});const s=new Sound;s.samples=from.samples;s.ctx=c;s.out=c.createGain();s.out.connect(c.destination);s[how](name);
    const d=(await c.startRendering()).getChannelData(0);let peak=0,end=0,bad=false;d.forEach((x,i)=>{if(!Number.isFinite(x))bad=true;const a=Math.abs(x);if(a>peak)peak=a;if(a>.01)end=i});out[name]={peak:+peak.toFixed(2),lengthMs:Math.round(end/44.1),bad}}return out});
- console.table(real);assert.equal(real.files,15,'all recordings load');for(const [name,s] of Object.entries(real))if(name!=='files')assert(!s.bad&&s.peak>.08&&s.peak<2.6&&s.lengthMs<3900,name+' level '+s.peak);
+ console.table(real);assert.equal(real.files,18,'all recordings load');for(const [name,s] of Object.entries(real))if(name!=='files')assert(!s.bad&&s.peak>.08&&s.peak<2.6&&s.lengthMs<3900,name+' level '+s.peak);
  // Exercise the actual weapon mix, including the independent round robin.
  const hits=await page.evaluate(async()=>{
   const {Sound,noiseBuffer}=await import('/src/sound.js'),s=new Sound;
   await s.load();
   const out=[];
-  for(const weapon of ['sword','axe','sword','sword']){
+  for(const weapon of ['sword','axe','sword','sword','sword','sword']){
    const c=new OfflineAudioContext(2,24000,48000);
    Object.defineProperty(c,'state',{value:'running'});
    s.ctx=c;s.out=c.destination;s.noise=noiseBuffer(c);
+   const treble=c.createBiquadFilter();
+   treble.type='highpass';treble.frequency.value=1800;
+   const split=c.createChannelSplitter(2),merge=c.createChannelMerger(2);
+   s.out=split;
+   split.connect(merge,0,0);split.connect(treble,0);treble.connect(merge,0,1);
+   merge.connect(c.destination);
    s.play('flesh',{weapon,stab:out.length===2,force:1});
-   const data=(await c.startRendering()).getChannelData(0);
+   const rendered=await c.startRendering(),data=rendered.getChannelData(0);
+   const energy=d=>d.reduce((total,x)=>total+x*x,0);
+   const clarity=energy(rendered.getChannelData(1))/energy(data);
    const rms=(a,b)=>Math.sqrt(data.slice(a,b).reduce((v,x)=>v+x*x,0)/(b-a));
-   out.push({turn:s.tear,edge:rms(0,288),body:rms(480,2400),tail:rms(4800,8400)});
+   out.push({turn:s.tear,slash:s.slash,clarity,release:rms(8640,12480),edge:rms(0,288),body:rms(480,2400),tail:rms(4800,8400)});
   }
   return out;
  });
- assert.deepEqual(hits.map(x=>x.turn),[1,2,3,4]);
+ assert.deepEqual(hits.map(x=>x.turn),[0,1,2,2,2,2]);
+ assert.deepEqual(hits.map(x=>x.slash),[1,1,1,2,3,4]);
+ for(const i of [0,3,4,5]){
+  assert(hits[i].clarity>.32,'sword cuts retain high frequencies above 1.8 kHz');
+  assert(hits[i].release>.035,'audible blade exit after 180 ms');
+ }
  for(const hit of hits)assert(hit.edge>.005&&hit.body>.08&&hit.tail>.01,'edge, contact and wet tail');
  assert(hits[0].edge>hits[2].edge,'shorter, quieter edge on a thrust');
  console.log('PASS sound');

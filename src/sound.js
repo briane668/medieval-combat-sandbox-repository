@@ -34,7 +34,8 @@ const whoosh=seconds=>[{n:['bandpass',260,320,1.1],mid:1050,v:1.3,d:seconds*.95,
 export const layersOf=(name,o={})=>name==='whoosh'?whoosh(o.seconds??.4):SOUNDS[name];
 
 const TEARS=['flesh_tear_01','flesh_tear_02','flesh_tear_03'];
-const FILES=[...TEARS,'blade_slice','orc_hurt_01','orc_hurt_02','orc_hurt_03','orc_attack','orc_roar','orc_death','orc_footstep','arrow_flesh_impact','arrow_shield_impact','metal_clash','sword_swing'];
+const SLASHES=['sword_rend_01','sword_rend_02','sword_rend_03'];
+const FILES=[...SLASHES,...TEARS,'blade_slice','orc_hurt_01','orc_hurt_02','orc_hurt_03','orc_attack','orc_roar','orc_death','orc_footstep','arrow_flesh_impact','arrow_shield_impact','metal_clash','sword_swing'];
 /** What a blow sounds like: [recording, loudness, speed, delay, cut after]. `synth` adds the made-up sound of that name. */
 const HITS={
  flesh:{r:[[TEARS,1,1]]},
@@ -56,7 +57,7 @@ const VOICE={
  man:{weight:0,man:true,r:[[HURT,.7,1.28]]}
 };
 export class Sound{
- constructor(){this.on=true;this.played={};this.samples={};this.turn=0;this.tear=0}
+ constructor(){this.on=true;this.played={};this.samples={};this.turn=0;this.tear=0;this.slash=0}
  /** Fetch the recordings. Without them the game still sounds, only plainer. */
  load(){
   const Off=globalThis.OfflineAudioContext??globalThis.webkitOfflineAudioContext;if(!Off)return Promise.resolve();const dec=new Off(2,1,48000);
@@ -96,6 +97,16 @@ export class Sound{
  play(name,{gain=1,pitch=1,pan=0,seconds,weapon,stab=false,force=.5}={}){
   this.played[name]=(this.played[name]??0)+1;const c=this.ctx;if(!this.on||!c||c.state!=='running')return;
   const p=c.createStereoPanner?.();let out=this.out;if(p){p.pan.value=Math.max(-.7,Math.min(.7,pan));p.connect(out);out=p}
+  // A cut is one continuous sound. Keep the steel bright even at full charge.
+  // A partial download can still use the layered thrust/axe mix below.
+  if(name==='flesh'&&weapon==='sword'&&!stab){
+   const ready=SLASHES.filter(key=>this.samples[key]);
+   if(ready.length){
+    const key=ready[this.slash++%ready.length];
+    this.take([key,1.12,1],out,gain,.96+.09*(1-force));
+    return;
+   }
+  }
   // The edge leads the wet impact by a few milliseconds. Keep the steel
   // short on a thrust and let the body of the axe hit lower than the sword.
   if(name==='flesh'&&(weapon==='sword'||weapon==='axe')){
