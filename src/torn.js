@@ -92,7 +92,10 @@ export function draw(cut,blade){
  const struck=PARTS.find(p=>p[0]===(NEAR[hit.id]??hit.id));
  for(const o of actor.meshes){
   const trunk=o.i===0;if(o.layer!=='skin'||!o.m.visible||!trunk&&!(o.i===struck[2]&&o.j===struck[3]))continue;
-  const m=o.m,s=m.scale;m.updateMatrixWorld(true);ray.set(from,line.clone().normalize());ray.far=line.length();const touch=ray.intersectObject(m,false)[0];if(!touch)continue;
+  const m=o.m,s=m.scale;m.updateMatrixWorld(true);ray.set(from,line.clone().normalize());ray.far=line.length();let touch=ray.intersectObject(m,false)[0];if(!touch)continue;
+  // A fast axe may be past the body already and meet it from behind: the cut still belongs on the side of whoever holds it.
+  const near=grip.clone().sub(m.localToWorld(V(0,m.worldToLocal(touch.point.clone()).y,0))).setY(0).normalize(),face=touch.point.clone().sub(m.position).setY(0);
+  if(face.dot(near)<0){ray.set(touch.point.clone().addScaledVector(near,.8*Q),near.clone().negate());ray.far=.8*Q;touch=ray.intersectObject(m,false)[0]??touch}
   const l=m.worldToLocal(touch.point.clone()),at=V(l.x*s.x,l.y,l.z*s.z),fit=FIT[trunk?'trunk':o.j===2?'head':'limb'],size=actor.a.size;
   const out=V(l.x,0,l.z);if(out.lengthSq()<1e-6)out.set(0,0,1);out.normalize();
   let k=marks.get(o);

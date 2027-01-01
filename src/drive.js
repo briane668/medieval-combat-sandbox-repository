@@ -21,7 +21,7 @@ export class Drive{
    feet=stance(D.rear,D.front);
   }else if(s.cutting||s.phase==='follow'){
    // The hips are through before the blade arrives.
-   const t=s.cutting?s.t:1,k=.72+.28*s.charge,hips=soft(t,0,.50),trunk=soft(t,.08,.72),weight=soft(t,0,.62);rate=s.cutting?30:10;time=clamp(.52*(s.length||.4),.22,.34);high=.085;/* a heavy weapon takes a slower stride */
+   const t=s.cutting?s.t:1,k=.72+.28*s.charge,hips=soft(t,0,.42),trunk=soft(t,.08,.72),weight=soft(t,0,.62);rate=s.cutting?30:10;time=clamp(.52*(s.length||.4),.22,.34);high=.085;/* a heavy weapon takes a slower stride */
    g.hip=D.hip*turn*k*mix(1,-.85,hips);g.twist=D.coil*turn*k*mix(1,-.9,trunk);g.z=mix(-D.back,D.fore,weight)*k;g.x=.055*side*k*mix(-1,.7,weight);
    g.y=mix(over>0?.015:-.075,over>0?-.13:-.005,weight)*k;g.lean=mix(over>.5?-.16:-.07,over>0?.17:.05,trunk)*k;g.bank=D.bank*over*side*k*mix(1,-1,trunk);
    feet=t>.03?stance(D.step*k+.03,D.front):stance(D.rear,D.front);

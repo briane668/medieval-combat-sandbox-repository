@@ -1,44 +1,44 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Iron Trial · 3D Combat Lab</title><link rel="stylesheet" href="./src/style.css?v=0.24.0-d887c788e55f6294"><script type="importmap">
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Iron Trial · 3D Combat Lab</title><link rel="stylesheet" href="./src/style.css?v=0.25.0-256b93a014fa5f5e"><script type="importmap">
 {
   "imports": {
     "three": "./vendor/three/three.module.min.js",
     "@dimforge/rapier3d-compat": "./vendor/rapier/rapier.mjs",
-    "./src/brute.js": "./src/brute.js?v=0.24.0-d887c788e55f6294",
-    "./src/castle/armour.js": "./src/castle/armour.js?v=0.24.0-d887c788e55f6294",
-    "./src/castle/arsenal.js": "./src/castle/arsenal.js?v=0.24.0-d887c788e55f6294",
-    "./src/castle/figure.js": "./src/castle/figure.js?v=0.24.0-d887c788e55f6294",
-    "./src/castle/flesh.js": "./src/castle/flesh.js?v=0.24.0-d887c788e55f6294",
-    "./src/castle/horrors.js": "./src/castle/horrors.js?v=0.24.0-d887c788e55f6294",
-    "./src/castle/moves.js": "./src/castle/moves.js?v=0.24.0-d887c788e55f6294",
-    "./src/castle/pose.js": "./src/castle/pose.js?v=0.24.0-d887c788e55f6294",
-    "./src/castle/span.js": "./src/castle/span.js?v=0.24.0-d887c788e55f6294",
-    "./src/castle/weapon.js": "./src/castle/weapon.js?v=0.24.0-d887c788e55f6294",
-    "./src/control.js": "./src/control.js?v=0.24.0-d887c788e55f6294",
-    "./src/drive.js": "./src/drive.js?v=0.24.0-d887c788e55f6294",
-    "./src/duel.js": "./src/duel.js?v=0.24.0-d887c788e55f6294",
-    "./src/face.js": "./src/face.js?v=0.24.0-d887c788e55f6294",
-    "./src/feel.js": "./src/feel.js?v=0.24.0-d887c788e55f6294",
-    "./src/gore.js": "./src/gore.js?v=0.24.0-d887c788e55f6294",
-    "./src/heft.js": "./src/heft.js?v=0.24.0-d887c788e55f6294",
-    "./src/main.js": "./src/main.js?v=0.24.0-d887c788e55f6294",
-    "./src/models.js": "./src/models.js?v=0.24.0-d887c788e55f6294",
-    "./src/pain.js": "./src/pain.js?v=0.24.0-d887c788e55f6294",
-    "./src/physics.js": "./src/physics.js?v=0.24.0-d887c788e55f6294",
-    "./src/ragdoll.js": "./src/ragdoll.js?v=0.24.0-d887c788e55f6294",
-    "./src/sound.js": "./src/sound.js?v=0.24.0-d887c788e55f6294",
-    "./src/strike.js": "./src/strike.js?v=0.24.0-d887c788e55f6294",
-    "./src/suits.js": "./src/suits.js?v=0.24.0-d887c788e55f6294",
-    "./src/surface.js": "./src/surface.js?v=0.24.0-d887c788e55f6294",
-    "./src/torn.js": "./src/torn.js?v=0.24.0-d887c788e55f6294",
-    "./src/wounds.js": "./src/wounds.js?v=0.24.0-d887c788e55f6294"
+    "./src/brute.js": "./src/brute.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/castle/armour.js": "./src/castle/armour.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/castle/arsenal.js": "./src/castle/arsenal.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/castle/figure.js": "./src/castle/figure.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/castle/flesh.js": "./src/castle/flesh.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/castle/horrors.js": "./src/castle/horrors.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/castle/moves.js": "./src/castle/moves.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/castle/pose.js": "./src/castle/pose.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/castle/span.js": "./src/castle/span.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/castle/weapon.js": "./src/castle/weapon.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/control.js": "./src/control.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/drive.js": "./src/drive.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/duel.js": "./src/duel.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/face.js": "./src/face.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/feel.js": "./src/feel.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/gore.js": "./src/gore.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/heft.js": "./src/heft.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/main.js": "./src/main.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/models.js": "./src/models.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/pain.js": "./src/pain.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/physics.js": "./src/physics.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/ragdoll.js": "./src/ragdoll.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/sound.js": "./src/sound.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/strike.js": "./src/strike.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/suits.js": "./src/suits.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/surface.js": "./src/surface.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/torn.js": "./src/torn.js?v=0.25.0-256b93a014fa5f5e",
+    "./src/wounds.js": "./src/wounds.js?v=0.25.0-256b93a014fa5f5e"
   }
 }
 </script></head>
 <body>
 <main id="viewport"></main>
 <div class="hud">
-  <header><section class="brand"><strong>IRON TRIAL</strong><small>V0.24 · 三維決鬥實驗場</small><div class="health-label mine"><b>你</b><span id="myhp">100 / 100</span></div><div class="bar mine"><i id="myhpbar"></i></div><svg class="chart" id="mychart" viewBox="0 0 44 64" aria-label="你的傷勢"><circle class="head" data-s="ok" cx="22" cy="8" r="6"/><path class="trunk" d="M14 17h16l-2 21H16z"/><path class="armL" data-s="ok" d="M12 18 6 37"/><path class="armR" data-s="ok" d="M32 18 38 37"/><path class="legL" data-s="ok" d="M18 40 15 60"/><path class="legR" data-s="ok" d="M26 40 29 60"/></svg></section><section class="target"><div class="eyebrow">對手</div><div class="health-label"><b>獸人</b><span id="hp">100 / 100</span></div><div class="bar"><i id="hpbar"></i></div><div class="metrics"><span>命中 <b id="hits">0</b></span><span>上次部位 <b id="part">—</b></span><span>傷害 <b id="dmg">—</b></span></div><svg class="chart" id="foechart" viewBox="0 0 44 64" aria-label="獸人的傷勢"><circle class="head" data-s="ok" cx="22" cy="8" r="6"/><path class="trunk" d="M14 17h16l-2 21H16z"/><path class="armL" data-s="ok" d="M32 18 38 37"/><path class="armR" data-s="ok" d="M12 18 6 37"/><path class="legL" data-s="ok" d="M26 40 29 60"/><path class="legR" data-s="ok" d="M18 40 15 60"/></svg></section></header>
+  <header><section class="brand"><strong>IRON TRIAL</strong><small>V0.25 · 三維決鬥實驗場</small><div class="health-label mine"><b>你</b><span id="myhp">100 / 100</span></div><div class="bar mine"><i id="myhpbar"></i></div><svg class="chart" id="mychart" viewBox="0 0 44 64" aria-label="你的傷勢"><circle class="head" data-s="ok" cx="22" cy="8" r="6"/><path class="trunk" d="M14 17h16l-2 21H16z"/><path class="armL" data-s="ok" d="M12 18 6 37"/><path class="armR" data-s="ok" d="M32 18 38 37"/><path class="legL" data-s="ok" d="M18 40 15 60"/><path class="legR" data-s="ok" d="M26 40 29 60"/></svg></section><section class="target"><div class="eyebrow">對手</div><div class="health-label"><b>獸人</b><span id="hp">100 / 100</span></div><div class="bar"><i id="hpbar"></i></div><div class="metrics"><span>命中 <b id="hits">0</b></span><span>上次部位 <b id="part">—</b></span><span>傷害 <b id="dmg">—</b></span></div><svg class="chart" id="foechart" viewBox="0 0 44 64" aria-label="獸人的傷勢"><circle class="head" data-s="ok" cx="22" cy="8" r="6"/><path class="trunk" d="M14 17h16l-2 21H16z"/><path class="armL" data-s="ok" d="M32 18 38 37"/><path class="armR" data-s="ok" d="M12 18 6 37"/><path class="legL" data-s="ok" d="M26 40 29 60"/><path class="legR" data-s="ok" d="M18 40 15 60"/></svg></section></header>
   <section class="notice" id="notice">拉向一側蓄力、放開砍出 · 右鍵拉向來刀方向格擋</section>
   <footer><section class="controls"><div class="eyebrow">武器</div><div class="buttons"><button class="sel" data-weapon="sword">1 長劍</button><button data-weapon="axe">2 戰斧</button><button data-weapon="mace">3 鋼錘</button><button id="suit" title="換下一套鎧甲">G 鎧甲</button></div><div class="buttons"><button id="mode">V 方向揮砍</button><button id="spar" class="sel">T 敵人會出招</button><button id="sound" class="sel">M 聲音開</button><button id="debug">C 碰撞體</button><button id="reset">R 重置</button><a href="./legacy/v0.1.html">V0.1</a></div><label>攝影機俯角 <input id="angle" type="range" min="25" max="85" value="45"><span id="angleValue">45°</span></label></section>
   <section class="guide"><div class="readout"><b id="speed">0.0</b> m/s <span id="pitch">右臂抬舉 0°</span></div><div>WASD 移動</div><div class="dir">按住左鍵＋拉向八方：蓄力</div><div class="dir">放開：砍向對角</div><div>按住右鍵＋拉向來刀（紅箭頭）：格擋</div><div>被砍前一刻才舉：完美格擋</div><div class="dir">上砍頭 · 左右砍手 · 下方砍腿</div><div class="fre">按住左鍵拖曳：手臂跟著滑鼠</div><div class="fre">Shift＋上下拖曳：手臂升降</div><div>滾輪縮放 · C 顯示碰撞體</div></section></footer>

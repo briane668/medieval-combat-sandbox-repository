@@ -1,4 +1,4 @@
-# Iron Trial — Medieval Combat Sandbox V0.24
+# Iron Trial — Medieval Combat Sandbox V0.25
 
 獨立的三維近戰實驗場；Castle Builder 完整保留、不修改。目標是先驗證武器三維操控和命中部位，暫不做完整遊戲。
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-瀏覽器開啟終端顯示的本機 URL（預設 http://localhost:5173）。V0.24 使用 ES modules + WebAssembly，**不能像 V0.1 一樣直接雙擊 index.html**。
+瀏覽器開啟終端顯示的本機 URL（預設 http://localhost:5173）。V0.25 使用 ES modules + WebAssembly，**不能像 V0.1 一樣直接雙擊 index.html**。
 如需發佈：`npm run build`，將 dist 放在靜態 HTTP 伺服器。舊版仍可直接打開 `public/legacy/v0.1.html` 或在新版點 V0.1。
 
 ## 操作

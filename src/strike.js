@@ -11,16 +11,16 @@ const way=(id,label,from,to,cock=null,weight=1,dip=0)=>({id,label,cock,weight,di
  * The three low ones sweep at thigh height, the level ones meet the arms, the high ones head and shoulders. */
 export const WAYS=[
  way('right','右',[R,M+.1],[L,M],null,1,.24),way('upRight','右上',[R*D,H*D],[L*D,B*.8]),
- way('up','上',[-.12,H],[.05,B]),way('upLeft','左上',[L*D,H*D],[R*D,B*.8],null,1,.16),
+ way('up','上',[-.12,H],[.05,B]),way('upLeft','左上',[L*D,H*D],[R*D,B*.8],null,1.15,.16),
  way('left','左',[L,M+.1],[R*.75,M],[.76,.30,-.58],1,.24),way('downLeft','左下',[L*D,B],[R*.7,-.55],[.62,-.35,-.70],1.1),
  way('down','下',[-.95,B],[.4,-.45],[-.25,-.45,-.86],1.3),way('downRight','右下',[R*D,B],[L*.8,-.55],[-.40,-.45,-.80],1.3)
 ];
 /** Seconds. wind: shortest wind-up. slow/fast: length of a cut without and with full charge.
  * bite: m/s a cut counts for at least, so that one which meets a limb early still goes in. */
 export const TEMPO={
- sword:{wind:.20,slow:.46,fast:.36,charge:.60,bite:17},
- axe:{wind:.27,slow:.55,fast:.43,charge:.75,bite:12.5},
- mace:{wind:.31,slow:.61,fast:.48,charge:.85,bite:10}
+ sword:{wind:.18,slow:.40,fast:.32,charge:.60,bite:17},
+ axe:{wind:.25,slow:.48,fast:.38,charge:.75,bite:12.5},
+ mace:{wind:.28,slow:.53,fast:.42,charge:.85,bite:10}
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),STEP=Math.PI/4,PULL=60,DEAD=14,STEER=.26;
 /** Progress of a cut: builds up, is fastest just past the middle, then runs out softly. */
@@ -51,7 +51,7 @@ export class Strike{
  get fresh(){return this.guarding&&this.clean&&this.guardAge<=PARRY.fresh}
  get cutting(){return this.phase==='cut'}
  /** Damage multiplier of a charged cut. */
- get power(){return 1+.4*this.charge}
+ get power(){return 1+.6*this.charge}
  get bite(){return TEMPO[this.kind].bite*(.72+.43*this.charge)}
  /** Only the driven part of the cut can wound, once. */
  get sharp(){return this.cutting&&!this.spent&&this.t>.18&&this.t<.9}
