@@ -49,7 +49,7 @@ export function makeActor(scene,parts,orc=false){
   if(!orc)add('bascinet',2,2,armorMat,true);
   inside('mbody',0,1);inside('mribs',0,1);inside('mskull',2,2,1,true);inside('mbrain',2,2,1,true);
   for(const side of [0,1]){
-    for(const [i,j,w] of [[3,5,1],[5,7,.82],[9,11,1.42],[11,13,1.02]]){inside('mflesh',i+side,j+side,orc&&i<9?w*1.42:w);inside('mbone',i+side,j+side)}
+    for(const [i,j,w] of [[3,5,1],[5,7,.82],[9,11,1.42],[11,13,1.02]]){inside('mflesh',i+side,j+side,orc&&i<9?w*.84:w);inside('mbone',i+side,j+side)}
     add(orc?'b_arm':'f_arm',3+side,5+side,orc?skin:cloth);add(orc?'b_fore':'f_fore',5+side,7+side,orc?skin:cloth);add((orc?'b_hand':'f_hand')+(side?'R':'L'),7+side,7+side,hands,true,orc?BRUTE.hand:1);if(orc){meshes.at(-1).held=true;add('b_claw'+(side?'R':'L'),7+side,7+side,hands,true,BRUTE.hand);meshes.at(-1).held=false}
     add('f_thigh',9+side,11+side,cloth);add('f_shin',11+side,13+side,cloth);add('f_foot',13+side,13+side,white,true);
     if(!orc){add('rarm',3+side,5+side,armorMat);add('rfore',5+side,7+side,armorMat);add('rthigh',9+side,11+side,armorMat);add('rshin',11+side,13+side,armorMat)}

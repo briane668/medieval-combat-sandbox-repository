@@ -6,24 +6,26 @@ import {Sound} from './sound.js';
 // What makes a blow feel heavy: frozen moments, a kick of the camera, trails, sparks, chips, light and sound.
 // Only shows and sounds, it never changes the fight. Everything scales with the force of the blow.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),UP=V(0,1,0);
-const SPARKS=90,CHIPS=60,TRAIL=26;
+const SPARKS=90,CHIPS=60,TRAIL=40;
 /** Seconds. stop: the whole picture holds its breath at contact. */
-export const FEEL={stop:{least:.035,most:.125,block:.05,parry:.11},shake:.085,/* how long a trail stays */trail:.085,finish:{time:1.15,rate:.2,zoom:1.4}};
+export const FEEL={stop:{least:.035,most:.15,block:.05,parry:.11},shake:.085,/* how long a trail stays */trail:.085,/* and a red one, that went through flesh */blood:.20,finish:{time:1.15,rate:.2,zoom:1.4}};
 const PITCH={sword:1.12,axe:.92,mace:.78};
 const M=new T.Matrix4,QT=new T.Quaternion,S=V(),D=V();
 
-/** A pale ribbon behind a blade that is cutting. */
+/** A pale ribbon behind a blade that is cutting. It turns red when the blade goes through flesh. */
 class Trail{
  constructor(scene){
   const g=new T.BufferGeometry,index=[];for(let i=0;i<TRAIL-1;i++){const a=i*2;index.push(a,a+1,a+2,a+1,a+3,a+2)}
   g.setIndex(index);g.setAttribute('position',new T.BufferAttribute(new Float32Array(TRAIL*6),3));g.setAttribute('color',new T.BufferAttribute(new Float32Array(TRAIL*8),4));
   this.mesh=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide}));this.mesh.frustumCulled=false;this.mesh.visible=false;this.mesh.renderOrder=2;scene.add(this.mesh);this.clear();
  }
- clear(){this.marks=[];this.mesh.visible=false}
+ clear(){this.marks=[];this.blood=false;this.was=false;this.mesh.visible=false}
+ get life(){return this.blood?FEEL.blood:FEEL.trail}
  static at(kind,grip,q){const end=V(...WEAPONS[kind].end);return [end.clone().multiplyScalar(kind==='sword'?.5:.72).applyQuaternion(q).add(grip),end.applyQuaternion(q).add(grip)]}
  step(f,now){
   const s=f.strike,on=!!f.grip&&s.cutting&&s.t>.1&&s.t<.97,[a,b]=Trail.at(f.kind,f.pose.grip,f.pose.q),last=this.marks.at(-1),speed=this.old?b.distanceTo(this.old)*120:0;this.old=b;
-  while(this.marks.length&&now-this.marks[0].t>FEEL.trail)this.marks.shift();
+  if(s.cutting&&!this.was){if(this.blood)this.marks=[];this.blood=false}this.was=s.cutting;
+  while(this.marks.length&&now-this.marks[0].t>this.life)this.marks.shift();
   if(on)this.marks.push({a,b,t:now,v:clamp((speed-4)/12,0,1)*(.35+.65*s.charge)});else if(last)last.over=true;
  }
  /** The newest end is where the weapon is drawn, between two steps of the fight. */
@@ -31,7 +33,7 @@ class Trail{
   const n=this.marks.length,list=this.marks.slice(-TRAIL+1);if(n>1&&!list.at(-1).over&&f.strike.cutting){const m=list.at(-1),[a,b]=Trail.at(f.kind,mesh.position,mesh.quaternion);list[list.length-1]={...m,a,b}}
   const k=list.length;this.mesh.visible=k>2;if(k<3)return;
   const p=this.mesh.geometry.attributes.position,c=this.mesh.geometry.attributes.color;
-  list.forEach((m,i)=>{const left=clamp(1-(now-m.t)/FEEL.trail,0,1),o=.36*m.v*left*left;p.setXYZ(i*2,m.a.x,m.a.y,m.a.z);p.setXYZ(i*2+1,m.b.x,m.b.y,m.b.z);c.setXYZW(i*2,.86,.9,.94,0);c.setXYZW(i*2+1,.95,.97,1,o)});
+  list.forEach((m,i)=>{const left=clamp(1-(now-m.t)/this.life,0,1),o=this.blood?.85*Math.max(.55,m.v)*left:.36*m.v*left*left;p.setXYZ(i*2,m.a.x,m.a.y,m.a.z);p.setXYZ(i*2+1,m.b.x,m.b.y,m.b.z);if(this.blood){c.setXYZW(i*2,.10,0,0,o*.35);c.setXYZW(i*2+1,.36,.002,.002,o)}else{c.setXYZW(i*2,.86,.9,.94,0);c.setXYZW(i*2+1,.95,.97,1,o)}});
   p.needsUpdate=c.needsUpdate=true;this.mesh.geometry.setDrawRange(0,(k-1)*6);
  }
 }
@@ -68,6 +70,7 @@ export class Feel{
   if(e.type==='hit'){
    const {hit}=e,k=clamp(hit.force/45,.12,1),by=e.by.kind,plate=e.who===me&&!hit.ram,blunt=hit.ram||by==='mace',at=hit.point,way=e.way,pitch=(hit.ram?.9:PITCH[by])*(1.12-.22*k);
    this.hold(FEEL.stop.least+(FEEL.stop.most-FEEL.stop.least)*k);this.jolt(.18+.5*k,way);this.hurt={actor:e.who.actor,way:way.clone(),k};
+   if(e.who!==me&&!blunt)this.trails[e.by===me?0:1].blood=true;
    const gone=e.who.down||hit.wound&&hit.wound.state!=='hurt';if(!gone){if(e.who===me)s.say('man',{gain:.3+.3*k,pan});// It grunts now and then, when a blow went deep. Most of them it swallows.
     else if(this.time-(this.cried??-9)>2.5&&Math.random()<(k>.7?.55:.2)){this.cried=this.time;s.say(k>.7?'agony':'pain',{gain:.35+.25*k,pan,weary:e.who.pain.agony})}}
    s.play(plate?'plate':blunt?'blunt':'flesh',{gain:.45+.55*k,pitch,pan});if(plate)s.play(blunt?'blunt':'flesh',{gain:.35*k+.1,pitch,pan});

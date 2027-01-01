@@ -51,7 +51,7 @@ const HURT=['orc_hurt_01','orc_hurt_02','orc_hurt_03'];
 const VOICE={
  breath:{weight:0,r:[['orc_roar',.5,.52,0,.9]]},attack:{weight:1,r:[['orc_attack',1,.74]]},snarl:{weight:1,r:[['orc_attack',1.1,.6],['orc_roar',.5,.7]]},
  pain:{weight:2,r:[[HURT,1.5,.76]]},agony:{weight:3,r:[[HURT,1.6,.64],['orc_attack',1,.58,.05]]},
- howl:{weight:4,r:[['orc_roar',1.9,.74],['orc_death',.9,.66,.04]]},death:{weight:5,r:[['orc_death',1.9,.62],['orc_roar',1,.5,.25]]},
+ howl:{weight:4,r:[['orc_roar',1.9,.74],['orc_death',.9,.66,.04]]},death:{weight:5,r:[['orc_death',1.5,.62],['orc_roar',.8,.5,.25]]},
  man:{weight:0,man:true,r:[[HURT,.7,1.28]]}
 };
 export class Sound{

@@ -1,8 +1,8 @@
 import * as T from 'three';
-// Makes an orc out of a strong man: a yoke of muscle for shoulders, arms like an ape's, claws.
+// Makes an orc out of a strong man: starved and crooked, all bone and sinew, with arms too long for it, and claws.
 const near=(a,s)=>Math.exp(-a*a/(s*s)),ramp=T.MathUtils.smoothstep,mix=T.MathUtils.lerp;
 /** Arms are this much longer than a man's, and hide that much more behind them. */
-export const BRUTE={arm:1.27,build:1.42,hand:1.55,head:1.10};
+export const BRUTE={arm:1.27,build:1.22,hand:1.42,head:1.06};
 const SKIN=new T.Color(0x77834b),pale=h=>{const c=new T.Color(h);return new T.Color(c.r/SKIN.r,c.g/SKIN.g,c.b/SKIN.b)};
 /** Normals that run smoothly over shared corners. */
 function smooth(g){
@@ -14,7 +14,7 @@ function bend(source,f){const g=source.clone(),p=g.attributes.position;for(let i
 /** Filth, scars and old burns on the hide. dark(x,y,z): 0..1, where it is black. Only where the skin is: cloth and leather stay. */
 function grime(g,dark,skin=()=>true){
  const p=g.attributes.position,c=g.attributes.color;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);if(!skin(x,y,z))continue;
-  const n=Math.sin(x*43+y*17)*Math.sin(z*51-y*23)+.5*Math.sin(y*61+x*29+z*37),k=(.80+.20*n)*(1-.72*Math.min(1,dark(x,y,z)+Math.max(0,n-.75)*.9));c.setXYZ(i,c.getX(i)*k*(1+.10*n),c.getY(i)*k,c.getZ(i)*k*(1-.1*n))}return g;
+  const n=Math.sin(x*43+y*17)*Math.sin(z*51-y*23)+.5*Math.sin(y*61+x*29+z*37),k=(.80+.20*n)*(1-.72*Math.min(1,dark(x,y,z)+Math.max(0,n-.75)*.9));c.setXYZ(i,c.getX(i)*k*(.94+.12*n),c.getY(i)*k*.84,c.getZ(i)*k*(.98-.1*n)) /* sallow, not leaf green */}return g;
 }
 /** Spikes of bone: [foot, direction, length, radius]. squash: undoes the stretching of the part along y. */
 function spikes(list,squash=1){return list.map(([at,way,l,r],k)=>{const g=new T.ConeGeometry(r,l,6).translate(0,l*.38,0).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(...way).normalize())).scale(1,squash,1).translate(...at),p=g.attributes.position,c=new Float32Array(p.count*3),base=pale(0x4d3c22),tip=pale(0xb9a77c),q=new T.Vector3;for(let i=0;i<p.count;i++){q.fromBufferAttribute(p,i);q.x-=at[0];q.y=(q.y-at[1])/squash;q.z-=at[2];base.clone().lerp(tip,ramp(q.length(),l*.1,l)).toArray(c,i*3)}g.setAttribute('color',new T.BufferAttribute(c,3));return g})}
@@ -28,14 +28,22 @@ function claw(side,merge){
  finger([-side*.012,-.022,.036],[[-side*.5,-.6,1,.036],[-side*.7,-1,.3,.028],[-side*1,-.9,-.3,.034]],.0115);return merge(L);
 }
 export function makeBrute(P,merge){
- const arm=y=>1.38+.62*near(y-.12,.24)+.20*near(y-.58,.2),fore=y=>1.42+.50*near(y-.30,.26)+.42*ramp(y,.55,1);
- P.b_arm=grime(bend(P.f_arm_b,(x,y,z)=>[x*arm(y),y<.02?y-.10*(1-Math.min(1,Math.hypot(x,z)/.06)):y,z*arm(y)]),(x,y)=>.35*ramp(y,.7,1.1));
+ // Thin limbs with thick joints; the cords show under the hide.
+ const cord=(x,z,y)=>1+.07*Math.sin(Math.atan2(z,x)*5+y*3)*near(y-.5,.35);
+ const arm=y=>.98+.20*near(y-.08,.16)-.10*near(y-.45,.22)+.24*near(y-1,.13),fore=y=>1.0+.30*near(y-.02,.12)-.02*near(y-.35,.2)+.24*ramp(y,.72,1);
+ P.b_arm=grime(bend(P.f_arm_b,(x,y,z)=>{const k=arm(y)*cord(x,z,y);return [x*k,y<.02?y-.07*(1-Math.min(1,Math.hypot(x,z)/.055)):y,z*k]}),(x,y)=>.10+.35*ramp(y,.7,1.1));
  // Black to the elbow, as if it had reached into a fire; a spur of bone at the elbow.
- P.b_fore=merge([grime(bend(P.f_fore_b,(x,y,z)=>[x*fore(y),y,z*fore(y)]),(x,y)=>.35+.6*ramp(y,.1,.8)),...spikes([[[0,.05,-.045],[0,-.7,-1],.11,.024]],1/.48)]);
- // The chest spreads towards the shoulders, and a yoke of muscle climbs from there to the skull.
- const trunk=bend(P.f_torso_b,(x,y,z)=>{const up=ramp(y,.40,.80),ax=Math.abs(x),yoke=ramp(y,.82,.97)*near(ax-.10,.10);return [x*(1+.34*up),y+yoke*(z>0?.10:.22),z*(1+.30*up)-(z<0?.045*near(y-.84,.2):0)]});
- grime(trunk,(x,y,z)=>.25*ramp(y,.86,1.05)+.35*near(y-.42,.1)+(z<0?.3:0),(x,y)=>y>.16);
+ P.b_fore=merge([grime(bend(P.f_fore_b,(x,y,z)=>{const k=fore(y)*cord(x,z,y);return [x*k,y,z*k]}),(x,y)=>.35+.6*ramp(y,.1,.8)),...spikes([[[0,.04,-.035],[0,-.7,-1],.10,.02]],1/.48)]);
+ // No chest to speak of: the breast is sunken, the ribs stand out, the belly hangs. One shoulder sits higher.
+ const ribs=(x,y,z)=>ramp(y,.40,.50)*(1-ramp(y,.80,.90))*ramp(Math.abs(x),.022,.06),wave=(x,y)=>Math.sin((y+Math.abs(x)*.5)*58),body=(x,y)=>y>.2&&y<.95;
+ const trunk=bend(P.f_torso_b,(x,y,z)=>{
+  const up=ramp(y,.45,.82),ax=Math.abs(x),front=z>0?1:0,yoke=ramp(y,.84,.97)*near(ax-.08,.08),pec=near(Math.hypot(ax-.068,y*.5-.375),.06),rib=ribs(x,y,z)*wave(x,y)*.0075;
+  const r=Math.hypot(x,z)||1,belly=near(y-.30,.13)*front;
+  return [x*(1+.05*up+.07*near(y-.30,.14)-.07*near(y-.60,.12))+x/r*rib,y+yoke*(front?.05:.13)+.030*up*Math.sign(x)*ramp(ax,.03,.12),z*(1+.02*up)-front*pec*.024+front*belly*.026+z/r*rib-(z<0?.05*near(y-.80,.2):0)]});
+ {const p=P.f_torso_b.attributes.position,c=trunk.attributes.color;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);if(!body(x,y))continue;const w=ribs(x,y,z),k=.84+.34*w*wave(x,y)-.22*near(x,.016)*ramp(y,.45,.6)*(z>0);c.setXYZ(i,k,k,k)}}
+ grime(trunk,()=>.75,(x,y)=>y<.06);
+ grime(trunk,(x,y,z)=>.25*ramp(y,.86,1.05)+.25*near(y-.42,.1)+(z<0?.3:0),(x,y)=>y>.2);
  // Bone breaks through the shoulders, more on one side than on the other.
- P.b_torso=merge([trunk,...spikes([-1,1].flatMap(s=>{const k=s>0?1.35:1;return [[[s*.19,1.02,-.06],[s*.5,1,-.5],.17*k,.027*k],[[s*.262,.95,-.05],[s*1,.9,-.4],.21*k,.032*k],[[s*.115,1.05,-.10],[s*.25,.8,-1],.15*k,.023*k]]}).concat([[[0,.90,-.17],[0,.5,-1],.15,.026],[[0,.74,-.165],[0,.4,-1],.12,.024],[[0,.58,-.14],[0,.3,-1],.09,.02]]),1/.52)]);
+ P.b_torso=merge([trunk,...spikes([-1,1].flatMap(s=>{const k=s>0?1.3:.8,h=s>0?.03:-.03;return [[[s*.135,.97+h,-.05],[s*.5,1,-.5],.15*k,.023*k],[[s*.185,.90+h,-.045],[s*1,.9,-.4],.18*k,.026*k],[[s*.085,1.0+h,-.08],[s*.25,.8,-1],.13*k,.02*k]]}).concat([[[0,.88,-.155],[0,.5,-1],.14,.022],[[0,.73,-.15],[0,.4,-1],.11,.02],[[0,.57,-.125],[0,.3,-1],.08,.018]]),1/.52)]);
  for(const k of ['L','R']){P['b_hand'+k]=grime(P['f_hand'+k].clone(),()=>.95);P['b_claw'+k]=claw(k==='L'?1:-1,merge)}
 }

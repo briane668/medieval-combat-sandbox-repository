@@ -10,7 +10,7 @@ try {
  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.19',{timeout:30000});
+ await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.20',{timeout:30000});
  await checkSounds(page);
  const state=()=>page.evaluate(()=>window.__iron.state());
  // Default mode: each of the eight pulls winds up its own side, and letting go cuts once.
@@ -66,7 +66,7 @@ try {
   await page.mouse.move(640,400);await page.mouse.down();
   await page.mouse.move(1100,400);await page.waitForTimeout(200);
   let r=await state();assert(r.gripError<.005);
-  await page.mouse.move(180,400);await page.waitForTimeout(200);
+  await page.mouse.move(180,400);await wait(from=>window.__iron.state().armAngles.sweep>from,r.armAngles.sweep); // a hit on the way may freeze the picture for a moment
   let l=await state();assert(l.gripError<.005);assert(l.armAngles.sweep>r.armAngles.sweep);
   await page.mouse.up();
  }
