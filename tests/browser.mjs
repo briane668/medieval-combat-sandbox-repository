@@ -9,11 +9,12 @@ try {
  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.10',{timeout:30000});
+ await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.11',{timeout:30000});
  const state=()=>page.evaluate(()=>window.__iron.state());
  // Default mode: each of the eight pulls winds up its own side, and letting go cuts once.
  const wait=(f,arg)=>page.waitForFunction(f,arg,{timeout:15000});
  assert.equal((await state()).mode,'directional');
+ assert.equal((await state()).spar,true);await page.keyboard.press('KeyT');assert.equal((await state()).spar,false);
  for(const [id,dx,dy] of [['upRight',50,-50],['up',0,-60],['upLeft',-50,-50],['left',-60,0],['downLeft',-50,50],['down',0,60],['downRight',50,50],['right',60,0]]){
   await page.keyboard.press('KeyR');await page.mouse.move(640,520);await page.mouse.down();await page.mouse.move(640+dx,520+dy,{steps:4});
   await wait(id=>{const s=window.__iron.state();return s.phase==='wind'&&s.way===id&&s.charge>.2},id);
@@ -23,6 +24,18 @@ try {
  }
  await page.keyboard.press('KeyR');await page.mouse.move(640,520);await page.mouse.down();await page.mouse.move(700,460);await page.mouse.down({button:'right'});await page.mouse.up({button:'right'});await page.mouse.up();
  await page.waitForTimeout(900);assert.equal((await state()).hits,0,'right button cancels');assert.equal((await state()).phase,'ready');
+ // The orc attacks: read its side and hold the right button towards it. Unanswered blows cost health.
+ await page.keyboard.press('KeyT');await page.keyboard.press('KeyR');await wait(()=>window.__iron.state().myHp<100);
+ const pull={right:[60,0],upRight:[50,-50],up:[0,-60],upLeft:[-50,-50],left:[-60,0],downLeft:[-50,50],down:[0,60],downRight:[50,50]};
+ let blocked=false;
+ for(let n=0;n<6&&!blocked;n++){
+  await page.keyboard.press('KeyR');await wait(()=>window.__iron.state().foePhase==='wind');const {incoming}=await state();
+  await page.mouse.move(640,520);await page.mouse.down({button:'right'});await page.mouse.move(640+pull[incoming][0],520+pull[incoming][1]);
+  assert((await state()).guarding);assert.equal((await state()).guardWay,incoming);await page.screenshot({path:'/tmp/iron-v11-guard.png'});
+  await wait(()=>['stun','ready'].includes(window.__iron.state().foePhase));const s=await state();blocked=s.foePhase==='stun'&&s.myHp===100;await page.mouse.up({button:'right'}); // a feint may slip past: try again
+ }
+ assert(blocked,'guard stops the blow');assert.equal((await state()).guarding,false);
+ await page.keyboard.press('KeyT');
  // Free mode, as before.
  await page.keyboard.press('KeyV');assert.equal((await state()).mode,'free');await page.keyboard.press('KeyR');
  await page.waitForTimeout(120);let before=await state();assert.equal(before.parts,14);assert(before.gripError<.005);

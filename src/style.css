@@ -9,3 +9,12 @@
 #compass .arrow:before{content:"";position:absolute;right:8px;top:47px;border:9px solid transparent;border-left:15px solid #ffcf8d;border-right:0}
 #compass b{position:absolute;inset:0;display:grid;place-items:center;color:#f8e4b2;font-size:17px;text-shadow:0 1px 4px #000}
 body:not(.free) .fre,body.free .dir{display:none}
+#compass.block .ring{background:#8fc4e8}#compass.block .arrow:before{border-left-color:#8fc4e8}
+.mine{margin-top:12px}.bar.mine{margin:8px 0 0}.bar.mine i{background:#7c9a5e}
+.duel{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:3}
+.duel i{position:absolute;left:-85px;top:-85px;width:170px;height:170px;border-radius:50%;opacity:0;transition:opacity .1s}
+.duel .shield{transform:rotate(var(--guard));background:conic-gradient(from 22.5deg,#8fc4e8 135deg,transparent 0);-webkit-mask:radial-gradient(circle,transparent 78px,#000 79px 83px,transparent 84px);mask:radial-gradient(circle,transparent 78px,#000 79px 83px,transparent 84px)}
+.duel .blow{transform:rotate(var(--threat))}
+.duel .blow:before{content:"";position:absolute;right:-22px;top:70px;border:15px solid transparent;border-right:26px solid #e9a13b;border-left:0}
+.duel.hot .blow:before{border-right-color:#ff4a36}
+.duel.guard .shield,.duel.threat .blow{opacity:.95}

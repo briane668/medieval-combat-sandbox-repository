@@ -23,7 +23,7 @@ export function partTransform(j,part,scale=1){const [id,label,i,k,r,mul]=part,A=
 return {id,label,center:A.clone().add(B).multiplyScalar(.5),rotation:D.lengthSq()>1e-9?new T.Quaternion().setFromUnitVectors(UP,D.clone().normalize()):new T.Quaternion(),half:D.length()/2,r:r*scale,mul};}
 export function damageFor(speed,mass,mul){return Math.round(clamp(speed*speed*mass*.04*mul,3,42))}
 export class LabPhysics{
- constructor(){this.world=new RAPIER.World({x:0,y:0,z:0});this.world.timestep=1/120;this.queue=new RAPIER.EventQueue(true);this.parts=new Map;this.weaponColliders=new Set;this.weapon=null;this.kind='sword';this.contacts=new Set;this.cooldown=0;this.hp=100;this.hits=0;this.lastHit=null;this.tipSpeed=0;this.power=1;}
+ constructor(){this.world=new RAPIER.World({x:0,y:0,z:0});this.world.timestep=1/120;this.queue=new RAPIER.EventQueue(true);this.parts=new Map;this.weaponColliders=new Set;this.weapon=null;this.kind='sword';this.contacts=new Set;this.cooldown=0;this.hp=100;this.hits=0;this.lastHit=null;this.tipSpeed=0;this.power=1;this.ward=false;}
  makeTarget(j,scale){for(const p of this.parts.values())this.world.removeRigidBody(p.body);this.parts.clear();
  for(const spec of PARTS){const t=partTransform(j,spec,scale),body=this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(...t.center.toArray()).setRotation(t.rotation));
  let desc=t.half>0?RAPIER.ColliderDesc.capsule(t.half,t.r):RAPIER.ColliderDesc.ball(t.r);let col=this.world.createCollider(desc.setFriction(.6).setRestitution(.08).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),body);this.parts.set(col.handle,{...t,body,col,spec});}}
@@ -43,11 +43,11 @@ export class LabPhysics{
    const f=i/steps,g=from.clone().lerp(grip,f),r=q.clone().slerp(rotation,f),next=g.clone().add(local.clone().applyQuaternion(r));
    const speed=next.distanceTo(previous)/sub;previous=next;peak=Math.max(peak,speed);
    b.setNextKinematicTranslation(g);b.setNextKinematicRotation(r);
-   this.cooldown=Math.max(0,this.cooldown-sub);hit=this.advance(active,speed,sub)||hit;
+   this.cooldown=Math.max(0,this.cooldown-sub);hit=this.advance(active&&!hit,speed,sub)||hit;
   }
   this.tipSpeed=peak;return hit;
  }
- reset(){this.hp=100;this.hits=0;this.lastHit=null;this.tipSpeed=0;this.cooldown=.15;this.contacts.clear();this.lastTip=null;}
+ reset(){this.hp=100;this.ward=false;this.hits=0;this.lastHit=null;this.tipSpeed=0;this.cooldown=.15;this.contacts.clear();this.lastTip=null;}
  step(grip,rotation,active,dt=1/120){this.cooldown=Math.max(0,this.cooldown-dt);const w=WEAPONS[this.kind],b=this.weapon;if(!b)return null;
  // Rapier owns the real weapon pose. Bounded velocity servos act as the player's hand, and contacts are resolved by the rigid-body solver.
  let position=V(b.translation().x,b.translation().y,b.translation().z),q=Q(b.rotation()),lv=V(b.linvel().x,b.linvel().y,b.linvel().z),av=V(b.angvel().x,b.angvel().y,b.angvel().z);
@@ -60,7 +60,7 @@ export class LabPhysics{
  }
  advance(active,speed,dt){const w=WEAPONS[this.kind];this.world.timestep=dt;this.world.step(this.queue);
  let began=[];this.queue.drainCollisionEvents((a,b,started)=>{let part=this.weaponColliders.has(a)?this.parts.get(b):this.weaponColliders.has(b)?this.parts.get(a):null;if(!part)return;let key=a+':'+b;if(started){this.contacts.add(key);began.push(part)}else this.contacts.delete(key)});
- if(active&&this.hp>0&&this.cooldown<=0&&speed>1.25&&began.length){let part=began[0],d=Math.round(damageFor(speed,w.mass,part.mul)*this.power);this.hp=Math.max(0,this.hp-d);this.hits++;this.cooldown=.22;this.lastHit={id:part.id,label:part.label,damage:d,point:part.center.clone(),speed};return this.lastHit}
+ if(active&&this.hp>0&&this.cooldown<=0&&speed>1.25&&began.length){if(this.ward){this.cooldown=.22;return {warded:true}}let part=began[0],d=Math.round(damageFor(speed,w.mass,part.mul)*this.power);this.hp=Math.max(0,this.hp-d);this.hits++;this.cooldown=.22;this.lastHit={id:part.id,label:part.label,damage:d,point:part.center.clone(),speed};return this.lastHit}
  return null;
  }
 }

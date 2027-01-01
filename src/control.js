@@ -30,6 +30,18 @@ const GUARDS=[ // rows: low, middle, high; columns: right, centre, left
 ];
 // A fast sideways swing with a raised arm is a high cut through the target, not a wave above the head.
 const HIGH_CUT=g([.09,.14,.51],[.04,.20,.98],[-.75,-.60,.15]);
+/** Guards against a blow from each side, in the order of strike.js WAYS. The blade stands across the line of attack. */
+const BLOCKS=[
+ g([-.10,-.18,.36],[-.14,.96,.22],[-.60,-.75,-.20]),g([-.08,.06,.38],[-.05,.90,.42],[-.70,-.65,0]),
+ g([-.06,.26,.36],[.93,.22,.28],[-.85,-.35,.15]),g([.30,.04,.38],[.10,.92,.36],[-.60,-.75,.10]),
+ g([.36,-.16,.34],[.14,.96,.22],[-.60,-.75,0]),g([.32,-.06,.38],[.38,-.86,.34],[-.75,-.45,.20]),
+ g([-.04,-.26,.42],[.90,-.24,.36],[-.70,-.65,-.20]),g([-.12,-.10,.38],[-.22,-.90,.36],[-.85,-.35,-.10])
+];
+/** Turn a towards b. Opposite directions swing round the front, never through the hand. */
+function turnTo(a,b,t){
+ const angle=a.angleTo(b),axis=V().crossVectors(a,b);if(axis.lengthSq()<1e-4)axis.crossVectors(a,V(0,0,1)).addScalar(1e-6);
+ return a.clone().applyAxisAngle(axis.normalize(),angle*t);
+}
 const weights=x=>[x*(x-1)/2,1-x*x,x*(x+1)/2];
 // A chop is drawn in to the centre line, where the target is, before the arm recovers to its own side.
 function guard(aim,commit=0,chop=0){
@@ -97,13 +109,25 @@ export function weaponPose(actor,kind,aim){
 export class Swing{
  constructor(){this.kind='sword';this.reset()}
  reset(kind=this.kind){
-  this.kind=kind;this.aim={...READY};this.vel={sweep:0,raise:0};this.commit=this.chop=this.cocked=0;this.numb=0;
+  this.kind=kind;this.aim={...READY};this.vel={sweep:0,raise:0};this.commit=this.chop=this.cocked=0;this.numb=this.brace=this.braceSoft=0;this.stand=null;
   this.twist=this.lean=null;this.blade=this.lastHand=this.lastRest=null;
  }
  /** A body was struck: the weapon bites, loses speed, and the arm needs a moment to drive again. */
  impact(){this.vel.sweep*=.35;this.vel.raise*=.35;this.omega?.multiplyScalar(.3);this.numb=.09}
+ /** The own cut was stopped by a guard: the weapon springs back. */
+ recoil(){this.vel.sweep*=-.35;this.vel.raise*=-.35;this.omega?.multiplyScalar(-.45)}
+ /** A blow landed on the own guard. */
+ jar(away){this.vel.sweep+=3;this.omega?.add(V(away.z,0,-away.x).multiplyScalar(4))}
+ get reach(){return WEAPONS[this.kind].length}
  /** Advance the arm, and lead with hips and torso. A planned cut passes its own `path`; `drive` overrides the spring. */
- body(actor,target,active,dt,{path=null,drive:spring=null,cock=null,hold=0}={}){
+ body(actor,target,active,dt,{path=null,drive:spring=null,cock=null,hold=0,block=null}={}){
+  // Raise or lower a guard; changing sides moves the raised guard across.
+  if(block!==null){
+   const to=BLOCKS[block],copy=()=>({hand:to.hand.clone(),blade:to.blade.clone(),pole:to.pole.clone()}),t=ease(34,dt);
+   if(!this.stand||this.brace<.02){this.stand=copy();this.standSoft=copy()}
+   for(const [a,b] of [[this.standSoft,to],[this.stand,this.standSoft]]){a.hand.lerp(b.hand,t);a.pole.lerp(b.pole,t).normalize();a.blade=turnTo(a.blade,b.blade,t)}
+  }
+  this.braceSoft+=((block===null?0:1)-this.braceSoft)*ease(path?60:32,dt);this.brace+=(this.braceSoft-this.brace)*ease(path?60:32,dt);
   // A planned cut may keep the blade cocked behind the hand until it is released.
   if(cock)this.cockBlade=V(...cock).normalize();const cocked=cock?hold:0;this.cocked+=(cocked-this.cocked)*ease(path&&cocked<this.cocked?60:11,dt);
   const h=spring??HANDLING[this.kind],n=8,s=dt/n;this.numb=Math.max(0,this.numb-dt);
@@ -131,9 +155,11 @@ export class Swing{
  }
  /** Place both arms, then let the blade swing from the moving hand. */
  arm(actor,dt){
-  const h=HANDLING[this.kind],G=guard(this.aim,this.commit,this.chop),arm=solveArm(actor,G),f=arm.wrist.clone().sub(arm.elbow).normalize();
+  const h=HANDLING[this.kind],G=guard(this.aim,this.commit,this.chop);
+  if(this.brace>.001){G.hand.lerp(this.stand.hand,this.brace);G.pole.lerp(this.stand.pole,this.brace).normalize()}
+  const arm=solveArm(actor,G),f=arm.wrist.clone().sub(arm.elbow).normalize();
   // Late release: the wrist stays cocked while the arm speeds up, and opens as it slows down.
-  const held={sweep:this.aim.sweep-this.vel.sweep*RELEASE,raise:this.aim.raise-this.vel.raise*RELEASE},rest=guard(held,this.commit,this.chop).blade;
+  const held={sweep:this.aim.sweep-this.vel.sweep*RELEASE,raise:this.aim.raise-this.vel.raise*RELEASE},pointed=guard(held,this.commit,this.chop).blade,rest=this.brace>.001?turnTo(pointed,this.stand.blade,this.brace):pointed;
   if(this.cocked>.001)rest.lerp(this.cockBlade,this.cocked).normalize();
   if(!this.blade){this.blade=rest.clone();this.omega=V();this.edge=restEdge(rest,f);this.lastHand=arm.wrist.clone();this.lastRest=rest.clone();this.handVel=V();this.pull=V()}
   const vel=arm.wrist.clone().sub(this.lastHand).divideScalar(dt),accel=vel.clone().sub(this.handVel).divideScalar(dt).clampLength(0,170);

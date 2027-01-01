@@ -23,15 +23,40 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),STEP=Math.PI/4,PULL=60,DEAD=14,ST
 /** Progress of a cut: builds up, is fastest just past the middle, then runs out softly. */
 export function pace(t){const x=Math.pow(clamp(t,0,1),1.18);return x*x*x*(x*(x*6-15)+10)}
 
+/** Facing each other, my right is your left. */
+export const mirrorWay=k=>(12-k)%8;
+export const wayGap=(a,b)=>{const d=Math.abs(a-b)%8;return Math.min(d,8-d)};
+/** Which of the eight sides a pull points to, a little sticky between neighbours. */
+function pulled(p,dx,dy,way){
+ p.x+=dx;p.y+=dy;const n=Math.hypot(p.x,p.y);if(n>PULL){p.x*=PULL/n;p.y*=PULL/n}
+ if(n<DEAD)return way;
+ const angle=Math.atan2(p.y,p.x),off=Math.atan2(Math.sin(angle-way*STEP),Math.cos(angle-way*STEP));
+ return Math.abs(off)>STEP*.62?((Math.round(angle/STEP)%8)+8)%8:way;
+}
+/** Seconds after raising the guard: it holds from `up`, and is a perfect parry until `fresh`. */
+export const PARRY={up:.06,fresh:.28,again:.45};
+
+/** One fighter's intentions: ready, wind, cut, follow, guard, stun. */
 export class Strike{
- constructor(){this.way=1;this.reset()}
- reset(kind='sword'){this.kind=kind;this.phase='ready';this.time=0;this.held=false;this.pull={x:0,y:0};this.steer={sweep:0,raise:0};this.charge=0;this.spent=false;this.stall=0}
+ constructor(){this.way=1;this.guardWay=2;this.slow=1;this.reset()}
+ reset(kind='sword'){this.kind=kind;this.phase='ready';this.time=0;this.held=false;this.pull={x:0,y:0};this.steer={sweep:0,raise:0};this.charge=0;this.spent=false;this.stall=0;this.guardHeld=false;this.guardAge=0;this.sinceGuard=9;this.stunned=0;this.clean=true}
+ get guarding(){return this.phase==='guard'}
+ /** A guard covers its own side and both neighbours. `way` is seen by the defender. */
+ covers(way){return this.guarding&&this.guardAge>=PARRY.up&&wayGap(way,this.guardWay)<=1}
+ get fresh(){return this.guarding&&this.clean&&this.guardAge<=PARRY.fresh}
  get cutting(){return this.phase==='cut'}
  /** Damage multiplier of a charged cut. */
  get power(){return 1+.4*this.charge}
  /** Only the driven part of the cut can wound, once. */
  get sharp(){return this.cutting&&!this.spent&&this.t>.18&&this.t<.9}
- press(){this.held=true;this.pull={x:0,y:0};if(!this.cutting)this.begin()}
+ press(){this.held=true;this.pull={x:0,y:0};if(!this.cutting&&this.phase!=='stun')this.begin()}
+ guard(on){
+  if(on&&!this.guardHeld){this.pull={x:0,y:0};this.cancel();this.guardAge=0;this.clean=this.sinceGuard>PARRY.again}
+  if(!on&&this.guardHeld)this.sinceGuard=0;
+  this.guardHeld=on;if(!on&&this.guarding)this.phase='ready';
+ }
+ /** Struck, or thrown back by a guard. */
+ stun(time,back=false){this.phase='stun';this.stunned=time;this.time=0;this.rest=back?{...this.start}:READY;this.guardAge=0}
  begin(){this.phase='wind';this.time=0;this.charge=0}
  release(){this.held=false}
  cancel(){this.held=false;if(this.phase==='wind'){this.phase='ready';this.time=0}}
@@ -40,22 +65,24 @@ export class Strike{
   if(this.cutting){ // small corrections while the weapon is on its way
    this.steer.sweep=clamp(this.steer.sweep-dx*.0022,-STEER,STEER);this.steer.raise=clamp(this.steer.raise+dy*.0022,-STEER,STEER);
   }
-  if(!this.held)return;
-  const p=this.pull;p.x+=dx;p.y+=dy;const n=Math.hypot(p.x,p.y);if(n>PULL){p.x*=PULL/n;p.y*=PULL/n}
-  if(n<DEAD)return;
-  const angle=Math.atan2(p.y,p.x),off=Math.atan2(Math.sin(angle-this.way*STEP),Math.cos(angle-this.way*STEP));
-  if(Math.abs(off)>STEP*.62)this.way=((Math.round(angle/STEP)%8)+8)%8; // a little stickiness between neighbours
+  if(this.held)this.way=pulled(this.pull,dx,dy,this.way);else if(this.guardHeld)this.guardWay=pulled(this.pull,dx,dy,this.guardWay);
  }
  impact(){this.spent=true;this.stall=.075}
  /** @returns what the arm must do this step: {target, active, path?} */
  step(aim,dt){
-  const w=WAYS[this.way],tempo=TEMPO[this.kind];this.time+=dt;
+  const w=WAYS[this.way],tempo=TEMPO[this.kind];this.time+=dt;this.sinceGuard+=dt;
+  if(this.phase==='stun'){
+   if(this.time<this.stunned)return {target:this.rest,active:true,drive:DAZED};
+   this.phase='ready';if(this.held)this.begin();
+  }
+  if(this.phase==='ready'&&this.guardHeld){this.phase='guard';this.guardAge=0}
+  if(this.guarding){this.guardAge+=dt;const a=this.guardWay*STEP;return {target:{sweep:-.35*Math.cos(a),raise:.1+.3*Math.sin(a)},active:true,drive:WINDUP,block:this.guardWay}}
   if(this.phase==='wind'){
    this.charge=clamp((this.time-tempo.wind)/tempo.charge,0,1);
    const gap=Math.hypot(aim.sweep-w.from.sweep,aim.raise-w.from.raise),near=gap<.30;
    if(!this.held&&this.time>=tempo.wind&&(near||this.time>.7)){
     this.phase='cut';this.time=this.t=0;this.spent=false;this.stall=0;this.steer={sweep:0,raise:0};
-    this.start={...aim};this.end=w.to;this.length=(tempo.slow+(tempo.fast-tempo.slow)*this.charge)*w.weight;
+    this.start={...aim};this.end=w.to;this.length=(tempo.slow+(tempo.fast-tempo.slow)*this.charge)*w.weight*this.slow;
    }else return {target:w.from,active:true,drive:WINDUP,cock:w.cock,hold:1-clamp(gap/1.1,0,1)};
   }
   if(this.cutting){
@@ -72,4 +99,4 @@ export class Strike{
  }
  at(t){const s=pace(t),bend=Math.sin(Math.PI*s),o={};for(const k of ['sweep','raise'])o[k]=this.start[k]+(this.end[k]-this.start[k])*s+this.steer[k]*bend;return o}
 }
-const WINDUP={freq:13,damp:1,accel:85};
+const WINDUP={freq:13,damp:1,accel:85},DAZED={freq:8,damp:1,accel:60};
