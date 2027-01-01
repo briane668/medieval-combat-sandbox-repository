@@ -57,3 +57,11 @@ for(const calm of [false,true]){
  f.reset();f.on(event,me);
  assert.equal(f.sound.played.pain,2,'fresh fight clears voice cooldown');
 }
+
+// A strike on the player's suit must not also play the exposed flesh hit.
+{
+ const f=new Feel(scene),me={actor:{group:new T.Group}};
+ f.on({type:'hit',by:{kind:'axe'},who:me,hit:{force:30,point:V()},way:V(0,0,1)},me);
+ assert.equal(f.sound.played.plate,1);
+ assert(!f.sound.played.flesh&&!f.sound.played.blunt);
+}

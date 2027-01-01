@@ -74,7 +74,7 @@ export class Feel{
    if(e.who!==me&&!blunt)this.trails[e.by===me?0:1].blood=true;
    const gone=e.who.down||hit.wound&&hit.wound.state!=='hurt';if(!gone){if(e.who===me)s.say('man',{gain:.3+.3*k,pan});
     else if(this.time-this.cried>1.15&&k>=.34){this.cried=this.time;s.say(k>.7?'agony':'pain',{after:.095,gain:.30+.22*k,pan,weary:e.who.pain.agony})}}
-   s.play(plate?'plate':blunt?'blunt':'flesh',{gain:.45+.55*k,pitch,pan,weapon:by,stab:hit.stab,force:k});if(plate)s.play(blunt?'blunt':'flesh',{gain:.35*k+.1,pitch,pan});
+   s.play(plate?'plate':blunt?'blunt':'flesh',{gain:.45+.55*k,pitch,pan,weapon:by,stab:hit.stab,force:k});
    const back=way.clone().multiplyScalar(-1);
    if(plate){this.spark(at,back,8+Math.round(16*k),3.2+2*k);this.chip(at,back,2+Math.round(4*k),1.8,[0x8c928f,0xb4b8b4,0x34495a]);this.flash(at,1.2+2*k)}
   }

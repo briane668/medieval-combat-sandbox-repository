@@ -10,10 +10,10 @@ export async function checkSounds(page){
  assert(all.whoosh.loudestMs>120&&all.whoosh.loudestMs<330,'a swing is loudest in the middle');assert(all.parry.brightHz>all.flesh.brightHz&&all.blunt.brightHz<all.plate.brightHz);
  // The recordings and the voice of the orc, as loud as they really come out.
  const real=await page.evaluate(async()=>{const {Sound}=await import('/src/sound.js'),from=new Sound;await from.load();const out={files:Object.keys(from.samples).length};
-  for(const [how,name] of [['say','pain'],['say','agony'],['say','howl'],['say','death'],['say','attack'],['say','breath'],['play','flesh'],['play','block'],['play','cut'],['play','whoosh']]){
+  for(const [how,name] of [['say','pain'],['say','agony'],['say','howl'],['say','death'],['say','attack'],['say','breath'],['play','flesh'],['play','block'],['play','plate'],['play','parry'],['play','cut'],['play','whoosh']]){
    const c=new OfflineAudioContext(2,44100*4,44100);Object.defineProperty(c,'state',{value:'running'});const s=new Sound;s.samples=from.samples;s.ctx=c;s.out=c.createGain();s.out.connect(c.destination);s[how](name);
    const d=(await c.startRendering()).getChannelData(0);let peak=0,end=0,bad=false;d.forEach((x,i)=>{if(!Number.isFinite(x))bad=true;const a=Math.abs(x);if(a>peak)peak=a;if(a>.01)end=i});out[name]={peak:+peak.toFixed(2),lengthMs:Math.round(end/44.1),bad}}return out});
- console.table(real);assert.equal(real.files,18,'all recordings load');for(const [name,s] of Object.entries(real))if(name!=='files')assert(!s.bad&&s.peak>.08&&s.peak<2.6&&s.lengthMs<3900,name+' level '+s.peak);
+ console.table(real);assert.equal(real.files,28,'all recordings load');for(const [name,s] of Object.entries(real))if(name!=='files')assert(!s.bad&&s.peak>.08&&s.peak<2.6&&s.lengthMs<3900,name+' level '+s.peak);
  // Exercise the actual weapon mix, including the independent round robin.
  const hits=await page.evaluate(async()=>{
   const {Sound,noiseBuffer}=await import('/src/sound.js'),s=new Sound;
@@ -34,11 +34,12 @@ export async function checkSounds(page){
    const energy=d=>d.reduce((total,x)=>total+x*x,0);
    const clarity=energy(rendered.getChannelData(1))/energy(data);
    const rms=(a,b)=>Math.sqrt(data.slice(a,b).reduce((v,x)=>v+x*x,0)/(b-a));
-   out.push({turn:s.tear,slash:s.slash,clarity,release:rms(8640,12480),edge:rms(0,288),body:rms(480,2400),tail:rms(4800,8400)});
+   out.push({turn:s.tear,pierce:s.pierce,slash:s.slash,clarity,release:rms(8640,12480),edge:rms(0,288),body:rms(480,2400),tail:rms(4800,8400)});
   }
   return out;
  });
- assert.deepEqual(hits.map(x=>x.turn),[0,1,2,2,2,2]);
+ assert.deepEqual(hits.map(x=>x.turn),[0,1,1,1,1,1]);
+ assert.deepEqual(hits.map(x=>x.pierce),[0,0,1,1,1,1]);
  assert.deepEqual(hits.map(x=>x.slash),[1,1,1,2,3,4]);
  for(const i of [0,3,4,5]){
   assert(hits[i].clarity>.32,'sword cuts retain high frequencies above 1.8 kHz');
@@ -46,5 +47,23 @@ export async function checkSounds(page){
  }
  for(const hit of hits)assert(hit.edge>.005&&hit.body>.08&&hit.tail>.01,'edge, contact and wet tail');
  assert(hits[0].edge>hits[2].edge,'shorter, quieter edge on a thrust');
+ // Check the sample selected on each contact, including wraparound.
+ const rotation=await page.evaluate(async()=>{
+  const {Sound}=await import('/src/sound.js'),s=new Sound;
+  await s.load();
+  const keys=[];
+  s.ctx={state:'running'};
+  s.take=([key])=>{if(s.samples[key]){keys.push(key);return true}};
+  for(let i=0;i<5;i++){
+   s.play('flesh',{weapon:'sword'});
+   s.play('flesh',{weapon:'sword',stab:true});
+   s.play('block');
+   s.play('parry');s.play('plate');
+  }
+  return keys;
+ });
+ assert.deepEqual(rotation,Array.from({length:5},(_,i)=>[
+  'sword_slash_'+(1+i%4),'sword_pierce_'+(1+i%3),'guard_'+(1+i%4),'guard_perfect','armor_struck'
+ ]).flat());
  console.log('PASS sound');
 }

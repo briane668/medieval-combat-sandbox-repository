@@ -34,13 +34,15 @@ const whoosh=seconds=>[{n:['bandpass',260,320,1.1],mid:1050,v:1.3,d:seconds*.95,
 export const layersOf=(name,o={})=>name==='whoosh'?whoosh(o.seconds??.4):SOUNDS[name];
 
 const TEARS=['flesh_tear_01','flesh_tear_02','flesh_tear_03'];
-const SLASHES=['sword_rend_01','sword_rend_02','sword_rend_03'];
-const FILES=[...SLASHES,...TEARS,'blade_slice','orc_hurt_01','orc_hurt_02','orc_hurt_03','orc_attack','orc_roar','orc_death','orc_footstep','arrow_flesh_impact','arrow_shield_impact','metal_clash','sword_swing'];
+const SLASHES=['sword_slash_1','sword_slash_2','sword_slash_3','sword_slash_4'];
+const PIERCES=['sword_pierce_1','sword_pierce_2','sword_pierce_3'];
+const GUARDS=['guard_1','guard_2','guard_3','guard_4'];
+const FILES=[...SLASHES,...PIERCES,...GUARDS,'armor_struck','guard_perfect',...TEARS,'blade_slice','orc_hurt_01','orc_hurt_02','orc_hurt_03','orc_attack','orc_roar','orc_death','orc_footstep','arrow_flesh_impact','arrow_shield_impact','metal_clash','sword_swing'];
 /** What a blow sounds like: [recording, loudness, speed, delay, cut after]. `synth` adds the made-up sound of that name. */
 const HITS={
  flesh:{r:[[TEARS,1,1]]},
  blunt:{r:[['orc_footstep',1.3,.8],['arrow_flesh_impact',1,.6],['arrow_shield_impact',.35,.7]]},
- plate:{r:[['metal_clash',.9,.86,0,.3],['arrow_shield_impact',.8,.72],['orc_footstep',.5,.9]]},
+ plate:{r:[['armor_struck',1.15,1.04]]},
  block:{r:[['metal_clash',1.2,.95],['arrow_shield_impact',.6,.75]]},
  parry:{r:[['metal_clash',1.3,1.2]],synth:.5},
  cut:{r:[[TEARS,.83,.72,.047],['blade_slice',.42,.85,.024]]},
@@ -57,7 +59,7 @@ const VOICE={
  man:{weight:0,man:true,r:[[HURT,.7,1.28]]}
 };
 export class Sound{
- constructor(){this.on=true;this.played={};this.samples={};this.turn=0;this.tear=0;this.slash=0}
+ constructor(){this.on=true;this.played={};this.samples={};this.turn=0;this.tear=0;this.slash=0;this.pierce=0;this.guard=0}
  /** Fetch the recordings. Without them the game still sounds, only plainer. */
  load(){
   const Off=globalThis.OfflineAudioContext??globalThis.webkitOfflineAudioContext;if(!Off)return Promise.resolve();const dec=new Off(2,1,48000);
@@ -97,16 +99,24 @@ export class Sound{
  play(name,{gain=1,pitch=1,pan=0,seconds,weapon,stab=false,force=.5}={}){
   this.played[name]=(this.played[name]??0)+1;const c=this.ctx;if(!this.on||!c||c.state!=='running')return;
   const p=c.createStereoPanner?.();let out=this.out;if(p){p.pan.value=Math.max(-.7,Math.min(.7,pan));p.connect(out);out=p}
-  // A cut is one continuous sound. Keep the steel bright even at full charge.
-  // A partial download can still use the layered thrust/axe mix below.
-  if(name==='flesh'&&weapon==='sword'&&!stab){
-   const ready=SLASHES.filter(key=>this.samples[key]);
+  // Separate rotations keep blocks and thrusts from repeating the last slash.
+  if(name==='flesh'&&weapon==='sword'){
+   const ready=(stab?PIERCES:SLASHES).filter(key=>this.samples[key]);
    if(ready.length){
-    const key=ready[this.slash++%ready.length];
-    this.take([key,1.12,1],out,gain,.96+.09*(1-force));
+    const key=ready[(stab?this.pierce++:this.slash++)%ready.length];
+    this.take([key,stab?.95:1.03,1],out,gain,.94+.12*(1-force));
     return;
    }
   }
+  if(name==='block'){
+   const ready=GUARDS.filter(key=>this.samples[key]);
+   if(ready.length){
+    this.take([ready[this.guard++%ready.length],.94,.96],out,gain,pitch);
+    return;
+   }
+  }
+  if(name==='parry'&&this.take(['guard_perfect',.91,1.05],out,gain,pitch))return;
+  // Fallback for missing sword clips and the regular axe mix.
   // The edge leads the wet impact by a few milliseconds. Keep the steel
   // short on a thrust and let the body of the axe hit lower than the sword.
   if(name==='flesh'&&(weapon==='sword'||weapon==='axe')){

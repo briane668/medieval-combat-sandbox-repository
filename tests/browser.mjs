@@ -84,10 +84,17 @@ try {
  await page.keyboard.press('KeyR');await page.waitForTimeout(150);
  const ready=await state(),[hx,hy]=ready.armScreen;await page.mouse.move(hx,hy);await page.mouse.down();
  await page.mouse.move(hx-25,hy+140,{steps:10});await page.waitForTimeout(500);
+ // Measure translation only after the weapon has settled into its held pose.
+ await wait(()=>{
+  const {armAngles:a,armAnglesTarget:b,wristLag}=window.__iron.state();
+  return Math.abs(a.sweep-b.sweep)<.005&&Math.abs(a.raise-b.raise)<.005&&wristLag<.005;
+ });
  let raised=await state();console.log('raised',raised);
  assert(raised.hand[1]>ready.hand[1]+.3);assert(raised.hand[1]>raised.head[1]+.1);assert(raised.gripError<.005);
  await page.screenshot({path:'/tmp/iron-v05-raised.png'});
  await page.keyboard.down('KeyW');await page.keyboard.down('KeyA');await page.waitForTimeout(400);
+ // With software rendering the entire key press can fall between two frames.
+ await wait(from=>Math.hypot(...window.__iron.state().playerPosition.map((v,i)=>v-from[i]))>.04,raised.playerPosition);
  await page.keyboard.up('KeyW');await page.keyboard.up('KeyA');await page.waitForTimeout(100);
  let moved=await state(),delta=moved.playerPosition.map((v,i)=>v-raised.playerPosition[i]);
  let error=Math.hypot(...moved.end.map((v,i)=>v-raised.end[i]-delta[i]));
