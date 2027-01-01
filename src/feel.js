@@ -1,15 +1,18 @@
 import * as T from 'three';
 import {bone,V} from './models.js';
 import {WEAPONS} from './physics.js';
+import {ImpactLight} from './impact.js';
+import {bladesMeet} from './duel.js';
 import {Sound} from './sound.js';
 
 // What makes a blow feel heavy: frozen moments, a kick of the camera, trails, sparks, chips, light and sound.
 // Only shows and sounds, it never changes the fight. Everything scales with the force of the blow.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),UP=V(0,1,0);
-const SPARKS=90,CHIPS=60,TRAIL=40;
+const SPARKS=160,CHIPS=60,TRAIL=40;
 /** Seconds. stop: the whole picture holds its breath at contact. */
 export const FEEL={stop:{least:.035,most:.165,orc:.105,block:.05,parry:.11},shake:.085,/* how long a trail stays */trail:.085,/* and a red one, that went through flesh */blood:.20,finish:{time:1.15,rate:.2,zoom:1.4}};
 const PITCH={sword:1.12,axe:.92,mace:.78};
+const D_COLOR=new T.Color,EMBER=new T.Color(0xff4004);
 const M=new T.Matrix4,QT=new T.Quaternion,S=V(),D=V();
 
 /** A pale ribbon behind a blade that is cutting. From where the blade has met flesh on it is red; what it swept before stays pale. */
@@ -42,12 +45,13 @@ export class Feel{
  /** calm: no shaking and no zooming, for people who asked their system for less motion. */
  constructor(scene,{calm=false,sound=new Sound}={}){
   this.calm=calm;this.sound=sound;this.trails=[new Trail(scene),new Trail(scene)];
-  this.sparks=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({transparent:true,toneMapped:false,depthWrite:false}),SPARKS);
+  this.flare=new ImpactLight(scene);
+  this.sparks=new T.InstancedMesh(new T.CylinderGeometry(1,.04,1,5),new T.MeshBasicMaterial({blending:T.AdditiveBlending,transparent:true,toneMapped:false,depthWrite:false}),SPARKS);
   this.chips=new T.InstancedMesh(new T.TetrahedronGeometry(1),new T.MeshStandardMaterial({roughness:.55,metalness:.2}),CHIPS);this.chips.castShadow=true;
   for(const m of [this.sparks,this.chips]){m.setColorAt(0,new T.Color(1,1,1));m.count=0;m.frustumCulled=false;scene.add(m)}
   this.light=new T.PointLight(0xffd9a0,0,3.2,1.6);scene.add(this.light);this.reset();
  }
- reset(){this.cried=-9;this.stop=this.slow=this.shake=this.glow=this.time=0;this.rate=1;this.kick=V();this.finish=null;this.zoom=0;this.sparkList=[];this.chipList=[];this.hurt=null;this.seen=new Map;for(const t of this.trails)t.clear();this.sparks.count=this.chips.count=0;this.light.intensity=0;for(const a of this.shaken??[])a.group.position.set(0,0,0);this.shaken=new Set}
+ reset(){this.flare.clear();this.crossing=false;this.cried=-9;this.stop=this.slow=this.shake=this.glow=this.time=0;this.rate=1;this.kick=V();this.finish=null;this.zoom=0;this.sparkList=[];this.chipList=[];this.hurt=null;this.seen=new Map;for(const t of this.trails)t.clear();this.sparks.count=this.chips.count=0;this.light.intensity=0;for(const a of this.shaken??[])a.group.position.set(0,0,0);this.shaken=new Set}
  /** How fast the fight runs right now. */
  get speed(){return this.stop>0?.02:this.slow>0?this.rate:1}
  hold(seconds){this.stop=Math.max(this.stop,seconds)}
@@ -56,13 +60,18 @@ export class Feel{
  flash(at,size,color=0xffd9a0){this.light.position.copy(at).add(V(0,.12,0));this.light.color.set(color);this.glow=size}
  /** Glowing splinters, away from the body along `way`. */
  spark(at,way,count,speed,color=0xffb84d){
-  for(let i=0;i<count;i++){const v=V(rnd(-1,1),rnd(-.35,1),rnd(-1,1)).normalize().multiplyScalar(speed*rnd(.3,1)).addScaledVector(way,speed*.45);this.sparkList.push({p:at.clone(),v,life:0,max:rnd(.10,.30),color:new T.Color(color).lerp(new T.Color(0xfff3d0),rnd(0,.8))})}
+  for(let i=0;i<count;i++){const v=V(rnd(-1,1),rnd(-.35,1),rnd(-1,1)).normalize().multiplyScalar(speed*rnd(.3,1)).addScaledVector(way,speed*.45);this.sparkList.push({p:at.clone(),v,life:0,max:rnd(.16,.39),width:rnd(.005,.014),trail:rnd(.014,.052),color:new T.Color(color).lerp(new T.Color(0xfff3d0),rnd(0,.46))})}
   if(this.sparkList.length>SPARKS)this.sparkList.splice(0,this.sparkList.length-SPARKS);
  }
  /** Small solid pieces that fall and stay for a while. */
  chip(at,way,count,speed,colors,size=.014){
   for(let i=0;i<count;i++)this.chipList.push({p:at.clone().add(V(rnd(-.04,.04),rnd(-.04,.04),rnd(-.04,.04))),v:V(rnd(-1,1),rnd(.2,1.5),rnd(-1,1)).multiplyScalar(speed*.5).addScaledVector(way,speed*rnd(.2,.8)),q:new T.Quaternion().random(),spin:V(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize(),turn:rnd(8,26),size:size*rnd(.55,1.3),flat:rnd(.25,.8),life:0,max:rnd(2.5,5),color:new T.Color(colors[Math.floor(Math.random()*colors.length)])});
   if(this.chipList.length>CHIPS)this.chipList.splice(0,this.chipList.length-CHIPS);
+ }
+ clash(at,perfect=false){
+  this.flare.ignite(at,perfect,this.calm);
+  this.spark(at,V(0,.25,0),perfect?108:62,perfect?8:6,0xff790a);
+  this.flash(at,(perfect?9:5)*(this.calm?.4:1),0xffa844);
  }
  /** An event of the duel. me: the player, whose own hits and wounds kick the camera most. */
  on(e,me){
@@ -80,7 +89,7 @@ export class Feel{
   }
   if(e.type==='block'){
    const other=e.by===me?-1:1;this.hold(e.perfect?FEEL.stop.parry:FEEL.stop.block);this.jolt(e.perfect?.42:.26,V(0,0,other));
-   s.play(e.perfect?'parry':'block',{gain:e.perfect?.95:.75,pan});this.spark(e.point,V(0,.3,0),e.perfect?46:24,e.perfect?6:4,e.perfect?0x9fd4ff:0xffb84d);this.flash(e.point,e.perfect?7:3.2,e.perfect?0xcfe6ff:0xffd9a0);
+   s.play(e.perfect?'parry':'block',{gain:e.perfect?.95:.75,pan});this.clash(e.point,e.perfect);
    this.chip(e.point,V(0,.3,0),e.perfect?5:3,1.6,[0x6b4a30,0x8c928f]);
   }
   if(e.type==='stab'){this.hold(.10);this.jolt(.35,V(0,0,-1))}
@@ -97,6 +106,15 @@ export class Feel{
  /** One step of the fight, slowed down with it. */
  step(dt,fighters){
   this.time+=dt;
+  // Two live swings can glance off each other without a successful guard.
+  let contact=false;
+  if(fighters.length===2&&fighters.every(f=>f.grip&&f.sharp&&!f.down&&!f.strike.spent&&!f.strike.guarding)){
+   const [a,b]=fighters.map(f=>f.pose);
+   const m=bladesMeet(a.grip,a.end,b.grip,b.end);
+   contact=m.gap<(this.crossing ? .12 : .055);
+   if(contact&&!this.crossing&&this.flare.age===1)this.clash(m.point);
+  }
+  this.crossing=contact;
   fighters.forEach((f,i)=>{
    this.trails[i].step(f,this.time);const was=this.seen.get(f)??{},s=f.strike,now={cutting:s.cutting,landed:!!f.doll?.landed,winding:s.phase==='wind',loose:!f.grip&&!f.lifting,lies:!f.grip&&!f.lifting&&f.pose.grip.y<=.041},pan=f.at.x*.35;
    if(now.cutting&&!was.cutting&&!f.rams)this.sound.play('whoosh',{gain:.35+.5*s.charge,pitch:PITCH[f.kind],pan,seconds:s.length});
@@ -105,12 +123,18 @@ export class Feel{
    if(now.landed&&!was.landed){this.sound.play('fall',{pan});this.jolt(.16,V(0,-1,0))}
    if(now.lies&&!was.lies)this.sound.play('drop',{gain:.7,pan});this.seen.set(f,now);
   });
-  for(const o of this.sparkList){o.life+=dt;o.v.y-=7*dt;o.v.multiplyScalar(Math.exp(-2.5*dt));o.p.addScaledVector(o.v,dt);if(o.p.y<.01){o.p.y=.01;o.v.y*=-.4}}
+  this.flySparks(dt);
   for(const o of this.chipList){o.life+=dt;if(o.still)continue;o.v.y-=9.8*dt;o.p.addScaledVector(o.v,dt);o.q.premultiply(QT.setFromAxisAngle(o.spin,o.turn*dt));if(o.p.y<o.size*.4){o.p.y=o.size*.4;o.v.y*=-.35;o.v.x*=.5;o.v.z*=.5;o.turn*=.4;if(Math.abs(o.v.y)<.25)o.still=true}}
-  this.sparkList=this.sparkList.filter(o=>o.life<o.max);this.chipList=this.chipList.filter(o=>o.life<o.max);
+  this.chipList=this.chipList.filter(o=>o.life<o.max);
+ }
+ flySparks(dt){
+  for(const o of this.sparkList){o.life+=dt;o.v.y-=7*dt;o.v.multiplyScalar(Math.exp(-2.5*dt));o.p.addScaledVector(o.v,dt);if(o.p.y<.01){o.p.y=.01;o.v.y*=-.4}}
+  if(this.sparkList.length)this.sparkList=this.sparkList.filter(o=>o.life<o.max);
  }
  /** Real time, also while the fight is frozen. */
  tick(real){
+  this.flare.tick(real);
+  if(this.stop>0)this.flySparks(Math.min(real,this.stop)*.8);
   if(this.stop>0){this.stop-=real;if(this.stop<=0){this.stop=0;this.hurt=null}}else this.slow=Math.max(0,this.slow-real);
   this.shake=Math.max(0,this.shake-real*2.6);this.kick.multiplyScalar(Math.exp(-11*real));this.glow*=Math.exp(-17*real);
   if(this.finish&&(this.finish.time+=real)>FEEL.finish.time)this.finish=null;
@@ -133,7 +157,7 @@ export class Feel{
  }
  draw(fighters,meshes){
   fighters.forEach((f,i)=>this.trails[i].draw(f,meshes[i],this.time));this.light.intensity=this.glow<.02?0:this.glow;
-  this.sparkList.forEach((o,i)=>{const v=o.v.length()||1,left=1-o.life/o.max;this.sparks.setMatrixAt(i,M.compose(o.p,QT.setFromUnitVectors(UP,D.copy(o.v).divideScalar(v)),S.set(.009*left+.002,.02+v*.022,.009*left+.002)));this.sparks.setColorAt(i,o.color)});
+  this.sparkList.forEach((o,i)=>{const v=o.v.length()||1,left=1-o.life/o.max;this.sparks.setMatrixAt(i,M.compose(o.p,QT.setFromUnitVectors(UP,D.copy(o.v).divideScalar(v)),S.set(o.width*left,.015+v*o.trail*left,o.width*left)));this.sparks.setColorAt(i,D_COLOR.copy(o.color).lerp(EMBER,1-left).multiplyScalar(Math.min(1,left*3)))});
   this.chipList.forEach((o,i)=>{const k=o.size*Math.min(1,(o.max-o.life)*3);this.chips.setMatrixAt(i,M.compose(o.p,o.q,S.set(k,k*o.flat,k)));this.chips.setColorAt(i,o.color)});
   for(const [m,l] of [[this.sparks,this.sparkList],[this.chips,this.chipList]]){m.count=l.length;m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true}
  }

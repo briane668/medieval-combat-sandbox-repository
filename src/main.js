@@ -107,7 +107,7 @@ async function start(){
  $('balance').classList.toggle('broken',balance.broken>0);
  $('hp').textContent=lab.hp+' / 100';$('hpbar').style.width=lab.hp+'%';$('myhp').textContent=foeLab.hp+' / 100';$('myhpbar').style.width=foeLab.hp+'%';$('hits').textContent=lab.hits;$('part').textContent=lab.lastHit?.label??'—';$('dmg').textContent=lab.lastHit?.damage??'—';$('speed').textContent=lab.tipSpeed.toFixed(1);$('pitch').textContent='右臂抬舉 '+Math.round(swing.aim.raise*180/Math.PI)+'°';chart($('mychart'),me.wounds);chart($('foechart'),foe.wounds);renderer.render(scene,camera)}
  reset();renderer.compile(scene,camera);let last=performance.now(),acc=0;
- function frame(now){const real=Math.min(.05,(now-last)/1000);acc+=real*feel.speed;feel.tick(real);last=now;while(acc>=1/120){const ran=feel.stop;before=snapshot();gore.mark();simulation(1/120);acc-=1/120;/* frozen from here on, with the blade in the body */if(feel.stop>ran)acc=Math.min(acc,.99/120)}draw(acc*120);requestAnimationFrame(frame)}
+ function frame(now){const real=Math.min(.05,(now-last)/1000);acc+=real*feel.speed;if(feel.stop>0)gore.flyBlood(Math.min(real,feel.stop)*.68);feel.tick(real);last=now;while(acc>=1/120){const ran=feel.stop;before=snapshot();gore.mark();simulation(1/120);acc-=1/120;/* frozen from here on, with the blade in the body */if(feel.stop>ran)acc=Math.min(acc,.99/120)}draw(acc*120);requestAnimationFrame(frame)}
  function chart(el,w){for(const k in LIMBS){const s=w.state[k],e=el.querySelector('.'+k);if(e.dataset.s!==s)e.dataset.s=s}}
  function screen(v){let p=v.clone().project(camera);return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2]}
  // Explicit read-only state hook for browser regression tests.

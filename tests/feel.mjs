@@ -65,3 +65,30 @@ for(const calm of [false,true]){
  assert.equal(f.sound.played.plate,1);
  assert(!f.sound.played.flesh&&!f.sound.played.blunt);
 }
+
+// Resolve the contact burst while the fighters are still in hit stop.
+for(const perfect of [false,true]){
+ const f=new Feel(scene),point=V(.1,1,.3);
+ f.on({type:'block',point,perfect,by:{}},{});
+ assert.equal(f.flare.ring.visible,perfect);
+ assert(f.flare.core.visible&&f.flare.core.position.equals(point));
+ assert(f.sparkList.length>=(perfect?100:60));
+ f.tick(.032);
+ assert(f.stop>0&&f.sparkList.some(o=>o.p.distanceTo(point)>.04));
+ f.tick(.3);assert(!f.flare.core.visible&&!f.flare.ring.visible);
+ f.clash(point,true);f.reset();assert(!f.flare.core.visible&&!f.sparkList.length);
+}
+
+// One burst per unguarded crossing, never on a near miss.
+{
+ const d=await make(),f=new Feel(scene,{calm:true}),pair=[d.me,d.foe];
+ d.step(dt,V());
+ for(const fighter of pair)fighter.sharp=true;
+ d.me.pose.grip.set(-.5,1,0);d.me.pose.end.set(.5,1,0);
+ d.foe.pose.grip.set(0,1.2,-.5);d.foe.pose.end.set(0,1.2,.5);
+ f.step(dt,pair);assert(!f.flare.core.visible);
+ d.foe.pose.grip.y=d.foe.pose.end.y=1;
+ f.step(dt,pair);assert(f.flare.core.visible&&f.flare.core.position.distanceTo(V(0,1,0))<.001);
+ f.tick(.4);f.step(dt,pair);assert(!f.flare.core.visible);
+ f.clash(V(),true);assert(!f.flare.ring.visible&&f.flare.core.material.opacity<.5);
+}
