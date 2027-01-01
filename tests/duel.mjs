@@ -42,6 +42,36 @@ async function timed(raise,mash=false){const d=await make();d.spar=false;d.foe.s
  if(mash){d.me.strike.guard(true)}for(let i=0;i<220;i++){if(i===40)d.foe.strike.release();if(mash&&i===raise-12)d.me.strike.guard(false);if(i===raise)d.me.strike.guard(true);for(const e of d.step(dt,V()))return {...e,i}}}
 const plain=await timed(5);assert.equal(plain.type,'block');assert(!plain.perfect);
 const sharp=await timed(plain.i-18);assert(sharp.perfect,'late guard is perfect');assert(!(await timed(plain.i-18,true)).perfect,'mashing is not');
+// Full charge includes the original wind-up. Only the knight gains the bonus.
+{
+ const d=await make();
+ for(const [kind,seconds] of [['sword',.58],['axe',.75],['mace',.28+.85/1.5]]){
+  const s=d.me.strike;
+  s.reset(kind);s.press();
+  const aim=WAYS[s.way].from;
+  s.step(aim,seconds-.01);assert(s.charge<1&&s.charge>.95);
+  s.step(aim,.011);assert.equal(s.charge,1);
+  s.release();s.step(aim,dt);assert(s.cutting&&s.charge===1);
+ }
+ const orc=d.foe.strike;
+ orc.press();orc.step(WAYS[orc.way].from,.75);assert(Math.abs(orc.charge-2/3)<1e-6);
+}
+// A guard decision needs reaction time, even when ready to attack.
+// A successful block opens a counter that still gives time to defend.
+{
+ const d=await make(),brain=d.brain,s=d.foe.strike;
+ brain.random=()=>.3;brain.rest=0;d.me.strike.press();
+ for(let i=0;i<12;i++)d.step(dt,V());
+ assert(!s.guarding&&!s.held);
+ for(let i=0;i<30;i++)d.step(dt,V());
+ assert(s.guarding&&s.guardWay===mirrorWay(d.me.strike.way));
+ d.me.strike.release();
+ let blocked=false;
+ for(let i=0;i<120&&!blocked;i++)blocked=d.step(dt,V()).some(e=>e.type==='block'&&e.by===d.foe);
+ assert(blocked);d.step(dt,V());
+ assert(s.phase==='wind'&&[1,2,3].includes(s.way));
+ assert(brain.attack.hold>=.5&&!brain.attack.feint);
+}
 // Whole fights with different players.
 async function bout(seed,play,kind){
  const d=await make(seed,kind),r=seeded(seed+99),log={blocks:0,foeBlocks:0,hits:0,foeHits:0,foeCuts:0,lost:[],ways:new Set};let was='';
@@ -63,7 +93,7 @@ const report=(name,L)=>{const n=L.length,sum=k=>L.reduce((a,l)=>a+l[k],0)/n;cons
 const seeds=[1,2,3,4,5,6,7,8,9,10],all=async f=>Promise.all(seeds.map(s=>bout(s,f())));
 const I=await all(()=>idle),S=await all(()=>react(1)),M=await Promise.all(Array.from({length:60},(_,i)=>bout(i+1,mash())));report('idle',I);report('defender',S);report('masher',M);const C=await all(()=>react(1,80));report('patient',C);const Z=await all(()=>react(.45,60));report('sloppy',Z);
 assert(I.every(l=>l.end==='loss'),'standing still loses');assert(S.filter(l=>l.end==='win').length>=7,'reading the opponent wins');
-// Ten bouts said 70 %, sixty say 77 to 82 %: mashing does work too often, this only keeps it from getting worse.
-/* Only reported for now: the owner has put balance aside while the feel of hitting is being made. */console.log('mashing wins',M.filter(l=>l.end==='win').length,'of 60');assert(new Set(I.concat(S).flatMap(l=>[...l.ways])).size===8,'the orc uses all eight sides');
+assert(M.some(l=>l.end==='loss'),'unprotected attacks can be punished');
+console.log('mashing wins',M.filter(l=>l.end==='win').length,'of 60');assert(new Set(I.concat(S).flatMap(l=>[...l.ways])).size===8,'the orc uses all eight sides');
 assert(S.reduce((a,l)=>a+l.foeBlocks,0)>=5,'the orc guards itself');
 console.log('PASS duel: 128 blow/guard pairs, guard motion, parry timing, full fights');

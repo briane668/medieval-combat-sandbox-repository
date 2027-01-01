@@ -20,10 +20,10 @@ export const WALK=1.25,GAP=.49,AREA={x:2.6,back:-2.2,front:2.6};
 const SHOVE={sword:.85,axe:1.1,mace:1.35};
 export const knock=(kind,force)=>Math.min(4,.8+.08*force*SHOVE[kind]);
 /** Who fights. Only the orc can lose limbs: one slip should not end the game for the player. */
-export const KNIGHT={force:.7,both:true},ORC={kind:'axe',force:.82,tempo:1.15,maim:true,feels:true};
+export const KNIGHT={force:.7,both:true,chargeRate:1.5},ORC={kind:'axe',force:.82,tempo:1.15,maim:true,feels:true};
 export class Fighter{
- constructor(actor,lab,{kind='sword',force=1,tempo=1,maim=false,feels=false,both=false}={}){
-  Object.assign(this,{actor,lab,force,both,swing:new Swing,strike:new Strike,tempo,wounds:new Wounds(maim),pain:new Pain(feels),heft:new Heft,feet:actor.a.orc?new Footwork:null,drive:new Drive});this.reset(kind);
+ constructor(actor,lab,{kind='sword',force=1,chargeRate=1,tempo=1,maim=false,feels=false,both=false}={}){
+  Object.assign(this,{actor,lab,force,both,swing:new Swing,strike:new Strike(chargeRate),tempo,wounds:new Wounds(maim),pain:new Pain(feels),heft:new Heft,feet:actor.a.orc?new Footwork:null,drive:new Drive});this.reset(kind);
  }
  /** Call again after moving the actor to its starting place. */
  reset(kind=this.kind){
@@ -122,7 +122,7 @@ export function bladesMeet(p,q,r,s){
 /** The opponent's head. Everything it does goes through the same Strike as the player's mouse. */
 export class Brain{
  constructor(random=Math.random){this.random=random;this.reset()}
- reset(){this.rest=1.6;this.side=1;this.sideTime=0;this.attack=null;this.seen=null;this.guardTime=0;this.hurt=0;this.cover=null;this.repeats=0;this.lastWay=-1}
+ reset(){this.rest=1.05;this.side=1;this.sideTime=0;this.attack=null;this.seen=null;this.guardTime=0;this.hurt=0;this.cover=null;this.repeats=0;this.lastWay=-1}
  /** The weapon arm is gone: get the weapon back with the other hand. */
  fetch(me,foe){
   this.attack=this.cover=this.seen=null;this.rest=.3;me.stoop=false;if(me.lifting||me.strike.phase==='stun')return V();
@@ -133,7 +133,7 @@ export class Brain{
  }
  pick(me,foe){ // prefer a side the other one is not guarding
   let way=Math.floor(this.random()*8);
-  if(foe.strike.guarding&&this.random()<.65)for(let i=0;i<6&&wayGap(mirrorWay(way),foe.strike.guardWay)<=1;i++)way=Math.floor(this.random()*8);
+  if(foe.strike.guarding&&this.random()<.82)for(let i=0;i<6&&wayGap(mirrorWay(way),foe.strike.guardWay)<=1;i++)way=Math.floor(this.random()*8);
   return way;
  }
  step(me,foe,dt){
@@ -145,8 +145,8 @@ export class Brain{
   if(!danger)this.seen=null;
   else if(!this.seen||(this.seen.way!==o.way&&!o.cutting)){
    const fresh=!this.seen;if(fresh){this.repeats=o.way===this.lastWay?this.repeats+1:0;this.lastWay=o.way}
-   const will=fresh?r()<Math.min(.9,.38+.14*this.repeats+.35*this.hurt):this.seen.will;
-   this.seen={way:o.way,side:r()<.5?0:4,wait:(.20+r()*.16)*me.pain.slow/(1+.6*this.hurt),will};
+   const will=fresh?r()<Math.min(.94,.64+.15*this.repeats+.23*this.hurt):this.seen.will;
+   this.seen={way:o.way,side:r()<.5?0:4,wait:(.17+r()*.13)*me.pain.slow/(1+.22*this.hurt),will};
   }
   if(this.seen)this.seen.wait-=dt;
   const ward=me.grip&&this.seen&&this.seen.will&&this.seen.wait<=0&&!this.attack&&!s.cutting&&this.guardTime<1.5;
@@ -158,16 +158,17 @@ export class Brain{
   this.rest-=dt;
   if(this.attack){
    const a=this.attack;a.time+=dt;
-   if(s.phase==='stun'){this.attack=null;s.release();this.rest=.35+r()*.5}
+   if(s.phase==='stun'){this.attack=null;s.release();this.rest=.2+r()*.3}
    else if(a.feint&&a.time>a.hold*.5){s.way=a.feint.way;a.feint=null;a.hold+=.22}
-   else if(a.time>=a.hold&&(dist<(me.rams?1.3:1.34)||a.time>a.hold+.9)){s.release();this.attack=null;this.rest=(.75+r()*1.25)*me.pain.slow}
-  }else if(this.rest<=0&&!foe.down&&s.phase==='ready'&&!s.guardHeld&&dist<1.55){
-   s.way=me.rams?2:this.pick(me,foe);s.press();
-   const answer=o.phase==='stun'; // a quick riposte while the other one is thrown back
-   this.attack={time:0,hold:(answer?.32:.55+r()*.35)*me.pain.slow,feint:!answer&&!me.rams&&r()<.18?{way:(s.way+3+Math.floor(r()*3))%8}:null};
+   else if(a.time>=a.hold&&(dist<(me.rams?1.3:1.34)||a.time>a.hold+.9)){s.release();this.attack=null;this.rest=(.61+r()*.56)*me.pain.slow}
+  }else if(this.rest<=0&&!(me.grip&&this.seen?.will&&this.guardTime<1.5)&&!foe.down&&s.phase==='ready'&&!s.guardHeld&&dist<1.55){
+   // After a block, use the opening for a direct upper-body cut.
+   const answer=o.phase==='stun';
+   s.way=me.rams?2:answer?1+Math.floor(r()*3):this.pick(me,foe);s.press();
+   this.attack={time:0,hold:(answer?.64:.52+r()*.30)*me.pain.slow,feint:!answer&&!me.rams&&r()<.18?{way:(s.way+3+Math.floor(r()*3))%8}:null};
   }
   // Footwork: close in to strike, otherwise circle just outside.
-  const want=this.attack?1.06:this.rest<.35?1.25:1.45,to=foe.at.sub(me.at).normalize(),walk=V();
+  const want=this.attack?1.06:this.rest<.45?1.18:1.40,to=foe.at.sub(me.at).normalize(),walk=V();
   if(foe.down||s.cutting||s.phase==='stun')return walk;
   if(Math.abs(dist-want)>.06)walk.addScaledVector(to,clamp((dist-want)*3,-.75,.8));
   if(!this.attack)walk.add(V(to.z,0,-to.x).multiplyScalar(this.side*.38));
@@ -175,7 +176,7 @@ export class Brain{
  }
  struck(way){this.hurt=Math.min(2,this.hurt+1);if(this.random()<.25+.3*this.hurt)this.cover={way:mirrorWay((way+7+Math.floor(this.random()*3))%8),time:.9};else this.rest=Math.min(this.rest,.1)}
  /** Having stopped a blow it often answers at once. */
- warded(){if(this.random()<.8){this.rest=0;this.cover=null;this.hurt=Math.max(0,this.hurt-.5)}}
+ warded(){if(this.random()<.92){this.rest=0;this.cover=null;this.hurt=Math.max(0,this.hurt-.5)}}
 }
 
 export class Duel{
