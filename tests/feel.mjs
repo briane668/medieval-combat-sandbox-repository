@@ -18,8 +18,8 @@ async function blow(way,hold,kind='sword',calm=false,prepare=()=>{}){
   acc+=f.speed/60;if(f.stop>0)out.still+=1/60;f.tick(1/60);
   while(acc>=dt){acc-=dt;const ran=f.stop;if(i++===hold)d.me.strike.release();for(const e of d.step(dt,V())){f.on(e,d.me);out.events.push(e.type);if(e.type==='hit'&&e.by===d.me)out.force??=e.hit.force}f.step(dt,[d.me,d.foe]);if(f.stop>ran)acc=Math.min(acc,dt*.99)}
   [d.me,d.foe].forEach((p,k)=>{meshes[k].position.copy(p.pose.grip);meshes[k].quaternion.copy(p.pose.q)});f.draw([d.me,d.foe],meshes);f.camera(look,base,f.finish?bone(d.foe.actor.a,1):null);
-  const m=f.trails[0];if(d.me.strike.phase!=='cut'&&d.me.strike.phase!=='follow'&&f.time-(m.marks.at(-1)?.t??-9)>m.life+.01)assert(!m.mesh.visible,'no trail without a cut');
-  if(m.mesh.visible){out.trail=Math.max(out.trail,m.marks.length);out[m.blood?'red':'white']=true;if(m.blood)assert(out.events.some(e=>(e.type??e)==='hit'),'red only after a hit');for(const a of ['position','color'])for(const x of m.mesh.geometry.attributes[a].array)assert(Number.isFinite(x))}
+  const m=f.trails[0];if(d.me.strike.phase!=='cut'&&d.me.strike.phase!=='follow'&&f.time-(m.marks.at(-1)?.t??-9)>(m.marks.at(-1)?.blood?FEEL.blood:FEEL.trail)+.01)assert(!m.mesh.visible,'no trail without a cut');
+  if(m.mesh.visible){out.trail=Math.max(out.trail,m.marks.length);if(out.events.includes('hit'))out.met??=f.time;for(const k of m.marks){out[k.blood?'red':'white']=true;assert(!k.blood||k.t>=out.met-.02,'what the blade swept before it met flesh stays pale')}for(const a of ['position','color'])for(const x of m.mesh.geometry.attributes[a].array)assert(Number.isFinite(x))}
   if(!f.zoom)out.camera=Math.max(out.camera,look.position.distanceTo(base.position));out.zoom=Math.max(out.zoom,look.zoom);for(const c of f.chipList)assert(c.p.y>0);out.chips=Math.max(out.chips??0,f.chipList.length);out.sparks=Math.max(out.sparks??0,f.sparkList.length);
  }
  assert(f.speed===1&&f.shake===0&&f.light.intensity===0&&!f.chipList.length&&!f.sparkList.length,'everything ends');assert(look.position.distanceTo(base.position)<.01&&look.zoom===1,'camera goes home');assert(d.foe.actor.group.position.length()===0);
@@ -30,7 +30,7 @@ const line=(n,o)=>console.log(n.padEnd(7),'force',o.force,'frozen',(o.still*1000
 line('light',light);line('heavy',heavy);line('mace',mace);line('calm',calm);
 assert(heavy.force>light.force&&heavy.still>light.still&&heavy.camera>light.camera&&heavy.shove>light.shove*1.2,'grows with force');
 for(const o of [light,heavy,mace]){assert(o.still>=.03&&o.still<.2);assert(o.camera>.004&&o.camera<.25);assert(o.shove<.5);assert(o.trail>4);assert(o.played.whoosh===1)}assert(heavy.played.flesh===1&&mace.played.blunt===1);
-assert(calm.camera===0&&calm.still>0,'less motion on request');assert(knock('mace',99)<=3.4&&knock('axe',20)>knock('sword',20));
+assert(calm.camera===0&&calm.still>0,'less motion on request');assert(knock('mace',99)<=4&&knock('axe',20)>knock('sword',20));
 // Guards throw sparks; the last blow slows down and moves closer; a severed limb crunches.
 const guard=await blow('up',60,'sword',false,d=>{d.foe.strike.guardWay=2;d.foe.strike.guard(true)});assert(guard.events.includes('block')&&guard.sparks>=20&&guard.played.block===1&&!guard.played.flesh&&guard.chips>0);
 assert(heavy.red&&heavy.white&&!mace.red&&!guard.red&&guard.white,'the trail turns red in flesh, never on a guard or behind a mace');

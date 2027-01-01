@@ -77,7 +77,7 @@ export class Gore{
  }
  /** e: the 'cut' event of a duel. */
  sever(e){
-  const a=e.who.actor.a,q=SCALE*a.size,head=e.limb==='head',r=(head?.062:e.limb[0]==='l'?(e.cut.bone[0]>10?.06:.088):(e.cut.bone[0]>4?.046:.058)*(a.orc?1.08:1))*q;
+  const a=e.who.actor.a,q=SCALE*a.size,head=e.limb==='head',r=(head?.062:e.limb[0]==='l'?(e.cut.bone[0]>10?.06:.088):(e.cut.bone[0]>4?.046:.058)*(a.orc?1.25:1))*q;
   this.spray(e.point,e.way,70,3.2,1.5);this.spray(e.point,e.out,40,2.2,.7);
   let far=null;const group=new T.Group,own=[];this.scene.add(group);
   for(const o of e.who.actor.meshes)if(e.cut.piece.includes(o.i)&&e.cut.piece.includes(o.j)&&!(o.single&&o.j===e.cut.piece[0])){const t=o.m.material.userData.torn,atCut=o.i===e.cut.bone[0]&&o.j===e.cut.bone[1];if(atCut)far??=o.holes.split(e.cut.at);const m=new T.Mesh(o.m.geometry,atCut?torn(t.material,far,t.layer):o.m.material),holes=atCut?far:o.holes;m.castShadow=m.receiveShadow=true;if(o.m.morphTargetInfluences)m.morphTargetInfluences=o.m.morphTargetInfluences;m.visible=o.held!==true&&(o.layer!=='flesh'||holes.list.length>0);group.add(m);own.push({...o,m,holes,roll:o.roll?.clone()})}

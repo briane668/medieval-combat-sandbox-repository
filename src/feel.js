@@ -8,11 +8,11 @@ import {Sound} from './sound.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),UP=V(0,1,0);
 const SPARKS=90,CHIPS=60,TRAIL=40;
 /** Seconds. stop: the whole picture holds its breath at contact. */
-export const FEEL={stop:{least:.035,most:.15,block:.05,parry:.11},shake:.085,/* how long a trail stays */trail:.085,/* and a red one, that went through flesh */blood:.20,finish:{time:1.15,rate:.2,zoom:1.4}};
+export const FEEL={stop:{least:.035,most:.165,block:.05,parry:.11},shake:.085,/* how long a trail stays */trail:.085,/* and a red one, that went through flesh */blood:.20,finish:{time:1.15,rate:.2,zoom:1.4}};
 const PITCH={sword:1.12,axe:.92,mace:.78};
 const M=new T.Matrix4,QT=new T.Quaternion,S=V(),D=V();
 
-/** A pale ribbon behind a blade that is cutting. It turns red when the blade goes through flesh. */
+/** A pale ribbon behind a blade that is cutting. From where the blade has met flesh on it is red; what it swept before stays pale. */
 class Trail{
  constructor(scene){
   const g=new T.BufferGeometry,index=[];for(let i=0;i<TRAIL-1;i++){const a=i*2;index.push(a,a+1,a+2,a+1,a+3,a+2)}
@@ -20,20 +20,20 @@ class Trail{
   this.mesh=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide}));this.mesh.frustumCulled=false;this.mesh.visible=false;this.mesh.renderOrder=2;scene.add(this.mesh);this.clear();
  }
  clear(){this.marks=[];this.blood=false;this.was=false;this.mesh.visible=false}
- get life(){return this.blood?FEEL.blood:FEEL.trail}
+ static life(m){return m?.blood?FEEL.blood:FEEL.trail}
  static at(kind,grip,q){const end=V(...WEAPONS[kind].end);return [end.clone().multiplyScalar(kind==='sword'?.5:.72).applyQuaternion(q).add(grip),end.applyQuaternion(q).add(grip)]}
  step(f,now){
   const s=f.strike,on=!!f.grip&&s.cutting&&s.t>.1&&s.t<.97,[a,b]=Trail.at(f.kind,f.pose.grip,f.pose.q),last=this.marks.at(-1),speed=this.old?b.distanceTo(this.old)*120:0;this.old=b;
   if(s.cutting&&!this.was){if(this.blood)this.marks=[];this.blood=false}this.was=s.cutting;
-  while(this.marks.length&&now-this.marks[0].t>this.life)this.marks.shift();
-  if(on)this.marks.push({a,b,t:now,v:clamp((speed-4)/12,0,1)*(.35+.65*s.charge)});else if(last)last.over=true;
+  while(this.marks.length&&now-this.marks[0].t>Trail.life(this.marks[0]))this.marks.shift();
+  if(on)this.marks.push({a,b,t:now,blood:this.blood,v:clamp((speed-4)/12,0,1)*(.35+.65*s.charge)});else if(last)last.over=true;
  }
  /** The newest end is where the weapon is drawn, between two steps of the fight. */
  draw(f,mesh,now){
   const n=this.marks.length,list=this.marks.slice(-TRAIL+1);if(n>1&&!list.at(-1).over&&f.strike.cutting){const m=list.at(-1),[a,b]=Trail.at(f.kind,mesh.position,mesh.quaternion);list[list.length-1]={...m,a,b}}
   const k=list.length;this.mesh.visible=k>2;if(k<3)return;
   const p=this.mesh.geometry.attributes.position,c=this.mesh.geometry.attributes.color;
-  list.forEach((m,i)=>{const left=clamp(1-(now-m.t)/this.life,0,1),o=this.blood?.85*Math.max(.55,m.v)*left:.36*m.v*left*left;p.setXYZ(i*2,m.a.x,m.a.y,m.a.z);p.setXYZ(i*2+1,m.b.x,m.b.y,m.b.z);if(this.blood){c.setXYZW(i*2,.10,0,0,o*.35);c.setXYZW(i*2+1,.36,.002,.002,o)}else{c.setXYZW(i*2,.86,.9,.94,0);c.setXYZW(i*2+1,.95,.97,1,o)}});
+  list.forEach((m,i)=>{const left=clamp(1-(now-m.t)/Trail.life(m),0,1),o=m.blood?.85*Math.max(.55,m.v)*left:.36*m.v*left*left;p.setXYZ(i*2,m.a.x,m.a.y,m.a.z);p.setXYZ(i*2+1,m.b.x,m.b.y,m.b.z);if(m.blood){c.setXYZW(i*2,.10,0,0,o*.35);c.setXYZW(i*2+1,.36,.002,.002,o)}else{c.setXYZW(i*2,.86,.9,.94,0);c.setXYZW(i*2+1,.95,.97,1,o)}});
   p.needsUpdate=c.needsUpdate=true;this.mesh.geometry.setDrawRange(0,(k-1)*6);
  }
 }

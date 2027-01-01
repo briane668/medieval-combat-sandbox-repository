@@ -1,8 +1,8 @@
 import * as T from 'three';
-// Makes an orc out of a strong man: starved and crooked, all bone and sinew, with arms too long for it, and claws.
+// Makes an orc out of a strong man: gnarled and crooked, thick hide over heavy bone, with arms too long for it, and claws.
 const near=(a,s)=>Math.exp(-a*a/(s*s)),ramp=T.MathUtils.smoothstep,mix=T.MathUtils.lerp;
 /** Arms are this much longer than a man's, and hide that much more behind them. */
-export const BRUTE={arm:1.27,build:1.22,hand:1.42,head:1.06};
+export const BRUTE={arm:1.27,build:1.30,hand:1.42,head:1.06};
 const SKIN=new T.Color(0x77834b),pale=h=>{const c=new T.Color(h);return new T.Color(c.r/SKIN.r,c.g/SKIN.g,c.b/SKIN.b)};
 /** Normals that run smoothly over shared corners. */
 function smooth(g){
@@ -30,17 +30,17 @@ function claw(side,merge){
 export function makeBrute(P,merge){
  // Thin limbs with thick joints; the cords show under the hide.
  const cord=(x,z,y)=>1+.07*Math.sin(Math.atan2(z,x)*5+y*3)*near(y-.5,.35);
- const arm=y=>.98+.20*near(y-.08,.16)-.10*near(y-.45,.22)+.24*near(y-1,.13),fore=y=>1.0+.30*near(y-.02,.12)-.02*near(y-.35,.2)+.24*ramp(y,.72,1);
+ const arm=y=>1.20+.22*near(y-.08,.16)-.10*near(y-.45,.22)+.24*near(y-1,.13),fore=y=>1.22+.28*near(y-.02,.12)-.02*near(y-.35,.2)+.24*ramp(y,.72,1);
  P.b_arm=grime(bend(P.f_arm_b,(x,y,z)=>{const k=arm(y)*cord(x,z,y);return [x*k,y<.02?y-.07*(1-Math.min(1,Math.hypot(x,z)/.055)):y,z*k]}),(x,y)=>.10+.35*ramp(y,.7,1.1));
  // Black to the elbow, as if it had reached into a fire; a spur of bone at the elbow.
  P.b_fore=merge([grime(bend(P.f_fore_b,(x,y,z)=>{const k=fore(y)*cord(x,z,y);return [x*k,y,z*k]}),(x,y)=>.35+.6*ramp(y,.1,.8)),...spikes([[[0,.04,-.035],[0,-.7,-1],.10,.02]],1/.48)]);
  // No chest to speak of: the breast is sunken, the ribs stand out, the belly hangs. One shoulder sits higher.
  const ribs=(x,y,z)=>ramp(y,.40,.50)*(1-ramp(y,.80,.90))*ramp(Math.abs(x),.022,.06),wave=(x,y)=>Math.sin((y+Math.abs(x)*.5)*58),body=(x,y)=>y>.2&&y<.95;
  const trunk=bend(P.f_torso_b,(x,y,z)=>{
-  const up=ramp(y,.45,.82),ax=Math.abs(x),front=z>0?1:0,yoke=ramp(y,.84,.97)*near(ax-.08,.08),pec=near(Math.hypot(ax-.068,y*.5-.375),.06),rib=ribs(x,y,z)*wave(x,y)*.0075;
+  const up=ramp(y,.45,.82),ax=Math.abs(x),front=z>0?1:0,yoke=ramp(y,.84,.97)*near(ax-.08,.08),pec=near(Math.hypot(ax-.068,y*.5-.375),.06),rib=ribs(x,y,z)*wave(x,y)*.005;
   const r=Math.hypot(x,z)||1,belly=near(y-.30,.13)*front;
-  return [x*(1+.05*up+.07*near(y-.30,.14)-.07*near(y-.60,.12))+x/r*rib,y+yoke*(front?.05:.13)+.030*up*Math.sign(x)*ramp(ax,.03,.12),z*(1+.02*up)-front*pec*.024+front*belly*.026+z/r*rib-(z<0?.05*near(y-.80,.2):0)]});
- {const p=P.f_torso_b.attributes.position,c=trunk.attributes.color;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);if(!body(x,y))continue;const w=ribs(x,y,z),k=.84+.34*w*wave(x,y)-.22*near(x,.016)*ramp(y,.45,.6)*(z>0);c.setXYZ(i,k,k,k)}}
+  return [x*(1.10+.07*up+.10*near(y-.30,.16)-.03*near(y-.60,.12))+x/r*rib,y+yoke*(front?.05:.13)+.030*up*Math.sign(x)*ramp(ax,.03,.12),z*(1.14+.04*up)-front*pec*.018+front*belly*.040+z/r*rib-(z<0?.05*near(y-.80,.2):0)]});
+ {const p=P.f_torso_b.attributes.position,c=trunk.attributes.color;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);if(!body(x,y))continue;const w=ribs(x,y,z),k=.84+.24*w*wave(x,y)-.22*near(x,.016)*ramp(y,.45,.6)*(z>0);c.setXYZ(i,k,k,k)}}
  grime(trunk,()=>.75,(x,y)=>y<.06);
  grime(trunk,(x,y,z)=>.25*ramp(y,.86,1.05)+.25*near(y-.42,.1)+(z<0?.3:0),(x,y)=>y>.2);
  // Bone breaks through the shoulders, more on one side than on the other.

@@ -9,7 +9,7 @@ const MASS=[12,12,6,6,6,2.6,2.6,2.2,2.2,7,7,4,4,2,2],TRUNK=[0,1,2,3,4,9,10];
 /** Hold: how firmly muscles keep the pose (rad/s). */
 const HOLD=[12,11,10,11,11,10,10,9,9,12,12,14,14,26,26];
 /** carry: m/s the whole body gets from a blow of force 45, local: what the struck spot gets. turn: how easily a blow off centre spins it. slack: how limp it goes, recover: how fast it is itself again. */
-export const HEFT={carry:3,local:5.8,turn:8,tilt:1.7,slack:.8,recover:3.2,damp:.42,pass:.07,stride:.15,step:.19};
+export const HEFT={carry:4.1,local:7.2,turn:8,tilt:1.4,slack:.84,recover:2.9,damp:.42,pass:.07,stride:.15,step:.19};
 export class Heft{
  constructor(){this.d=new Float64Array(45);this.v=new Float64Array(45);this.now=null;this.reset()}
  reset(){this.d.fill(0);this.v.fill(0);this.slack=0;this.awake=false;this.blows=[];this.feet=[null,null];this.loose=-1;this.time=9;this.now=null}
@@ -18,7 +18,7 @@ export class Heft{
   if(!this.now)return;const k=clamp(force/45,.12,1)**.5,p=this.now,at=i=>V(p[i*3],p[i*3+1],p[i*3+2]),dir=way.clone().normalize();
   this.awake=true;this.time=0;this.slack=Math.max(this.slack,HEFT.slack*(.45+.55*k));
   // The struck spot goes first.
-  let near=0,least=9;for(let i=0;i<15;i++){const far=at(i).distanceTo(point),w=Math.exp(-far/.17);if(far<least){least=far;near=i}for(let n=0;n<3;n++)this.v[i*3+n]+=dir.getComponent(n)*HEFT.local*(i===2?.55:1)*k*w}
+  let near=0,least=9;for(let i=0;i<15;i++){const far=at(i).distanceTo(point),w=Math.exp(-far/.17);if(far<least){least=far;near=i}for(let n=0;n<3;n++)this.v[i*3+n]+=dir.getComponent(n)*HEFT.local*(i===2?.42:1)*k*w}
   // Then everything that hangs on it: pushed along, and spun when the blow was off centre.
   const mid=at(0).lerp(at(1),.55),r=point.clone().sub(mid),spin=r.cross(dir);spin.x*=HEFT.tilt;spin.z*=HEFT.tilt;spin.y*=HEFT.turn;
   this.blows.push({left:HEFT.pass,go:dir.clone().multiply(V(1,.55,1)).multiplyScalar(HEFT.carry*k),spin:spin.multiplyScalar(HEFT.carry*k)});

@@ -15,7 +15,7 @@ export const WALK=1.25,GAP=.49,AREA={x:2.6,back:-2.2,front:2.6};
 
 /** How hard a blow shoves the one it hits, m/s; about a ninth of it in metres. */
 const SHOVE={sword:.85,axe:1.1,mace:1.35};
-export const knock=(kind,force)=>Math.min(3.4,.6+.065*force*SHOVE[kind]);
+export const knock=(kind,force)=>Math.min(4,.8+.08*force*SHOVE[kind]);
 /** Who fights. Only the orc can lose limbs: one slip should not end the game for the player. */
 export const KNIGHT={force:.7},ORC={kind:'axe',force:.82,tempo:1.15,maim:true,feels:true};
 export class Fighter{
@@ -157,7 +157,7 @@ export class Brain{
 
 export class Duel{
  constructor(me,foe,brain=new Brain){Object.assign(this,{me,foe,brain});this.spar=true;this.time=0;this.pieces=[];this.retarget()}
- retarget(){this.pieces.length=0;for(const [a,b] of [[this.me,this.foe],[this.foe,this.me]]){a.lab.limbShare=.6;a.lab.makeTarget(b.actor.a.j,SCALE*b.actor.a.size,b.actor.a.orc?1.05:1)}}
+ retarget(){this.pieces.length=0;for(const [a,b] of [[this.me,this.foe],[this.foe,this.me]]){a.lab.limbShare=.6;a.lab.makeTarget(b.actor.a.j,SCALE*b.actor.a.size,b.actor.a.orc?1.2:1)}}
  /** walk: player's wish (-1..1). free: {target,active} while the mouse drives the arm directly. Returns what happened. */
  step(dt,walk,free=null){
   const {me,foe}=this,events=[];this.time+=dt;
