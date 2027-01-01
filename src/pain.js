@@ -5,7 +5,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=(r,dt)=>1-Math.exp(-r*dt),bu
 export const PAIN={cuts:8,slow:.75,walk:.5,roar:1.25};
 export class Pain{
  constructor(feels=false){this.feels=feels;this.reset()}
- reset(){this.agony=0;this.cuts=0;this.sting=0;this.since=9;this.force=0;this.side=1;this.vertical=0;this.head=false;this.leg=false;this.low=false;this.roar=0;this.jaw=0;this.hate=.15;this.fire=1;this.time=0;this.dead=0;this.pose={bank:0,lean:0,twist:0,crouch:0,nod:0,tilt:0,rack:0}}
+ reset(){this.agony=0;this.cuts=0;this.sting=0;this.since=9;this.force=0;this.side=1;this.vertical=0;this.head=false;this.leg=false;this.low=false;this.roar=0;this.jaw=0;this.hate=.15;this.fire=1;this.time=0;this.dead=0;this.pose={roll:0,neck:0,bank:0,lean:0,twist:0,crouch:0,nod:0,tilt:0,rack:0}}
  /** force: of the blow. side and vertical: blade travel in the victim’s frame. @returns true when this is more than it can swallow: a limb is gone, it roars */
  hit(force,side,part,{lost=false,vertical=0}={}){
   if(!this.feels)return false;
@@ -29,20 +29,28 @@ export class Pain{
   const breath=Math.sin(this.time*(2.6+1.2*this.agony));
   // Catch the edge, buckle under the load, then brace and straighten.
   // Heft supplies translation. Keep this response relative to the pelvis.
-  const snap=Math.exp(-t*9)*(1-Math.exp(-t*75))*k;
-  const load=bump(t,0,.22+.12*this.force)*k,brace=bump(t,.16,.42+.15*this.force)*k;
+  // Hold the recoil through the first part of the stagger. The neck leads,
+  // the ribs follow and the supporting leg catches the weight on the return.
+  const pulse=(rise,hold,end)=>Math.sin(Math.PI*.5*clamp(t/rise,0,1))**2*
+    Math.cos(Math.PI*.5*clamp((t-hold)/(end-hold),0,1))**2;
+  const power=Math.min(1.1,k),snap=pulse(.055,.135,.32)*power;
+  const load=pulse(.115,.18,.36)*power,brace=bump(t,.23,.47+.15*this.force)*power;
   const chop=Math.max(0,-this.vertical),lift=Math.max(0,this.vertical);
   const sway=Math.sin(this.time*1.9)*this.agony;
-  p.bank=this.side*(.30*snap+.13*load-.06*brace);
-  p.twist=-this.side*(.52*snap+.22*load-.09*brace)+.05*sway+shake*.03*shout;
-  p.lean=-(this.head?.37:.19)*snap-.16*lift*load+.14*chop*load
-    +(this.low?.105:.055)*curl+.015*this.agony*breath-.10*shout;
-  p.crouch=((this.leg?.24:.09)+.11*chop)*load+.04*brace+.06*shout;
-  p.nod=-(this.head?.63:.36)*snap+.22*chop*load+.1*brace-.42*shout;
-  p.tilt=-this.side*(.54*snap+.12*load)+.05*sway+shake*.06*shout;
+  const side=clamp(this.side*2.4,-1,1);
+  p.roll=side*(.29*load+.09*snap-.075*brace);
+  p.bank=side*(.15*snap+.09*load-.055*brace);
+  p.twist=-side*(.29*snap+.22*load-.09*brace)+.05*sway+shake*.03*shout;
+  p.lean=-(this.head?.27:this.leg?.08:.18)*snap-(this.head?.15:.095)*load
+    -.14*lift*load+(this.head?0:.13)*chop*load
+    +(this.low?.09:.04)*curl+.015*this.agony*breath-.10*shout;
+  p.crouch=((this.leg?.32:.09)+.12*chop)*load+.05*brace+.06*shout;
+  p.neck=-(this.head?.28:.16)*snap+.08*brace;
+  p.nod=-(this.head?.86:this.leg?.28:.55)*snap+.12*chop*load+.16*brace-.42*shout;
+  p.tilt=-side*(.36*snap+.19*load)+.05*sway+shake*.06*shout;
   // The embedded blade constrains the trunk. Let the haul drive it.
   if(pinned){
-   p.bank=0;
+   p.roll=p.neck=p.bank=0;
    p.twist=(Math.sign(this.side)||1)*(.30*Math.exp(-t*7)*(1-Math.exp(-t*60))*k+.07*curl)+.05*sway;
    p.lean=.07*curl+.015*this.agony*breath;
    p.crouch=.05*curl;

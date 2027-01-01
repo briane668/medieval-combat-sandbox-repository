@@ -20,3 +20,30 @@ for(const [i,n] of [[0,'pelvis'],[1,'neck'],[2,'head'],[4,'the other shoulder']]
 assert(hard.far[5]>hard.far[0]&&hard.far[0]>soft.far[0]*1.3,'most where it lands, more the harder it is');assert(hard.stretch<.06&&hard.jump<.09);
 assert(!hard.awake&&hard.left<.02&&hard.hand<.02,'finds its stance again, weapon in hand');
 console.log('PASS heft');
+
+// Actual cuts, with the simulated joints and stumble animation both active.
+for(const way of [2,0,4]){
+ const knight=makeActor(scene,parts,false),orc=makeActor(scene,parts,true);
+ Object.assign(knight.a,{z:1.12,yaw:Math.PI});
+ const d=new Duel(new Fighter(knight,await initPhysics(),KNIGHT),new Fighter(orc,await initPhysics(),ORC));
+ d.spar=false;
+ const s=d.me.strike,a=orc.a;
+ s.way=way;s.press();
+ let contact,held=0;
+ for(let i=0;i<240;i++){
+  if(i===90)s.release();
+  const hit=d.step(1/120,V()).find(e=>e.type==='hit');
+  if(hit){
+   contact=i;
+   if(way===2)assert.equal(hit.hit.id,'head');
+  }
+  if(i-contact>=10&&i-contact<=20){
+   const offset=bone(a,2).sub(bone(a,0));
+   if(way===2?a.nod<-.55&&offset.z<-.35:offset.x*(way===0?-1:1)>.19)held++;
+  }
+ }
+ assert(held>=9,'visible recoil persists after contact, way '+way);
+ assert(a.z<-.36&&a.z>-.5,'retreat within follow-up range');
+ assert(Math.abs(a.tilt)<.1&&Math.abs(a.nod)<.1,'the head returns to guard');
+}
+console.log('PASS cuts: head snaps back, opposing swings lean opposite ways, recovery');

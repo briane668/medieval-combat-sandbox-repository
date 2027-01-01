@@ -201,10 +201,12 @@ export class Duel{
    {const own=f===me&&free&&f.strike.phase==='ready',o=a.drive=f.drive.step(f.strike,dt,{mirrored:f.actor.left,legs:f.grip&&!f.balance.broken&&!w.kneeling&&!w.legless&&!f.bend?w.pace<1?.6:1:0,moving:Math.min(1,a.mv),crouch:a.crouch,aim:own&&free.active?f.swing.aim:null});a.aimTwist+=o.twist;a.lean+=o.lean}
    // Bent down to the floor; or the head thrown back and then forward.
    const s=f.strike,nod=!f.rams?0:s.phase==='wind'?-.3*s.charge:s.cutting&&!s.spent&&s.t>.05&&s.t<.75?.7:0;f.dip+=(nod-f.dip)*ease(nod>0?18:9,dt);a.lean+=(a.orc?1.23:1.05)*soft(f.bend)+f.dip;a.nod=1.35*soft(f.bend)+Math.max(0,f.dip)*1.3;
-   const h=f.pain.pose,up=1-soft(f.bend);a.drive.bank+=h.bank*up;a.lean+=h.lean*up;a.aimTwist+=h.twist*up;a.crouch+=h.crouch*up;a.nod+=h.nod*up;a.tilt=h.tilt*up;a.rack=h.rack*up;
+   const h=f.pain.pose,up=1-soft(f.bend);a.drive.roll=h.roll*up;a.drive.neck=h.neck*up;a.drive.bank+=h.bank*up;a.lean+=h.lean*up;a.aimTwist+=h.twist*up;a.crouch+=h.crouch*up;a.nod+=h.nod*up;a.tilt=h.tilt*up;a.rack=h.rack*up;
    if(f.balance.stumble){
     const buckle=Math.sin(Math.PI*f.balance.stumble/.55)*up;
-    a.crouch+=.16*buckle;a.lean+=.14*buckle;a.nod+=.24*buckle;
+    // Do not bow into the blow while the head is still snapping back.
+    const recover=buckle*clamp(1+h.nod*2,0,1);
+    a.crouch+=.16*buckle;a.lean+=.14*recover;a.nod+=.24*recover;
    }
    f.feet?.step(a,dt);
    f.actor.pose();f.place(dt);this.grasp(f,other,dt);if(s.cutting&&s.thrusting&&!f.lunged&&f.at.distanceTo(other.at)>.95)f.push.add(V(Math.sin(a.yaw),0,Math.cos(a.yaw)).multiplyScalar(2));f.lunged=s.cutting;if(f.lifting)f.lab.stepControlled(f.pose.grip,f.pose.q,false,dt);else if(!f.grip)this.drop(f,dt);
@@ -304,7 +306,10 @@ export class Duel{
    b.shock=.99;hit.stab=stab;const plan=a.lab.hp===0&&!free?this.parting(a,b,hit):null;
    // Driven the way the weapon was going, not just backwards.
    const drive=away.clone().multiplyScalar(.45).addScaledVector(swingWay,.85).normalize(),flat=drive.clone().setY(0);b.heft.hit(hit.point,drive,hit.force);
-   b.push.addScaledVector(flat.normalize(),Math.max(.55,Math.hypot(drive.x,drive.z))*knock(a.kind,hit.force)*(b.wounds.kneeling?.5:1));
+   const shove=Math.max(.55,flat.length())*knock(a.kind,hit.force);
+   const recoil=b.pain.feels&&!stab&&!b.wounds.kneeling;
+   if(recoil)flat.addScaledVector(away,.24);
+   b.push.addScaledVector(flat.normalize(),(recoil?Math.min(4.24,shove*1.12):shove)*(b.wounds.kneeling?.5:1));
    const blow={point:hit.point.clone(),way:away.clone().multiplyScalar(.8).add(swingWay.clone().multiplyScalar(.6)).normalize(),speed:1.5+1.3*(free?.3:a.strike.charge)};
    const wound=plan&&!/upper|fore|hand/.test(hit.id)?null:b.wounds.take(hit.id,hit.force*(stab?.6:1)/* a hole, not a cut */,a.kind,{deadly:a.lab.hp===0&&!stab});hit.wound=wound;
    if(wound?.state==='cut')this.sever(a,b,wound.cut,blow,events);

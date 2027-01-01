@@ -149,6 +149,21 @@ export function pose(A) {
   const hx = .1 * Math.cos(D.hip), hz = .1 * Math.sin(D.hip), hiL = [hx + sway + D.x, pel[1], lz + lz2 + hz], hiR = [-hx + sway + D.x, pel[1], lz + lz2 - hz], out = man ? .3 : .24, kn = s => sit ? [0, 1, .3] : lads ? [s * .5, .35, .8] : [s * out, .1, 1], leg = man ? .44 : .45; // 膝蓋跟著腳尖微微朝外
   const elL = ik(shL, haL, .29 * (A.arm || 1), ...poleL), elR = ik(shR, haR, .29 * (A.arm || 1), ...poleR), knL = ik(hiL, foL, leg, ...kn(1)), knR = ik(hiR, foR, leg, ...kn(-1));
   const pts = [pel, neck, head, shL, shR, elL, elR, haL, haR, hiL, hiR, knL, knR, foL, foR], j = A.j || (A.j = new Float32Array(45));
+  // Pivot the skull at the neck, then the whole upper body at the pelvis.
+  // The held arm solver and collision bodies both use these rotated joints.
+  if (D.neck) {
+    const y=head[1]-neck[1],z=head[2]-neck[2],c=cos(D.neck),s=sin(D.neck);
+    head[1]=neck[1]+y*c-z*s;
+    head[2]=neck[2]+y*s+z*c;
+  }
+  if (D.roll) {
+    const c=cos(D.roll),s=sin(D.roll);
+    for(let i=1;i<=8;i++){
+      const p=pts[i],x=p[0]-pel[0],y=p[1]-pel[1];
+      p[0]=pel[0]+x*c+y*s;
+      p[1]=pel[1]+y*c-x*s;
+    }
+  }
   const a = fall * Math.PI / 2, fd = A.fallDir || 1, sa = Math.sin(a), ca = Math.cos(a), spin = M ? M.s : 0, sy = Math.sin(A.yaw + spin), cy = Math.cos(A.yaw + spin), tb = A.tumble || 0, st2 = Math.sin(tb), ct2 = Math.cos(tb);
   for (let i = 0; i < 15; i++) {
     let [x, y, z] = pts[i];
