@@ -18,7 +18,7 @@ export class Footwork {
   return {x:a.x+this.vx*time+scale*(.158*c+.15*s),
           z:a.z+this.vz*time+scale*(.15*c-.158*s),yaw};
  }
- step(a,dt){
+ step(a,dt,steady=false){
   if(Math.hypot(a.x-this.x,a.z-this.z)>.25)this.reset(a);
   const k=1-Math.exp(-24*dt),q=SCALE*a.size,c=Math.cos(a.yaw),s=Math.sin(a.yaw);
   this.vx=mix(this.vx,(a.x-this.x)/dt,k);
@@ -60,7 +60,7 @@ export class Footwork {
   const d=a.drive;
   this.sway=mix(this.sway,weight*.49,k);
   this.bob=mix(this.bob,lift*.24,k);
-  d.x+=this.sway;d.y+=this.bob;d.bank-=this.sway*.95;
+  if(!steady){d.x+=this.sway;d.y+=this.bob;d.bank-=this.sway*.95}
   d.walk=this.feet.map((f,i)=>{
    const dx=(f.x-a.x)/q,dz=(f.z-a.z)/q,foot=d.feet[i];
    const h=b?.i===i?lift:0;
@@ -68,10 +68,12 @@ export class Footwork {
    if(h)foot.tip+=h*3.3*Math.cos(Math.PI*b.t);
    return [dx*c-dz*s,.06+h+foot.lift,dx*s+dz*c+foot.z];
   });
+  // Mouse-driven free aim stays fixed while the feet reposition.
+  if(steady)return;
   // Lower the pelvis before IK would drag a planted boot off the floor.
   d.walk.forEach(([x,y,z],i)=>{
    const side=i?-.1:.1,dx=x-d.x-side*Math.cos(d.hip),dz=z-d.z-side*Math.sin(d.hip);
-   const ceiling=y+Math.sqrt(Math.max(.27,.89**2-dx*dx-dz*dz));
+   const ceiling=y+Math.sqrt(Math.max(.27,(a.orc?.89:.87)**2-dx*dx-dz*dz));
    d.y=Math.min(d.y,ceiling-.93+.36*a.crouch);
   });
   const stride=clamp(d.walk[0][2]-d.walk[1][2]-.30,-.45,.45);

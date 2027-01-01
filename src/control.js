@@ -157,7 +157,7 @@ export class Swing{
   // A planned cut may keep the blade cocked behind the hand until it is released.
   if(cock)this.cockBlade=V(...cock).normalize();const cocked=cock?hold:0;this.cocked+=(cocked-this.cocked)*ease(path&&cocked<this.cocked?60:11,dt);
   const h=spring??HANDLING[this.kind],n=8,s=dt/n;this.numb=Math.max(0,this.numb-dt);
-  const drive=this.numb>0?.35:1,freq=(active?h.freq:9.5)*drive,damp=active?h.damp:1,limit=(active?h.accel:60)*drive;
+  const drive=this.numb>0?.35:1,freq=(active?h.freq:9.5)*drive,damp=active?h.damp:1,limit=(active?h.accel:60)*drive*(this.control??1);
   if(path)for(const k of ['sweep','raise']){const v=(path[k]-this.aim[k])/dt;this.vel[k]=v;this.aim[k]=path[k]}
   else for(let i=0;i<n;i++){
    let ax=freq*freq*(target.sweep-this.aim.sweep)-2*damp*freq*this.vel.sweep,ay=freq*freq*(target.raise-this.aim.raise)-2*damp*freq*this.vel.raise;
@@ -193,7 +193,7 @@ export class Swing{
   const restSpin=V().crossVectors(this.lastRest,rest).divideScalar(dt).clampLength(0,40),n=4,s=dt/n,k=h.wrist*h.wrist;
   for(let i=0;i<n;i++){
    const goal=this.lastRest.clone().lerp(rest,(i+1)/n).normalize(),b=this.blade;
-   const torque=V().crossVectors(b,goal).multiplyScalar(k).addScaledVector(restSpin.clone().sub(this.omega),2*.72*h.wrist).add(V().crossVectors(b,this.pull).multiplyScalar(-h.lag));
+   const torque=V().crossVectors(b,goal).multiplyScalar(k).addScaledVector(restSpin.clone().sub(this.omega),2*.72*h.wrist).add(V().crossVectors(b,this.pull).multiplyScalar(-h.lag/(this.control??1)));
    torque.addScaledVector(b,-torque.dot(b));this.omega.addScaledVector(torque,s);this.omega.addScaledVector(b,-this.omega.dot(b));
    const w=this.omega.length();if(w>1e-7){const r=new T.Quaternion().setFromAxisAngle(this.omega.clone().divideScalar(w),w*s);b.applyQuaternion(r).normalize();this.edge.applyQuaternion(r)}
    // The wrist only bends so far away from the guard.
@@ -218,7 +218,7 @@ export class Swing{
  /** The free arm guards the chest and counterbalances the swing. */
  offHand(actor,G){
   const a=actor.a,m=actor.left?-1:1,k=actor.left?1:0,Q=unit(actor),yaw=new T.Quaternion().setFromAxisAngle(UP,a.yaw),S=bone(a,3+k);
-  const hand=(a.orc?V((.105+.06*G.u)*m,-.36-.05*G.v,.21-.12*G.u-(a.drive?.counter||0)*m):V((.05+.09*G.u)*m,-.22-.05*G.v,.27-.17*G.u)).lerp(V((.40+.03*Math.sin((a.t||0)*61))*m,-.10,.14),a.rack||0).multiplyScalar(Q).applyQuaternion(yaw).add(S);
+  const hand=(a.orc?V((.105+.06*G.u)*m,-.36-.05*G.v-(a.droop||0),.21-.12*G.u-(a.drive?.counter||0)*m):V((.05+.09*G.u)*m,-.22-.05*G.v-(a.droop||0),.27-.17*G.u)).lerp(V((.40+.03*Math.sin((a.t||0)*61))*m,-.10,.14),a.rack||0).multiplyScalar(Q).applyQuaternion(yaw).add(S);
   const s=twoBone(S,hand,V(.75*m,-.6,-.3).applyQuaternion(yaw),BONE*a.arm*Q);
   a.j.set(s.elbow.toArray(),(5+k)*3);a.j.set(s.wrist.toArray(),(7+k)*3);
  }

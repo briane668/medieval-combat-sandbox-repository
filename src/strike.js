@@ -57,7 +57,7 @@ export class Strike{
  own(k){return this.left?mirrorWay(k):k}
  /** A guard covers its own side and both neighbours. `way` is seen by the defender. */
  covers(way){return this.guarding&&this.guardAge>=PARRY.up&&(way===THRUST?this.guardWay%4!==2/* beaten aside, not up or down */:wayGap(way,this.guardWay)<=1)}
- get fresh(){return this.guarding&&this.clean&&this.guardAge<=PARRY.fresh}
+ get fresh(){return this.guarding&&this.clean&&this.guardAge<=PARRY.fresh+(this.parryBonus??0)}
  get cutting(){return this.phase==='cut'}
  /** Damage multiplier of a charged cut. */
  get power(){return 1+.6*this.charge}
@@ -94,7 +94,7 @@ export class Strike{
  }
  impact(){this.spent=true;this.stall=.075}
  /** @returns what the arm must do this step: {target, active, path?} */
- step(aim,dt){
+ step(aim,dt,tech=null){
   const w=wayOf(this.own(this.way)),tempo=TEMPO[this.kind];this.time+=dt;this.sinceGuard+=dt;
   if(this.phase==='stun'){
    if(this.time<this.stunned)return {target:this.rest,active:true,drive:DAZED};
@@ -115,6 +115,7 @@ export class Strike{
    this.charge=clamp(this.held?base*this.chargeRate:Math.max(this.charge,base),0,1);
    const gap=Math.hypot(aim.sweep-w.from.sweep,aim.raise-w.from.raise),near=w.form||gap<.30;
    if(!this.held&&this.time>=tempo.wind*this.heavy&&(near||this.time>.7*this.heavy)){
+    tech?.startCut(this);
     this.phase='cut';this.time=this.t=0;this.spent=false;this.stall=0;this.steer={sweep:0,raise:0};
     this.start={...aim};this.end=w.to;this.length=(tempo.slow+(tempo.fast-tempo.slow)*this.charge)*w.weight*this.slow*(w.form?.74:1);
    }else return {form:w.form?FORMS.back:null,target:w.from,active:true,drive:this.heavy>1?{...WINDUP,freq:WINDUP.freq/this.heavy,accel:WINDUP.accel/this.heavy}:WINDUP,cock:w.cock,hold:1-clamp(gap/1.1,0,1)};
@@ -126,7 +127,7 @@ export class Strike{
    this.phase='follow';this.time=0;this.rest=this.at(1);
   }
   if(this.phase==='follow'){
-   if(this.held)this.begin();else if(this.time>(w.form?.16:.10))this.phase='ready';
+   if(this.held)this.begin();else if(this.time>(w.form?.16:this.kind==='sword'?.10:this.kind==='axe'?.145:.18)/(this.recovery??1))this.phase='ready';
    return {form:w.form?blend(FORMS.out,FORMS.back,clamp(this.time/.14,0,1)):null,target:this.rest,active:true,drive:WINDUP};
   }
   return {target:READY,active:false};

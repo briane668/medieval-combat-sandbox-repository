@@ -1,3 +1,4 @@
+import {training} from './training.js';
 import {SUITS} from './suits.js';
 import {finish,surroundings} from './surface.js';
 import * as T from 'three';
@@ -41,33 +42,57 @@ async function start(){
  function targetPose(){return weaponPose(player,weaponKind,directional?(strike.phase==='wind'?wayOf(strike.way).from:strike.cutting?strike.end:READY):attack?aim:READY)}
  function clearDebug(){for(let x of debugParts){scene.remove(x.mesh);x.mesh.geometry.dispose()}debugParts=[];}
  function rebuildDebug(){clearDebug();for(let p of lab.parts.values()){let geom=p.half>0?new T.CapsuleGeometry(p.r,p.half*2,4,10):new T.SphereGeometry(p.r,12,8);let mesh=new T.Mesh(geom,debugMat);mesh.visible=debug;mesh.renderOrder=4;scene.add(mesh);debugParts.push({p,mesh})}}
- function choose(kind){weaponKind=kind;if(weaponMesh)scene.remove(weaponMesh);if(debugWeapon){scene.remove(debugWeapon);debugWeapon.traverse(o=>{if(o.isMesh)o.geometry.dispose()})}
+ function choose(kind){me.tech.cancel();if(kind!=='sword'&&strike.way===THRUST)strike.way=1;weaponKind=kind;if(weaponMesh)scene.remove(weaponMesh);if(debugWeapon){scene.remove(debugWeapon);debugWeapon.traverse(o=>{if(o.isMesh)o.geometry.dispose()})}
  const w=WEAPONS[kind];weaponMesh=new T.Mesh(parts[w.key],weaponMaterial);weaponMesh.castShadow=true;scene.add(weaponMesh);
  attack=false;buttons=0;Object.assign(aim,READY);before=null;me.kind=kind;if(!me.down){swing.reset(kind);strike.reset(kind);swing.body(player,READY,false,1/120);player.pose();me.place(1/120);lab.makeWeapon(kind,me.pose.grip,me.pose.q,true)}debugWeapon=new T.Group();for(let s of w.shape){const m=new T.Mesh(new T.BoxGeometry(...s.half.map(x=>x*2)),new T.MeshBasicMaterial({wireframe:true,color:0xf1c36b,depthTest:false,transparent:true,opacity:.7}));m.position.set(...s.at);debugWeapon.add(m)}debugWeapon.visible=debug;scene.add(debugWeapon);
  document.querySelectorAll('[data-weapon]').forEach(e=>e.classList.toggle('sel',e.dataset.weapon===kind));}
  const help=()=>directional?'拉向一側蓄力、放開砍出 · 不拉：刺擊 · 右鍵拉向來刀方向格擋':'按住左鍵拖曳：拉回蓄力，甩出揮砍 · 右鍵格擋';
- function reset(){Object.assign(player.a,{x:0,z:1.12,y:0,yaw:Math.PI});Object.assign(enemy.a,{x:0,z:0,y:0,yaw:0});Object.assign(aim,READY);attack=false;hitTimer=0;ending=null;gore.reset();feel.reset();keys.clear();me.reset(weaponKind);foe.reset();duel.brain.reset();duel.retarget();rebuildDebug();choose(weaponKind);show(help(),3)}
- function setSpar(on){duel.spar=on;foe.strike.reset(foe.kind);if(foe.balance.broken)foe.strike.stun(foe.balance.broken);duel.brain.reset();$('spar').textContent=on?'T 敵人會出招':'T 敵人當木樁';$('spar').classList.toggle('sel',on);show(on?'獸人會出招：看紅色箭頭，右鍵拉向那一側格擋':'獸人站著讓你練習',3)}
+ function reset(){Object.assign(player.a,{x:0,z:1.12,y:0,yaw:Math.PI});Object.assign(enemy.a,{x:0,z:0,y:0,yaw:0});Object.assign(aim,READY);attack=false;hitTimer=0;ending=null;gore.reset();feel.reset();keys.clear();me.reset(weaponKind);foe.reset();school.reset();duel.brain.reset();duel.retarget();rebuildDebug();choose(weaponKind);show(help(),3)}
+ function setSpar(on){if(!on)school.practice();duel.spar=on;foe.strike.reset(foe.kind);if(foe.balance.broken)foe.strike.stun(foe.balance.broken);duel.brain.reset();$('spar').textContent=on?'T 敵人會出招':'T 敵人當木樁';$('spar').classList.toggle('sel',on);show(on?'獸人會出招：看紅色箭頭，右鍵拉向那一側格擋':'獸人站著讓你練習',3)}
  $('spar').onclick=()=>setSpar(!duel.spar);
  function toggleDebug(){debug=!debug;$('debug').classList.toggle('sel',debug);aimLine.visible=debug;debugWeapon.visible=debug;for(let o of debugParts)o.mesh.visible=debug}
- function setMode(on){directional=on;attack=false;Object.assign(aim,READY);strike.reset(weaponKind);$('mode').textContent=on?'V 方向揮砍':'V 自由操控';document.body.classList.toggle('free',!on);show(help(),3)}
+ function setMode(on){me.tech.cancel();directional=on;attack=false;Object.assign(aim,READY);strike.reset(weaponKind);$('mode').textContent=on?'V 方向揮砍':'V 自由操控';document.body.classList.toggle('free',!on);show(help(),3)}
  $('mode').onclick=()=>setMode(!directional);
  $('debug').onclick=toggleDebug;$('reset').onclick=reset;document.querySelectorAll('[data-weapon]').forEach(b=>b.onclick=()=>choose(b.dataset.weapon));
  const canvas=renderer.domElement;/* While one button is held, browsers report the others through pointermove: compare the button bits instead. */
  let buttons=0;
- function press(e,now){const changed=buttons^now;buttons=now;if(!changed||me.down)return;
+ function press(e,now){const changed=buttons^now;buttons=now;if(!changed||me.down||school.panel.open||me.tech.busy)return;
+ if(directional&&strike.cutting&&(changed&1)&&(now&1))return;
  if(now&changed){/* pull towards what you see: mirrored when the fighter faces the camera */mirror=facing();$('compass').style.left=e.clientX+'px';$('compass').style.top=e.clientY+'px'}
  if(changed&2)strike.guard(!!(now&2));
  if(changed&1){attack=!!(now&1)&&!(!directional&&strike.guardHeld);if(directional){if(now&1)strike.press(true);else strike.release()}else if(attack){aim.sweep=clamp(swing.aim.sweep,-1.2,1.2);aim.raise=clamp(swing.aim.raise,-1.36,1.02)}}}
  const facing=()=>Math.cos(player.a.yaw)>.3?-1:1,letGo=()=>{buttons=0;attack=false;strike.cancel();strike.guard(false)};
  canvas.addEventListener('pointerdown',e=>{lastX=e.clientX;lastY=e.clientY;press(e,e.buttons);canvas.setPointerCapture(e.pointerId);e.preventDefault()});
- canvas.addEventListener('pointermove',e=>{press(e,e.buttons);const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;if(directional||strike.guardHeld)strike.drag(dx*mirror,-dy);else if(attack)dragAim(aim,dx,dy,zoom/innerHeight,player.a.yaw,camera.quaternion,e.shiftKey)});
+ canvas.addEventListener('pointermove',e=>{press(e,e.buttons);const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;if(me.tech.busy)return;if(directional||strike.guardHeld)strike.drag(dx*mirror,-dy);else if(attack)dragAim(aim,dx,dy,zoom/innerHeight,player.a.yaw,camera.quaternion,e.shiftKey)});
  addEventListener('pointerup',e=>press(e,e.buttons));canvas.addEventListener('pointercancel',letGo);canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom+Math.sign(e.deltaY)*.4,3.3,9);cam()},{passive:false});
- addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(!e.repeat){if(k==='r')reset();if(k==='c')toggleDebug();if(k==='g')nextSuit();if(k==='m')setSound(!feel.sound.on);if(k==='v')setMode(!directional);if(k==='t')setSpar(!duel.spar);if(k==='1')choose('sword');if(k==='2')choose('axe');if(k==='3')choose('mace')}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{letGo();keys.clear()});
+ const school=training(duel,reset,()=>{if(!me.tech.busy)letGo();keys.clear()});
+ function direction(){
+  const held=(a,b)=>Number(keys.has(a)||keys.has(b));
+  return V(held('d','arrowright')-held('a','arrowleft'),0,held('s','arrowdown')-held('w','arrowup'));
+ }
+ function technique(k){
+  const kit=me.tech;
+  if(!directional&&['q','f'].includes(k)){show('按 V 切換至方向揮砍',1);return}
+  if((!directional&&attack)||!kit.command(k,me,foe,direction())){
+   show(k==='f'?'破防跪地時，靠近並面向對手':k==='q'?'揮砍途中按 Q 接反向斬':kit.energy<24?'精力不足':'等待收勢後再出招',1);
+   return;
+  }
+  if(k==='z')show(['中架 · 攻守均衡','高架 · 重擊更強，移動較慢','低架 · 迅捷，格擋省力'][kit.index],1.2);
+ }
+ $('stance').onclick=()=>technique('z');
+ addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(k==='p'){if(!e.repeat)school.panel.open?school.panel.close():school.open();return}
+  if(school.panel.open)return;
+  if([' ','e','z','q','f'].includes(k)){
+   e.preventDefault();if(!e.repeat)technique(k);return;
+  }
+ if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(!e.repeat){if(k==='r')reset();if(k==='c')toggleDebug();if(k==='g')nextSuit();if(k==='m')setSound(!feel.sound.on);if(k==='v')setMode(!directional);if(k==='t')setSpar(!duel.spar);if(k==='1')choose('sword');if(k==='2')choose('axe');if(k==='3')choose('mace')}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{if(!me.tech.busy)letGo();keys.clear()});
  function simulation(dt){time+=dt;noticeTimer-=dt;if(noticeTimer<=0)$('notice').classList.remove('show');
- const dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),dz=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
- for(const e of duel.step(dt,V(dx,0,dz),directional?null:{target:attack?aim:READY,active:attack})){
+ for(const e of duel.step(dt,direction(),directional?null:{target:attack?aim:READY,active:attack})){
   feel.on(e,me);
+  if(e.type==='kick')show('踢擊 · 破壞架勢',.9);
   if(e.type==='hit'){hitTimer=.32;gore.strike(e);hitMarker.position.copy(e.hit.point);show((e.by===me?'':e.hit.ram?'你被頭槌撞中 ':'你被砍中 ')+e.hit.label+' · −'+e.hit.damage+' HP',1.1)}
   if(e.type==='block'){show(e.perfect?'完美格擋！快反擊':e.by===me?'格擋成功':'被獸人擋下',.9)}
   if(e.type==='stumble')show('獸人踉蹌 · 繼續施壓',.8);
@@ -80,7 +105,7 @@ async function start(){
   if(e.type==='broken')show((e.limb==='head'?'敲碎頭顱！':'打斷'+LIMBS[e.limb].label+'！')+(e.who.down?'':lossOf(e)),2.4);
   if(e.type==='armed')show('獸人用左手撿起了斧頭！',1.8);
   if(e.type==='hurt')show(e.who===me?'你的'+LIMBS[e.limb].label+'受傷：'+HURT[e.limb]:'獸人'+LIMBS[e.limb].label+'重傷，再砍就斷',1.6);
-  if(e.type==='down'){ending=e.who.half?null:e;show((e.who.half?{length:'劈成兩半 · ',waist:e.who.half.slope?'斜劈兩段 · ':'腰斬 · '}[e.who.half.mode]:'')+(e.who===foe?(e.bled?'獸人失血過多 · 獲勝':'獲勝')+' · R 再戰':'你倒下了 · R 再戰'),99)}}
+  if(e.type==='down'){const reward=e.who===foe?school.victory():'';ending=e.who.half?null:e;show((e.who.half?{length:'劈成兩半 · ',waist:e.who.half.slope?'斜劈兩段 · ':'腰斬 · '}[e.who.half.mode]:'')+(e.who===foe?(e.bled?'獸人失血過多 · 獲勝':lab.lastHit?.execution?'處決 · 獲勝':'獲勝')+reward+' · R 再戰':'你倒下了 · R 再戰'),99)}}
  gore.follow();gore.step(dt);feel.step(dt,fighters);if(ending&&ending.who.doll?.landed){const c=bone(ending.who.actor.a,1);gore.pool(c.x,c.z,.5);ending=null}
 
  hitTimer=Math.max(0,hitTimer-dt);
@@ -105,13 +130,14 @@ async function start(){
  $('balanceLabel').textContent=balance.broken?'破防':balance.grace?'回穩':balance.stumble?'踉蹌':'失衡 '+Math.floor(balance.value);
  $('balancebar').style.width=balance.value+'%';
  $('balance').classList.toggle('broken',balance.broken>0);
- $('hp').textContent=lab.hp+' / 100';$('hpbar').style.width=lab.hp+'%';$('myhp').textContent=foeLab.hp+' / 100';$('myhpbar').style.width=foeLab.hp+'%';$('hits').textContent=lab.hits;$('part').textContent=lab.lastHit?.label??'—';$('dmg').textContent=lab.lastHit?.damage??'—';$('speed').textContent=lab.tipSpeed.toFixed(1);$('pitch').textContent='右臂抬舉 '+Math.round(swing.aim.raise*180/Math.PI)+'°';chart($('mychart'),me.wounds);chart($('foechart'),foe.wounds);renderer.render(scene,camera)}
+ school.draw();
+ $('hp').textContent=lab.hp+' / 100';$('hpbar').style.width=lab.hp+'%';$('myhp').textContent=foeLab.hp+' / '+me.tech.health;$('myhpbar').style.width=(100*foeLab.hp/me.tech.health)+'%';$('hits').textContent=lab.hits;$('part').textContent=lab.lastHit?.label??'—';$('dmg').textContent=lab.lastHit?.damage??'—';$('speed').textContent=lab.tipSpeed.toFixed(1);$('pitch').textContent='右臂抬舉 '+Math.round(swing.aim.raise*180/Math.PI)+'°';chart($('mychart'),me.wounds);chart($('foechart'),foe.wounds);renderer.render(scene,camera)}
  reset();renderer.compile(scene,camera);let last=performance.now(),acc=0;
- function frame(now){const real=Math.min(.05,(now-last)/1000);acc+=real*feel.speed;if(feel.stop>0)gore.flyBlood(Math.min(real,feel.stop)*.68);feel.tick(real);last=now;while(acc>=1/120){const ran=feel.stop;before=snapshot();gore.mark();simulation(1/120);acc-=1/120;/* frozen from here on, with the blade in the body */if(feel.stop>ran)acc=Math.min(acc,.99/120)}draw(acc*120);requestAnimationFrame(frame)}
+ function frame(now){if(school.panel.open){last=now;requestAnimationFrame(frame);return}const real=Math.min(.05,(now-last)/1000);acc+=real*feel.speed;if(feel.stop>0)gore.flyBlood(Math.min(real,feel.stop)*.68);feel.tick(real);last=now;while(acc>=1/120){const ran=feel.stop;before=snapshot();gore.mark();simulation(1/120);acc-=1/120;/* frozen from here on, with the blade in the body */if(feel.stop>ran)acc=Math.min(acc,.99/120)}draw(acc*120);requestAnimationFrame(frame)}
  function chart(el,w){for(const k in LIMBS){const s=w.state[k],e=el.querySelector('.'+k);if(e.dataset.s!==s)e.dataset.s=s}}
  function screen(v){let p=v.clone().project(camera);return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2]}
  // Explicit read-only state hook for browser regression tests.
- window.__iron={state:()=>({balance:foe.balance.value,broken:foe.balance.broken,kneel:foe.kneel,suit:player.suit.id,mode:directional?'directional':'free',phase:strike.phase,stuck:strike.stuck,wrenches:me.skew?.wrenches??0,half:foe.half?.mode??null,guts:gore.rend.guts.length,way:wayOf(strike.way).id,charge:strike.charge,myHp:foeLab.hp,spar:duel.spar,guarding:strike.guarding,guardWay:WAYS[strike.guardWay].id,foePhase:foe.strike.phase,foeGuarding:foe.strike.guarding,incoming:WAYS[mirrorWay(foe.strike.way)].id,limbs:{me:{...me.wounds.state},foe:{...foe.wounds.state}},pieces:duel.pieces.length,wounds:[player,enemy].map(p=>new Set(p.meshes.map(o=>o.holes).filter(Boolean))).map(s=>[...s].reduce((n,h)=>n+h.list.length,0)),foeKneel:foe.kneel,pain:{agony:foe.pain.agony,cuts:foe.pain.cuts,jaw:foe.pain.jaw,hate:foe.pain.hate,fire:foe.pain.fire,slow:foe.pain.slow},samples:Object.keys(feel.sound.samples).length,feel:{stop:feel.stop,shake:feel.shake,slow:feel.slow,zoom:feel.zoom,sparks:feel.sparkList.length,chips:feel.chipList.length,trail:feel.trails.map(t=>t.marks.length),sound:feel.sound.on,played:{...feel.sound.played}},foeGrip:foe.grip,foeRams:foe.rams,down:me.down?'me':foe.down?'foe':null,hp:lab.hp,hits:lab.hits,part:lab.lastHit?.id,attack,end:lab.endPoint().toArray(),armTarget:targetPose().arm.elbow.toArray(),armScreen:screen(bone(player.a,6)),handScreen:screen(bone(player.a,8)),endScreen:screen(lab.endPoint()),targetScreen:screen(bone(enemy.a,1)),kind:weaponKind,debug,parts:lab.parts.size,weaponPosition:weaponMesh.position.toArray(),weaponQuaternion:weaponMesh.quaternion.toArray(),hand:bone(player.a,8).toArray(),gripError:bone(player.a,8).distanceTo(V().copy(lab.weapon.translation())),twist:player.a.aimTwist,wristLag:swing.blade.angleTo(swing.lastRest),elbow:bone(player.a,6).toArray(),armAngles:{...swing.aim},armAnglesTarget:{...aim},elbowFlex:me.pose.flex,playerPosition:[player.a.x,player.a.y,player.a.z],bodyYaw:player.a.yaw,head:bone(player.a,2).toArray(),shoulder:bone(player.a,4).toArray()}),version:'0.26'};
+ window.__iron={state:()=>({energy:me.tech.energy,stance:me.tech.index,combo:me.tech.combo,action:me.tech.action?.name,maxHealth:me.tech.health,balance:foe.balance.value,broken:foe.balance.broken,kneel:foe.kneel,suit:player.suit.id,mode:directional?'directional':'free',phase:strike.phase,stuck:strike.stuck,wrenches:me.skew?.wrenches??0,half:foe.half?.mode??null,guts:gore.rend.guts.length,way:wayOf(strike.way).id,charge:strike.charge,myHp:foeLab.hp,spar:duel.spar,guarding:strike.guarding,guardWay:WAYS[strike.guardWay].id,foePhase:foe.strike.phase,foeGuarding:foe.strike.guarding,incoming:WAYS[mirrorWay(foe.strike.way)].id,limbs:{me:{...me.wounds.state},foe:{...foe.wounds.state}},pieces:duel.pieces.length,wounds:[player,enemy].map(p=>new Set(p.meshes.map(o=>o.holes).filter(Boolean))).map(s=>[...s].reduce((n,h)=>n+h.list.length,0)),foeKneel:foe.kneel,pain:{agony:foe.pain.agony,cuts:foe.pain.cuts,jaw:foe.pain.jaw,hate:foe.pain.hate,fire:foe.pain.fire,slow:foe.pain.slow},samples:Object.keys(feel.sound.samples).length,feel:{stop:feel.stop,shake:feel.shake,slow:feel.slow,zoom:feel.zoom,sparks:feel.sparkList.length,chips:feel.chipList.length,trail:feel.trails.map(t=>t.marks.length),sound:feel.sound.on,played:{...feel.sound.played}},foeGrip:foe.grip,foeRams:foe.rams,down:me.down?'me':foe.down?'foe':null,hp:lab.hp,hits:lab.hits,part:lab.lastHit?.id,attack,end:lab.endPoint().toArray(),armTarget:targetPose().arm.elbow.toArray(),armScreen:screen(bone(player.a,6)),handScreen:screen(bone(player.a,8)),endScreen:screen(lab.endPoint()),targetScreen:screen(bone(enemy.a,1)),kind:weaponKind,debug,parts:lab.parts.size,weaponPosition:weaponMesh.position.toArray(),weaponQuaternion:weaponMesh.quaternion.toArray(),hand:bone(player.a,8).toArray(),gripError:bone(player.a,8).distanceTo(V().copy(lab.weapon.translation())),twist:player.a.aimTwist,wristLag:swing.blade.angleTo(swing.lastRest),elbow:bone(player.a,6).toArray(),armAngles:{...swing.aim},armAnglesTarget:{...aim},elbowFlex:me.pose.flex,playerPosition:[player.a.x,player.a.y,player.a.z],bodyYaw:player.a.yaw,head:bone(player.a,2).toArray(),shoulder:bone(player.a,4).toArray()}),version:'0.26'};
  requestAnimationFrame(frame);
 }
 start().catch(e=>{console.error(e);$('error').hidden=false;$('error').textContent='無法啟動 3D 場景：'+e.message});

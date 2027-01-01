@@ -64,7 +64,7 @@ export function pose(A) {
   if (attack) lean += .085*thrust - .075*brace;
   const onLad = (climb || A.perch) && !fall && !A.team, slope = onLad ? A.slope || 0 : 0, off = (A.away ?? .34) / Q, lads = onLad ? [rung(A, .56, 0), rung(A, .56, .5), rung(A, 2.3, .5), rung(A, 2.3, 0)] : null; // 左腳、右腳、左手、右手
   if (climb && lads) { lean = Math.atan(slope) + .1 - ow * .3; tw += (lads[2][0] - lads[3][0]) * .3; } else if (lads) lean += Math.atan(slope) * .6 - .05;
-  const limp = A.limp ? Math.max(0, Math.sin(ph)) * .1 * mv : 0, breath = A.stableCombat?0:Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
+  const limp = A.limp ? Math.max(0, A.limp * Math.sin(ph)) * .1 * mv : 0, breath = A.stableCombat?0:Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
   if (wind) lean += wind.bend; if (act === 'push') lean += .4; if (act === 'drag') lean += .62; if (act === 'tend') lean += .25;
   const aim = act === 'bow' ? A.raise || 0 : 0;
   if (aim) tw = 1.3 * aim; // 側身對著目標

@@ -106,5 +106,24 @@ try {
  assert(chopped.hand[1]<raised.hand[1]-.25&&chopped.gripError<.005,'forward chop returns down');assert(chopped.hp<100,'overhead chop hits target');
  await page.mouse.up();
  await page.locator('#angle').fill('78');await page.screenshot({path:'/tmp/iron-v02-debug.png'});await page.keyboard.press('KeyR');assert.equal((await state()).hp,100);
+ // Training pauses the duel, supports refunding points and reloads saved ranks.
+ await page.keyboard.press('KeyP');
+ await page.locator('[aria-label="增加體質"]').click();
+ assert.equal(await page.locator('#points').textContent(),'4');
+ await page.locator('#refund').click();
+ assert.equal(await page.locator('#points').textContent(),'5');
+ await page.locator('[aria-label="增加體質"]').click();
+ await page.locator('#apply').click();
+ await wait(()=>window.__iron.state().myHp===108);
+ await page.keyboard.press('KeyZ');
+ assert.equal((await state()).stance,1);
+ await page.keyboard.press('KeyE');
+ await wait(()=>window.__iron.state().balance>=36);
+ assert((await state()).energy<100);
+ await page.keyboard.press('KeyR');
+ await page.keyboard.down('KeyA');await page.keyboard.press('Space');await page.keyboard.up('KeyA');
+ await wait(()=>window.__iron.state().playerPosition[0]<-.4);
+ await page.reload();await wait(()=>window.__iron?.state().maxHealth===108);
+ console.log('PASS training, stamina, kick, dash, saved stats');
  assert.deepEqual(errors,[]);console.log('PASS WebGL/Rapier rendered, real mouse hit, vertical control, debug, weapon switch, camera, reset.');
 }finally{if(browser)await browser.close();server.kill()}

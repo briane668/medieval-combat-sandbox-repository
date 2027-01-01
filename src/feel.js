@@ -76,6 +76,7 @@ export class Feel{
  /** An event of the duel. me: the player, whose own hits and wounds kick the camera most. */
  on(e,me){
   const s=this.sound,pan=(e.point??e.hit?.point)?.x*.35||0;
+  if(e.type==='kick'){this.hold(.045);this.jolt(.27,e.way);s.play('blunt',{gain:.8,pitch:.88,pan})}
   if(e.type==='hit'){
    const {hit}=e,k=clamp(hit.force/45,.12,1),by=e.by.kind,plate=e.who===me&&!hit.ram,blunt=hit.ram||by==='mace',at=hit.point,way=e.way,pitch=(hit.ram?.9:PITCH[by])*(1.12-.22*k);
    const maxStop=e.who===me||e.who.down?FEEL.stop.most:FEEL.stop.orc;

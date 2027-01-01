@@ -33,3 +33,18 @@ body:not(.free) .fre,body.free .dir{display:none}
 #balance .bar::after{content:"";position:absolute;left:50%;inset-block:0;width:2px;background:#202422}
 #balancebar{width:0;background:#e2ac53}
 #balance.broken #balancebar{background:#ff704e}
+.vigor{display:flex;justify-content:space-between;font-size:12px;margin-top:9px;color:#b8e3d8}
+.vigorbar{height:5px;margin:5px 0 0}.vigorbar i{background:#6fbeb0}.vigorbar i.tired{background:#d79954}
+#stance,#train{color:#f0d6a0;flex:1;border-color:#9a865a88}
+#opening{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);color:#ffe2ad;font-size:20px;letter-spacing:3px;background:#341d16eb;border:1px solid #e3af69;padding:10px 24px;border-radius:6px}
+#training{width:min(520px,94vw);background:#1b2322;color:#eee6d4;padding:25px;border:1px solid #978158;border-radius:12px;box-shadow:0 24px 64px #0009}
+#training::backdrop{background:#080d0ec4}
+#training h2,.rank{display:flex;align-items:center;gap:12px;margin:0}
+#training h2 span{margin-left:auto;font-size:14px;color:#eaca86}
+#training p,.rank small{color:#bac5bf;font-size:13px;line-height:1.6}
+.rank{padding:11px 0;border-top:1px solid #ffffff1a}.rank div{flex:1}.rank small{display:block}
+.rank button{width:34px;height:34px;padding:0;font-size:18px}
+.rank button:disabled{opacity:.32;cursor:default}
+#training .buttons{justify-content:flex-end;flex-wrap:wrap;margin:16px 0 0}
+#refund{margin-right:auto}
+@media(max-height:700px){.guide{font-size:11px;line-height:1.45}.hud{padding:12px}.controls,.guide{padding:9px 12px}}
