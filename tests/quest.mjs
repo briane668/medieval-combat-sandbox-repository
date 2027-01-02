@@ -56,7 +56,7 @@ for(const level of LEVELS.filter(l=>!only||l.id===only)){
  const hero=new Hero;let saves=0,camps=0;
  const me=new Fighter(A,await initPhysics(),{...KNIGHT,kind:'sword'}),foe=new Fighter(B,await initPhysics(),ORC),duel=new Duel(me,foe,new Brain(seeded(4))),r=seeded(9),said=[],met=[];let end=null,left=0,shown=null;
  // Weak enemies: this is about the way, not about who is stronger.
- const hooks={say(l,then){said.push(l);then()},note(){},save(){saves++;JSON.stringify(hero.data)},camp(first){camps+=first},dress(id){const s=monsters.find(m=>m.id===id);B.dress(s);Object.assign(foe,{species:s,force:s.force,tempo:s.tempo});met.push(id);return {...s,health:20}},show(v){shown=v},settle(){const g=remains(B,new T.Mesh(parts.swordLong,new T.MeshStandardMaterial),[]);assert(g.children.length>10);left++},clear(){},moved(){},ready(){},sound(){},finish(e){end=e}};
+ const hooks={say(l,then){said.push(l);then()},note(){},save(){saves++;JSON.stringify(hero.data)},camp(first){camps+=first},dress(id){const s=monsters.find(m=>m.id===id);B.dress(s);Object.assign(foe,{species:{...s,health:20},force:s.force,tempo:s.tempo});met.push(id);return {...s,health:20}},show(v){shown=v},settle(){const g=remains(B,new T.Mesh(parts.swordLong,new T.MeshStandardMaterial),[]);assert(g.children.length>10);left++},clear(){},moved(){},ready(){},sound(){},finish(e){end=e}};
  const q=new Quest(level,{duel,story:STORY[level.id],hooks,hero,health:()=>me.tech.health}),load=()=>new Quest(level,{duel:new Duel(me,foe),story:STORY[level.id],hooks,hero:new Hero(JSON.parse(JSON.stringify(hero.data))),health:()=>100}),m=q.maze;q.begin();assert(duel.roam&&said.length===1);
  const near=(t,d)=>Math.hypot(t.x-A.a.x,t.z-A.a.z)<d;let hold=0,died=false;
  const fight=()=>{const s=me.strike,f=foe.strike,gap=Math.hypot(A.a.x-B.a.x,A.a.z-B.a.z),danger=(f.phase==='wind'||f.cutting)&&gap<2.2&&!foe.down;
@@ -89,7 +89,7 @@ for(const level of LEVELS.filter(l=>!only||l.id===only)){
  for(const f of m.foes)walk(f.home,()=>f.done,240);for(const t of m.things.filter(t=>/[a-z]/.test(t.k)))walk(t,()=>q.told.has(t.k)||!STORY[level.id][t.k]);
  walk({x:m.exit.x+m.exit.way[0]*CELL*.6,z:m.exit.z+m.exit.way[1]*CELL*.6},()=>!!end,200);
  assert(hero.cleared.has(level.id)&&!hero.run&&hero.at===level.next&&end.chests[0]===end.chests[1]&&saves>6);for(const f of Object.values(level.foes))if(f.gives)assert(hero.arms.includes(f.gives.arm));
- assert.equal(hero.earned,level.chests.reduce((n,g)=>n+(g.point??0),Object.keys(level.foes).length));assert(hero.silver>100);
+ assert.equal(hero.earned,level.chests.reduce((n,g)=>n+(g.point??0),Object.keys(level.foes).length));assert.equal(hero.silver,level.chests.reduce((n,g)=>n+(g.silver??0),Object.values(level.foes).reduce((n,f)=>n+(f.gives?.silver??0)+4,0)));
  const second=new Quest(level,{duel:new Duel(me,foe),hooks,hero,health:()=>100});assert(!second.resumed&&second.chests.every(t=>t.taken)&&second.maze.foes.every(f=>!f.done),'once more: the enemies, but not the chests');
  assert(m.foes.every(f=>f.done));assert.equal(left,m.foes.length,'each of the fallen stays');assert.equal(end.falls,1);
  const known_=Object.keys(STORY[level.id]);assert.equal(q.told.size,known_.length,'every text was told');assert(said.length<=known_.length,'and only once');

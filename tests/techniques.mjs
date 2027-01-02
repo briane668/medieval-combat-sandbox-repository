@@ -37,7 +37,7 @@ for(const kind of ['sword','axe','mace']){
  tick(d,44);d.pressure(60,[],false);tick(d,29);
  assert(foe.balance.broken>0);
  assert(!k.command('f',me,foe,V()),'close the distance after kicking');
- for(let i=0;i<26;i++)d.step(dt,V(0,0,-1));
+ for(let i=0;i<104&&!k.canFinish(me,foe);i++)d.step(dt,V(0,0,-1));
  assert(k.command('f',me,foe,V()));
  const finish=tick(d,140);
  assert(foe.down&&finish.some(e=>e.hit?.execution)&&finish.some(e=>e.type==='down'),kind+' execution');

@@ -44,7 +44,7 @@ export class Techniques{
   this.energy-=cost;this.delay=.52;return true;
  }
  canFinish(me,foe){
-  return !me.down&&!foe.down&&(foe.floored?foe.floored.t>.45:foe.balance.broken>.32&&foe.kneel>.58)&&
+  return !me.down&&!foe.down&&(foe.floored?foe.floored.t>.45:foe.failing||foe.balance.broken>.32&&foe.kneel>.58)&&
    me.at.distanceTo(foe.at)<(foe.floored?1.5:1.43)&&facing(me,foe)>.68;
  }
  command(key,me,foe,dir){
@@ -102,7 +102,7 @@ export class Techniques{
    if(finish){
     // Step back to clear the axe head, or close the last gap before the chop.
     const to=foe.at.sub(me.at),gap=to.length()-1.06;
-    if(!foe.balance.broken&&!foe.floored){s.cancel();this.cancel();return}
+    if(!foe.balance.broken&&!foe.floored&&!foe.failing){s.cancel();this.cancel();return}
     const step=Math.max(-1.95*dt,Math.min(1.95*dt,gap));
     to.normalize();a.x+=step*to.x;a.z+=step*to.z;
    }
@@ -126,14 +126,14 @@ export class Techniques{
    if(p&&(!near||Math.hypot(p.at.x-a.x,p.at.z-a.z)<far)){
     const way=V3(Math.sin(a.yaw),0,Math.cos(a.yaw));d.arena.fling(p,me,MIGHT.punt*(1+.04*r.strength),1.3,foe.down||d.absent(foe)?null:foe.at.setY(.75));events.push({type:'punt',way,point:p.at.clone(),by:me});
    }else if(near){
-    const way=foe.at.sub(me.at).normalize(),guard=foe.strike.guarding,giant=(foe.species?.poise??0)>=.7,soft=foe.balance.value>=50||foe.balance.broken||foe.strike.lagging||foe.unaware;
+    const way=foe.at.sub(me.at).normalize(),guard=foe.strike.guarding,giant=(foe.species?.poise??0)>=.7,soft=foe.balance.value>=50||foe.balance.broken||foe.strike.lagging||foe.unaware||foe.failing;
     // Off balance already: over it goes. A giant has to be on its knees first.
-    if(foe.floored||soft&&(!giant||foe.balance.broken)){
+    if(foe.floored||soft&&(!giant||foe.balance.broken||foe.failing)){
      const sent=d.topple(foe,way,4.1+.18*r.strength,events);d.harm(foe,4,{point:foe.at.setY(.9),way,speed:2},events,'kick');events.push({type:'kick',way,who:foe,sent});
      if(t>=1)this.action=null;return;
     }
     foe.push.addScaledVector(way,(guard?4.4:3.7)*(giant?.5:1));
-    foe.strike.guard(false);foe.strike.cancel();foe.strike.stun(.52);
+    foe.strike.guard(false);foe.strike.cancel();foe.reel.start(way,giant?.4:1);foe.strike.stun(foe.reel.time);
     // A shove should not count as a cut or accumulate permanent pain.
     foe.heft.hit(foe.at.setY(1.15),way,12);
     events.push({type:'kick',way,who:foe});

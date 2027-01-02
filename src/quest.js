@@ -49,14 +49,14 @@ export class Quest{
   foe.reset(spec?.kind??foe.kind);foe.lab.hp=mine;me.lab.reset();me.lab.hp=spec?.health??100;foe.strike.way=1;foe.strike.guardWay=2;this.duel.brain.reset();this.duel.retarget();this.hooks.show(!!spec);this.hooks.moved();
  }
  dismiss(){if(this.host)Object.assign(this.host,this.host.home);this.host=null;this.duel.roam=true;this.duel.about=false;this.place(null,AWAY)}
- summon(foe){this.host=foe;this.duel.about=true;this.place(this.hooks.dress(foe.who),foe);this.calm()}
+ summon(foe){this.host=foe;this.duel.about=true;this.place(this.hooks.dress(foe.who),foe);/* who was nearly dead stays so */if(foe.hp)this.duel.me.lab.hp=foe.hp;this.calm()}
  get foe(){return this.duel.foe.actor.a}
  /** Back to what it does when nobody is about. */
  calm(){const {foe}=this.duel;Object.assign(this,{alert:0,chase:0,blind:0,stray:0,post:null,pause:1});foe.unaware=true;foe.stung=false;foe.dozing=this.host.does==='sleep';foe.gaze=null;if(foe.dozing)foe.kneel=1;this.duel.prowl.set(0,0,0);this.duel.roam=true}
  /** There is one body for all enemies: it goes to the nearest that still lives. */
  scout(){
   const next=this.maze.foes.filter(f=>!f.done&&far(f,this.me)<SENSE.wake).sort((a,b)=>far(a,this.me)-far(b,this.me))[0]??null,h=this.host;
-  if(next===h)return;if(h&&far(h,this.me)<SENSE.wake+1&&(!next||far(next,this.me)+2.5>far(h,this.me)))return;if(next){if(h)Object.assign(h,h.home);this.summon(next)}else this.dismiss();
+  if(next===h)return;if(h&&far(h,this.me)<SENSE.wake+1&&(!next||far(next,this.me)+2.5>far(h,this.me)))return;if(h)h.hp=this.duel.foe.failing?this.duel.me.lab.hp:0;if(next){if(h)Object.assign(h,h.home);this.summon(next)}else this.dismiss();
  }
  /** Where to go next on the way to somewhere: the furthest spot of the path that can be walked to in a straight line. */
  toward(to){
@@ -68,7 +68,7 @@ export class Quest{
   const {duel,host}=this,{foe,me}=duel,d=far(this.foe,this.me),seen=this.maze.sees(this.foe,this.me),a=this.foe,cos=d>.01?((this.me.x-a.x)*Math.sin(a.yaw)+(this.me.z-a.z)*Math.cos(a.yaw))/d:1;Object.assign(host,{x:a.x,z:a.z});
   const asleep=host.does==='sleep',heard=d<(asleep?SENSE.sleep:SENSE.hear)&&seen,sight=!asleep&&seen&&d<SENSE.see&&cos>.2;
   this.alert=Math.max(0,this.alert+dt*(heard||sight?asleep?.35:d<3.5?3.2:1.5:-.5));if(this.alert>.5||foe.stung||foe.down){this.fight();return}
-  duel.haste=HASTE.walk;duel.prowl.set(0,0,0);if(asleep||foe.floored)return;if((this.pause-=dt)>0)return;
+  duel.haste=HASTE.walk;duel.prowl.set(0,0,0);if(asleep||foe.failing||foe.floored)return;if((this.pause-=dt)>0)return;
   if(!this.post){const k=host.does==='patrol',near=k?this.beat():far(host.home,a)>.6?[host.home]:[];this.post=near.length?near[Math.floor(Math.random()*near.length)]:null;this.stray=0;if(!this.post){this.pause=3;const t=Math.random()*6.28;foe.gaze={x:a.x+Math.sin(t),z:a.z+Math.cos(t)};return}}
   const go=this.toward(this.post);this.stray+=dt;if(!go||go.length()<.3||this.stray>12){this.post=null;this.pause=1+Math.random()*2.5;return}duel.prowl.copy(go.normalize());
  }
@@ -80,6 +80,8 @@ export class Quest{
   if(foe.down||me.down)return;this.blind=open?0:this.blind+dt;
   if(!duel.roam){if((d>SENSE.loose||this.blind>.7)&&!me.skew&&!me.tech?.busy&&me.strike.phase!=='wind'&&!me.strike.cutting&&!foe.hook){duel.roam=true;this.chase=0}return}
   if(d<SENSE.fight&&open){duel.roam=false;duel.prowl.set(0,0,0);duel.brain.reset();duel.brain.rest=.35;return}
+  // No strength to run after anybody.
+  if(foe.failing){duel.prowl.set(0,0,0);foe.gaze=this.me;if(d>SENSE.loose*1.6||this.blind>4){this.state='walk';this.calm();foe.dozing=false}return}
   this.chase+=dt;const go=this.toward(this.me);duel.haste=HASTE.hunt/(foe.tempo??1);duel.prowl.set(0,0,0);if(go&&go.length()>.05)duel.prowl.copy(go.normalize());else foe.gaze=this.me;
   if(d>SENSE.lose||this.chase>SENSE.forget&&!this.maze.sees(this.foe,this.me)){this.state='walk';duel.me.lab.hp=foe.species?.health??100;this.calm();foe.dozing=false;foe.unaware=true;this.hooks.note('甩開了',1.4);this.keep()}
  }
@@ -125,5 +127,5 @@ export class Quest{
   this.hooks.note('戰利品 · '+spoils,3.2);this.keep();this.tell('after'+foe.key);
  }
  /** Back to the last rest. Who was beaten stays beaten; barrels are back where they were. */
- retry(){if(this.state==='done'||this.state==='leaving')return;this.state='walk';this.wait=0;this.hooks.clear();this.arena.reset();this.dismiss();for(const f of this.maze.foes)Object.assign(f,f.home);this.stand(this.mark);this.refresh();this.look=0;this.scout()}
+ retry(){if(this.state==='done'||this.state==='leaving')return;this.state='walk';this.wait=0;this.hooks.clear();this.arena.reset();this.dismiss();for(const f of this.maze.foes)Object.assign(f,f.home,{hp:0});this.stand(this.mark);this.refresh();this.look=0;this.scout()}
 }
