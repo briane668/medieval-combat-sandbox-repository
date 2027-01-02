@@ -2,6 +2,7 @@ import {chromium} from 'playwright-core';
 import serverChromium from '@sparticuz/chromium';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
+import {checkAdventure} from './browser-campaign.mjs';
 import {checkSounds} from './sound.mjs';
 // Software WebGL can need several wall-clock seconds per second of combat.
 const actionTimeout=Number(process.env.IRON_ACTION_TIMEOUT_MS??15000);
@@ -11,11 +12,13 @@ let browser;
 try {
  for(let i=0;i<60;i++){try{if((await fetch('http://127.0.0.1:4175')).ok)break}catch{} await new Promise(r=>setTimeout(r,200))}
  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
- const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
+ const page=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:Number(process.env.IRON_RENDER_SCALE??1)}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  // The plain yard is the quickest to draw without a graphics card; the other places get their turn at the end.
  await page.addInitScript(()=>{if(!localStorage.getItem('place'))localStorage.setItem('place','yard')});
- await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.30',{timeout:30000});
+ page.setDefaultTimeout(Math.max(30000,actionTimeout));
+ await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.30',null,{timeout:Math.max(30000,actionTimeout)});
+ await page.locator('#toYard').click();
  await checkSounds(page);
  const state=()=>page.evaluate(()=>window.__iron.state());
  // Default mode: each of the eight pulls winds up its own side, and letting go cuts once.
@@ -125,7 +128,7 @@ try {
  await page.keyboard.press('KeyR');
  await page.keyboard.down('KeyA');await page.keyboard.press('Space');await page.keyboard.up('KeyA');
  await wait(()=>window.__iron.state().playerPosition[0]<-.4);
- await page.reload();await wait(()=>window.__iron?.state().maxHealth===108);
+ await page.reload();await wait(()=>window.__iron?.state().maxHealth===108);await page.locator('#toYard').click();
  console.log('PASS training, stamina, kick, dash, saved stats');
  await page.keyboard.press('KeyB');
  for(const id of ['goblin','outlaw','knight','ogre','revenant','warorc','wolf','wight','troll','tyrant','orc']){
@@ -161,4 +164,6 @@ try {
  assert.equal(new Set(seen).size,4);assert.equal(seen[4],first);await page.locator('#place').click();
  assert.equal(await page.evaluate(()=>localStorage.getItem('place')),(await state()).place);console.log('PASS places',seen.join()); console.log('PASS bestiary previews, opponent changes, thrust, rematch');
  assert.deepEqual(errors,[]);console.log('PASS WebGL/Rapier rendered, real mouse hit, vertical control, debug, weapon switch, camera, reset.');
+ await page.close();
+ await checkAdventure(browser,'http://127.0.0.1:4175');
 }finally{if(browser)await browser.close();server.kill()}

@@ -65,7 +65,11 @@ export class LabPhysics{
  advance(active,speed,dt){const w=WEAPONS[this.kind];this.world.timestep=dt;this.world.step(this.queue);
  let began=[];this.queue.drainCollisionEvents((a,b,started)=>{let part=this.weaponColliders.has(a)?this.parts.get(b):this.weaponColliders.has(b)?this.parts.get(a):null;if(!part||part.gone)return;let key=a+':'+b;if(started){this.contacts.add(key);began.push(part)}else this.contacts.delete(key)});
  if(this.thrust&&active){/* at close quarters the point is there already when the arm starts to push */if(!this.pushed)for(const key of this.contacts){const [a,b]=key.split(':').map(Number),p=this.parts.get(a)??this.parts.get(b);if(p&&!p.gone)began.push(p)}this.pushed=true;began.sort((a,b)=>(b.id==='torso')-(a.id==='torso'))}else this.pushed=false;
- if(active&&this.hp>0&&this.cooldown<=0&&speed>1.25&&began.length){if(this.ward){this.cooldown=.22;return {warded:true}}let part=began[0],d=Math.round(damageFor(Math.max(speed,this.bite),w.mass,part.mul)*this.power),force=d;if(part.id!=='head'&&part.id!=='torso')d=Math.max(1,Math.round(d*this.limbShare));this.hp=Math.max(0,this.hp-d);this.hits++;this.cooldown=.22;this.lastHit={id:part.id,label:part.label,damage:d,force,point:part.center.clone(),speed};return this.lastHit}
+ if(active&&this.hp>0&&this.cooldown<=0&&speed>1.25&&began.length){if(this.ward){this.cooldown=.22;return {warded:true}}let part=began[0],d=Math.round(damageFor(Math.max(speed,this.bite),w.mass,part.mul)*this.power),force=d;if(part.id!=='head'&&part.id!=='torso')d=Math.max(1,Math.round(d*this.limbShare));if(this.mitigation){
+ const through=1-this.mitigation(part.id,this.kind,this.thrust);
+ d=Math.max(1,Math.round(d*through));force=Math.max(1,Math.round(force*through));
+ }
+ this.hp=Math.max(0,this.hp-d);this.hits++;this.cooldown=.22;this.lastHit={id:part.id,label:part.label,damage:d,force,point:part.center.clone(),speed};return this.lastHit}
  return null;
  }
 }
