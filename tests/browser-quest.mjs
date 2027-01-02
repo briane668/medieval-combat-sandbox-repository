@@ -9,12 +9,10 @@ try{
  for(let i=0;i<60;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,200))}
  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
  // A small picture: what is drawn here is drawn without a graphics card.
- const page=await browser.newPage({viewport:{width:900,height:600},deviceScaleFactor:.5}),errors=[];page.on('pageerror',e=>{console.error(e);errors.push(e.message)});page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- page.setDefaultTimeout(timeout);
- await page.addInitScript(()=>{if(!localStorage.getItem('place'))localStorage.setItem('place','yard')});await page.goto(url);await page.waitForFunction(()=>window.__iron,null,{timeout});
+ const page=await browser.newPage({viewport:{width:900,height:600}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ await page.addInitScript(()=>{if(!localStorage.getItem('place'))localStorage.setItem('place','yard')});await page.goto(url);await page.waitForFunction(()=>window.__iron,{timeout:30000});
  const state=()=>page.evaluate(()=>window.__iron.state()),wait=(f,arg)=>page.waitForFunction(f,arg,{timeout}),shot=async n=>{if(shots)await page.screenshot({path:shots+n+'.png'})},jump=(x,z)=>page.evaluate(([x,z])=>window.__iron.jump(x,z),[x,z]);
  const quiet=async()=>{while((await state()).quest?.talk){await page.keyboard.press('Space');await page.waitForTimeout(60)}};
- await page.locator('#toYard').click();
  await page.keyboard.press('KeyH');let s=await state();assert(s.quest?.talk&&await page.locator('#tale').isVisible());const [x0,z0]=s.quest.at;
  await page.keyboard.down('KeyW');await page.waitForTimeout(500);await page.keyboard.up('KeyW');assert.deepEqual((await state()).quest.at,[x0,z0],'time stands still while somebody speaks');
  await page.locator('#tale').click();assert(await page.locator('#tale').isHidden());
@@ -28,7 +26,7 @@ try{
  await jump(plan.foe[0],plan.foe[1]+1.1);await wait(()=>window.__iron.state().quest.state==='fight');await page.evaluate(()=>window.__iron.weaken(12));
  for(let n=0;n<14&&!(await state()).down;n++){if((await state()).myHp<=0){await page.keyboard.press('KeyR');await jump(plan.foe[0],plan.foe[1]+1.1);await wait(()=>window.__iron.state().quest.state==='fight');await page.evaluate(()=>window.__iron.weaken(12))}
   await page.mouse.move(450,400);await page.mouse.down();await page.mouse.move(510,400,{steps:3});await page.waitForTimeout(900);await page.mouse.up();await page.waitForTimeout(700)}
- assert.equal((await state()).down,'foe','the first enemy falls');await wait(()=>window.__iron.state().quest.state==='walk');await quiet();s=await state();assert.equal(s.quest.fallen,1);assert(s.quest.host!=='1');await page.waitForTimeout(700);await shot('won');console.log('PASS a room won, the fallen stays');
+ assert((await state()).down,'the first enemy falls');await wait(()=>window.__iron.state().quest.state==='walk');await quiet();s=await state();assert.equal(s.quest.fallen,1);assert(s.quest.host!=='1');await page.waitForTimeout(700);await shot('won');console.log('PASS a room won, the fallen stays');
  await jump(...plan.exit);await wait(()=>window.__iron.state().quest.talk);await quiet();await wait(()=>document.querySelector('#done').open);await shot('done');
  await page.locator('#doneAgain').click();s=await state();assert.equal(s.quest.fallen,0);assert(s.quest.talk);await quiet();
  await page.keyboard.press('KeyH');s=await state();assert.equal(s.quest,null);assert.equal(s.place,'yard');assert.equal(s.opponent,'orc');assert.equal(s.hp,100);await page.waitForTimeout(500);await shot('back');

@@ -95,7 +95,9 @@ body:not(.free) .fre,body.free .dir{display:none}
 }
 
 /* Thumb-first mobile controls. No desktop layout changes. */
+#touch-start{display:none}
 @media (pointer:coarse) and (hover:none){
+ #touch-start:not([hidden]){display:block;position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);pointer-events:auto;touch-action:manipulation;z-index:7;padding:14px 26px;border-radius:12px;background:#c7b587;color:#222923;font-weight:700;font-size:17px;box-shadow:0 4px 20px #0008}
  #touch-controls{left:14px;right:14px;bottom:calc(18px + env(safe-area-inset-bottom))}
  .touch-shortcuts{gap:8px;margin-bottom:8px}
  #touch-controls .touch-shortcuts button{min-height:42px;min-width:48px}
@@ -185,36 +187,11 @@ body.roam .target :is(#hp,.bar,#balance,.metrics,.chart){display:none!important}
 #done::backdrop{background:#080d0ec4}
 #done h2{margin:0;font-size:24px}#done p{color:#bac5bf}
 #done .buttons{justify-content:center;flex-wrap:wrap}
+#touch-quest{display:none}
 @media (pointer:coarse) and (hover:none){
+ #touch-quest:not([hidden]){display:block;position:absolute;left:50%;top:calc(48% + 64px);transform:translate(-50%,-50%);pointer-events:auto;touch-action:manipulation;z-index:7;padding:11px 22px;border-radius:12px;background:#252d2bee;color:#f3e6cb;border:1px solid #c7b587;font-weight:700;font-size:15px}
  #tale{bottom:calc(200px + env(safe-area-inset-bottom));padding:14px 16px 10px}#tale p{font-size:16px}
 }
 @media (pointer:coarse) and (hover:none) and (orientation:landscape){#tale{bottom:10px;width:min(520px,60vw)}}
 body.quest .guide,body.quest :is(#place,#spar,#debug,.controls a),body.talk .hud footer,body.talk .notice{display:none}
 .controls .buttons{flex-wrap:wrap}.controls button{white-space:nowrap}
-
-/* The chapter gate and the between-fight camp share one focus trap. */
-#journeyButton{pointer-events:auto;color:#f4d99f;border-color:#9d8051;padding:4px 9px;margin:0 5px 4px 0;font-size:12px}
-body.quest #journeyButton,body.march :is(#book,#train,#quest,#suit,#place,#spar,[data-weapon]){display:none}
-#journey{width:min(508px,94vw);max-height:94dvh;overflow:auto;touch-action:pan-y;padding:clamp(16px,4vw,32px);color:#f3e9d4;background:radial-gradient(ellipse at top,#393930,#191e1e 70%);border:1px solid #aa9161;border-radius:6px;text-align:center;box-shadow:0 12px 70px #0009}
-#journey::backdrop{background:linear-gradient(#08090970,#0c0d0d99)}
-#journey .chapter{color:#d5b882;font:13px Georgia,serif;letter-spacing:3px}
-#journey h1{font:700 clamp(23px,5vw,32px) Georgia,serif;letter-spacing:3px;margin:12px 0 20px}
-#journey p{line-height:1.55;color:#d1cabd;margin:12px 0}
-#journey .route{color:#efcf98;letter-spacing:1px}
-#journey .trail{display:flex;gap:8px;align-items:center;margin:0 auto 18px;width:90%}
-#journey .trail i{height:3px;flex:1;background:#595951}
-#journey .trail i.boss{height:10px;flex:0 0 10px;transform:rotate(45deg)}
-#journey .trail .won{background:#bb9657}
-#journey .trail .here{background:#ffdda0;box-shadow:0 0 8px #e3b25899}
-#journey button{min-height:46px;width:100%;min-width:0;padding:11px 5px;white-space:normal;background:#303733;border:1px solid #787562;color:#f3e9d4;letter-spacing:1px;font-size:15px;touch-action:manipulation}
-#journey .primary,#journey button[aria-pressed=true]{background:#d3b477;color:#221c14;border-color:#efcc87;font-weight:bold}
-#journey .primary{font-size:18px;padding:14px;margin:9px 0}
-#journey button:hover:not(:disabled),#journey button:focus-visible{border-color:#f7e3b9;filter:brightness(1.17)}
-#journey button:disabled{opacity:.6}
-#journey :is(.paths,.perks,.loot){display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0}
-#journey .perks{grid-template-columns:repeat(3,1fr);margin:14px 0}
-#journey .perks button{color:#ffdb98;font-weight:bold;padding:17px 2px}
-#journey small{display:block;font-size:12px;font-weight:400;letter-spacing:0;margin-top:6px;opacity:.82}
-#journey .saved{color:#c0b7a3;margin-top:16px}
-@media(pointer:coarse){#journeyButton{min-height:28px;margin-right:3px;padding:3px 6px}}
-@media(max-height:500px){#journey{padding:12px}#journey h1{margin:6px 0 12px}#journey .trail,#journey .saved{margin:6px auto}}
