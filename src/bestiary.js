@@ -71,7 +71,7 @@ export function bestiary(parts,outfit,release,select){
   const m=monsters[i];
   press(creatures,b=>b.dataset.species===m.id);
   $('monsterName').textContent=m.name;$('monsterTitle').textContent=m.title;
-  $('vitals').textContent=weaponNames[m.kind]+'　·　生命 '+m.health;
+  $('vitals').textContent=(m.arm??weaponNames[m.kind])+'　·　生命 '+m.health;
   $('tell').textContent=m.tell;$('counter').textContent=m.counter;
   view().creature(m);
  }

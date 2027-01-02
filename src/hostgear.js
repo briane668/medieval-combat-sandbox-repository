@@ -127,12 +127,35 @@ function hostArms(H){
  const spearRust=merge([rod(.019,.016,-.50,1.14,0x5a4632),blade(both([[-.013,1.10],[-.040,1.19],[-.032,1.30],[0,1.46]]),.016,(x,y,z)=>new T.Color(sin(70*x+44*y)>.2?0x6f7a5e:0x7d5136)),rod(.026,.019,1.02,1.13,0x4a4541),...[.30,.35,.40].map(y=>rod(.021,.021,y,y+.034,0x8a7a5a)),...[-1,1].map(s=>tube([[0,1.06,0],[s*.02,.98,.01],[s*.028,.88,.02]],[.006,.005,.001],0x6b2a1e,5,8)),spike([0,-.50,0],[0,-1,0],.09,.017,0x4a4541)]);
  const daggerBone=merge([slab([[-.020,.08],[-.030,.24],[-.022,.27],[-.036,.40],[.004,.58],[.020,.40],[.013,.26],[.020,.08]],.014,jagged),rod(.016,.019,-.17,.085,0xa99a78),tint(at(box(.095,.022,.032),0,.082,0,0,0,.16),0x5b4a34),...[-.06,0].map(y=>rod(.021,.021,y,y+.026,0x3a2618))]);
  const daggerImp=merge([slab([[-.016,.08],[-.046,.20],[-.050,.34],[-.014,.50],[.040,.58],[.012,.44],[-.004,.32],[.004,.20],[.016,.08]],.013,0x3a3538),paint(box(.006,.20,.0145,-.020,.24,0),()=>EMBER),rod(.014,.017,-.17,.085,0x1d1214),...sides(s=>[spike([0,.082,0],[s,.5,0],.06,.011,0x5a4f4a)])]);
- const made={maulStone,maulIron,spearRust,daggerBone,daggerImp,swordPale,swordCleaver,swordImp,swordInfernal,axeFang,axeCrescent,axeButcher,maceStone,maceEmber};
+ // Black and plain, as tall as a boy, with a second pair of lugs above the grip.
+ const greatBlack=merge([blade(both([[-.036,.12],[-.033,.60],[-.028,1.12],[0,1.34]]),.015,0x4b5058),fuller(.012,.16,.86,0x23262b),...sides(s=>[spike([0,.235,0],[s,.35,0],.085,.016,0x4b5058),tint(at(box(.17,.030,.034),s*.085,.105,0,0,0,s*.10),0x2b2d32),ball(.020,s*.172,.122,0,0xa8803a)]),rod(.016,.018,-.31,.10,0x2a1512),...[-.28,-.15,-.06,.03].map(y=>rod(.020,.020,y,y+.014,0xa8803a)),ball(.032,0,-.325,0,0xa8803a,1,1.15,1)]);
+ const greatInfernal=merge([blade([[-.040,.12],[-.034,.28],[-.070,.38],[-.044,.44],[-.048,.64],[-.082,.76],[-.048,.82],[-.046,1.08],[0,1.36],[.046,1.08],[.048,.90],[.080,.82],[.048,.72],[.044,.50],[.068,.42],[.034,.30],[.040,.12]],.022,0x3a3538),
+  ...[[0,.16,.010,.42],[.35,.42,-.008,.66],[0,.66,.012,.92],[0,.92,-.006,1.18]].map(([,y,x,to])=>paint(at(box(.008,to-y,.0235),0,0,0,0,0,x*3).translate(x*.6,(y+to)/2,0),()=>EMBER)),...sides(s=>[tube([[0,.10,0],[s*.09,.085,0],[s*.16,.14,0],[s*.175,.24,0]],[.024,.022,.015,.001],0x4a4245,8,16)]),paint(new T.OctahedronGeometry(.026).translate(0,.105,.018),()=>EMBER),rod(.019,.021,-.31,.095,0x1d1214),spike([0,-.31,0],[0,-1,0],.09,.024,0x4a4245)]);
+ // A single curved edge, light enough to dance with.
+ const swordSaber=merge([slab([[-.018,.10],[-.040,.34],[-.046,.60],[-.022,.84],[.030,1.03],[.014,.82],[-.008,.58],[-.004,.34],[.016,.10]],.012,0xb9bec1),tint(at(box(.13,.022,.030),0,.090,0,0,0,-.10),0xa8803a),tube([[.055,.085,0],[.072,0,0],[.050,-.10,0],[.006,-.15,0]],[.008,.008,.007,.006],0xa8803a,6,14),rod(.015,.017,-.165,.085,0x33211a),ball(.022,0,-.175,0,0xa8803a)]);
+ // Four hooked blades on a bar; the other hand wears the same ones.
+ const talons=(c=0xa8a49a)=>[-.045,-.015,.015,.045].map((z,i)=>tube([[0,.02,z],[-.012,.20,z*1.15],[0,.38+.02*(i%3),z*1.3],[.045,.54-.02*abs(i-1.5),z*1.35]],[.011,.011,.008,.001],c,6,14));
+ const daggerClaw=merge([...talons(),tint(box(.036,.050,.135,0,.045,0),0x4a4541),rod(.018,.018,-.17,.04,0x3a2618),...[-.08,-.02].map(y=>rod(.022,.022,y,y+.03,0x5b4a34))]);
+ const offClaw=merge([...talons().map(g=>g.rotateY(PI/2).rotateX(PI*.62)),tint(box(.130,.045,.045,0,-.01,.02),0x4a4541)]);
+ // A harvest tool. The long blade comes round behind what one holds up against it.
+ const scythePale=merge([tube([[0,-.50,0],[-.010,-.20,-.008],[.012,.20,.012],[-.008,.62,-.012],[0,1.12,.010]],[.019,.017,.016,.020],0x2a2624,8,26),slab([[0,1.085],[.14,1.100],[.28,1.075],[.40,1.00],[.50,.865],[.455,1.02],[.35,1.135],[.20,1.185],[0,1.175]],.013,(x,y)=>new T.Color(y<1.09-.0*x?0xd4dde2:0x66727a)).rotateY(-PI/2),rod(.027,.024,1.04,1.16,0x5b6166),...[.24,.52].map(y=>rod(.022,.022,y,y+.03,0x5b6166)),paint(new T.OctahedronGeometry(.018).translate(0,1.10,-.030),()=>GHOST),spike([0,1.12,-.01],[0,.5,-1],.11,.018,0x5b6166)]);
+ // A moon of iron on a long staff, a spike above it and a ram's horn behind.
+ const halberdGoat=merge([rod(.021,.018,-.54,1.24,0x4a3524),spike([0,-.53,0],[0,-1,0],.09,.020,0x6d6a63),bit([[0,1.06],[.060,1.04],[.115,.955],[.120,.890],[.185,.965],[.222,1.10],[.222,1.22],[.185,1.345],[.120,1.41],[.112,1.34],[.060,1.255],[0,1.24]],.020,jagged),blade(both([[-.024,1.24],[-.030,1.32],[0,1.50]]),.016,0x9aa0a4),tint(box(.050,.19,.060,0,1.15,0),0x4a4541),tube([[0,1.15,-.02],[.0,1.19,-.11],[0,1.14,-.17],[0,1.07,-.155]],[.028,.022,.014,.002],0xa99a78,8,16),...[.42,.48,.54].map(y=>rod(.024,.024,y,y+.036,0x6b2a1e)),...[0,1,2].map(i=>tube([[.014*(i-1),1.05,.02],[.02*(i-1),.95,.035],[.026*(i-1),.86,.03]],[.006,.005,.001],0x6b2a1e,5,8))]);
+ // Planks behind scarred iron, held out in front of the fist. Front is +z.
+ const warShield=(()=>{
+  const face=new T.CylinderGeometry(.50,.50,.74,20,5,true,-.50,1.0).translate(0,0,-.40),p=face.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);p.setX(i,p.getX(i)*(y<0?1+y*1.25:1))}
+  const at2=(x,y)=>{const a=Math.asin(x/.5);return [x*(y<0?1+y*1.25:1),y,-.40+.5*cos(a)]};
+  return merge([paint(face,(x,y,z)=>new T.Color(sin(64*x+27*y)>.5?0x6b3a26:0x55524c)),tint(face.clone().scale(.985,.985,1).translate(0,0,-.014),0x3a2a1c),
+   ...[-.20,-.07,.07,.20].flatMap(x=>[.33,.08].map(y=>{const [a,b,c]=at2(x,y);return ball(.014,a,b,c+.004,0x8b867d)})),ball(.062,0,.02,.098,0x6d6a63,1,1,.6),...[-1,1].map(s=>{const [a,b,c]=at2(s*.10,.20);return tint(at(box(.020,.34,.010),0,0,0,0,0,s*.35).translate(a,b-.10,c+.004),0x9a958a)}),
+   spike([0,.02,.125],[0,0,1],.085,.022,0xb9b2a2)]).translate(0,0,.05);
+ })();
+ const hookHead=merge([tube([[0,0,-.06],[0,0,.06],[0,.05,.13],[0,.12,.11],[0,.14,.04]],[.014,.016,.015,.011,.001],0x8b867d,7,18),tint(new T.TorusGeometry(.024,.008,5,10).translate(0,0,-.08),0x6d6a63)]);
+ const made={greatBlack,greatInfernal,swordSaber,daggerClaw,scythePale,halberdGoat,maulStone,maulIron,spearRust,daggerBone,daggerImp,swordPale,swordCleaver,swordImp,swordInfernal,axeFang,axeCrescent,axeButcher,maceStone,maceEmber};
  // Edges are drawn along x and held along z; two hands need a longer grip (as models.js does for the plain ones).
  for(const [key,g] of Object.entries(made)){
-  if(/^(sword|spear|dagger)/.test(key))g.rotateY(PI/2);
-  const by=key.startsWith('sword')?.10:key.startsWith('axe')?.26:{maul:.28,spea:.10,dagg:0}[key.slice(0,4)]??.22,p=g.attributes.position;
+  if(/^(sword|great|spear|dagger)/.test(key))g.rotateY(PI/2);
+  const by=key.startsWith('sword')?.10:key.startsWith('axe')?.26:{maul:.28,spea:.10,dagg:0,grea:.14,halb:.34,scyt:.30}[key.slice(0,4)]??.22,p=g.attributes.position;
   for(let i=0;i<p.count;i++)if(p.getY(i)<-.05)p.setY(i,p.getY(i)-by);
  }
- return made;
+ return {...made,offClaw,warShield,hookHead};
 }

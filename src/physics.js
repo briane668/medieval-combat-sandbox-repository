@@ -9,7 +9,10 @@ export const WEAPONS={
  // Only the monsters carry these.
  maul:{key:'maulIron',like:'mace',two:true,second:.36,end:[0,1.12,0],length:1.26,mass:6,stiff:9,rotate:8,shape:[{half:[.13,.13,.19],at:[0,1.10,0]},{half:[.022,.46,.022],at:[0,.48,0]}]},
  spear:{key:'spearRust',like:'sword',two:true,second:.42,end:[0,1.44,0],length:1.44,mass:2.1,stiff:12,rotate:11,shape:[{half:[.016,.15,.035],at:[0,1.28,0]},{half:[.016,.55,.016],at:[0,.56,0]}]},
- dagger:{key:'daggerBone',like:'sword',second:.10,end:[0,.56,0],length:.56,mass:.85,stiff:15,rotate:14,shape:[{half:[.015,.23,.028],at:[0,.32,0]}]}
+ dagger:{key:'daggerBone',like:'sword',second:.10,end:[0,.56,0],length:.56,mass:.85,stiff:15,rotate:14,shape:[{half:[.015,.23,.028],at:[0,.32,0]}]},
+ great:{key:'greatBlack',like:'sword',two:true,second:.24,end:[0,1.32,0],length:1.32,mass:1.9,stiff:12,rotate:11,shape:[{half:[.018,.58,.038],at:[0,.72,0]}]},
+ halberd:{key:'halberdGoat',like:'axe',two:true,second:.42,end:[0,1.26,.20],length:1.46,mass:2.2,stiff:11,rotate:10,shape:[{half:[.025,.17,.13],at:[0,1.16,.10]},{half:[.018,.50,.018],at:[0,.52,0]}]},
+ scythe:{key:'scythePale',like:'axe',two:true,second:.40,end:[0,1.06,.46],length:1.20,mass:1.9,stiff:11,rotate:10,shape:[{half:[.018,.05,.24],at:[0,1.12,.24]},{half:[.016,.50,.016],at:[0,.54,0]}]}
 };
 /** The plain weapon that one counts as when it comes to wounds and sounds. */
 export const manner=kind=>WEAPONS[kind].like??kind;

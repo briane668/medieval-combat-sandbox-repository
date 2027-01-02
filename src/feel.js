@@ -11,7 +11,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),
 const SPARKS=160,CHIPS=60,TRAIL=40;
 /** Seconds. stop: the whole picture holds its breath at contact. */
 export const FEEL={stop:{least:.035,most:.165,orc:.105,block:.05,parry:.11},shake:.085,/* how long a trail stays */trail:.085,/* and a red one, that went through flesh */blood:.20,finish:{time:1.15,rate:.2,zoom:1.4}};
-const PITCH={sword:1.12,axe:.92,mace:.78,maul:.56,spear:1.02,dagger:1.34};
+const PITCH={sword:1.12,axe:.92,mace:.78,maul:.56,spear:1.02,dagger:1.34,great:.86,halberd:.78,scythe:.9};
 const D_COLOR=new T.Color,EMBER=new T.Color(0xff4004);
 const M=new T.Matrix4,QT=new T.Quaternion,S=V(),D=V();
 
@@ -98,6 +98,12 @@ export class Feel{
    this.jolt(.62,V(0,-1,0));s.play('fall',{gain:1,pitch:.74,pan});s.play('blunt',{gain:.9,pitch:.6,pan});
    this.chip(e.point,V(0,.8,0),16,2.6,[0x8a8478,0x6d675c,0x4c473f],.022);this.spark(e.point,V(0,.5,0),14,3.2);this.flash(e.point,1.6);
   }
+  if(e.type==='blast'){ // fire out of the floor
+   this.jolt(.5,V(0,-1,0));s.play('fall',{gain:1,pitch:.9,pan});for(let i=0;i<12;i++){const a=i*Math.PI/6,way=V(Math.cos(a),.9,Math.sin(a));this.spark(e.point.clone().addScaledVector(way,.3).setY(.05),way,7,3.4,0xff6a1e)}
+   this.chip(e.point,V(0,.8,0),10,2.2,[0x2a2220,0x4c2a1c],.02);this.flash(e.point,7,0xff6a2a);
+  }
+  if(e.type==='cast')s.play('whoosh',{gain:.7,pitch:.9,pan,seconds:.3});
+  if(e.type==='hooked'){this.hold(.06);this.jolt(.4,e.way);s.play('plate',{gain:.8,pitch:.9,pan});this.spark(e.point,V(0,.3,0),14,3)}
   if(e.type==='crush'){this.hold(.10);this.jolt(.6,e.way);s.play('blunt',{gain:1,pitch:.62,pan});s.say('man',{gain:.5,pan})}
   if(e.type==='stab'){this.hold(.10);this.jolt(.35,V(0,0,-1))}
   if(e.type==='wrench'){this.hold(.035);this.jolt(.22,e.way);s.play('flesh',{gain:.6,pitch:.72,pan});if(this.time-(this.cried??-9)>.9){this.cried=this.time;s.say(e.wrenches>2?'agony':'pain',{gain:.5,pan,weary:e.who.pain.agony})}}

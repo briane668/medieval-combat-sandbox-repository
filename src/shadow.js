@@ -9,9 +9,9 @@ const {sin,cos,abs,max,min,PI,hypot,exp}=Math,near=(a,s)=>exp(-a*a/(s*s));
 const on=(key,i,kind,o={})=>({key,i,j:i,kind,single:true,...o}),seg=(key,i,j,kind,scale=1,o={})=>({key,i,j,kind,scale,...o}),hip=(key,kind,scale,long,o={})=>({key,i:0,j:0,kind,scale,place:'hip',long,...o}),pair=f=>[0,1].flatMap(f);
 const BONE=0xc8b893,DARK=0x0a0807;
 export const SHADOW={
- warorc:{steel:0x6b665f,mail:0x57534d,parts:[on('jawHelm',2,'steel'),on('aventail',2,'mail'),seg('warplate',0,1,'steel',1.05),hip('mskirt','mail',1.14,.80),hip('tabard','wool',1.06,1.0),
+ warorc:{steel:0x6b665f,mail:0x57534d,parts:[on('warShield',7,'timber'),on('jawHelm',2,'steel'),on('aventail',2,'mail'),seg('warplate',0,1,'steel',1.05),hip('mskirt','mail',1.14,.80),hip('tabard','wool',1.06,1.0),
   ...pair(s=>[seg('warShoulder',3+s,5+s,'steel'),seg('rfore',5+s,7+s,'steel',1.16),seg('mlimb',3+s,5+s,'mail',1.28),seg('rshin',11+s,13+s,'steel',1.26)])]},
- wolf:{steel:0x6b665f,parts:[hip('tunic','leather',1.04,.62,{color:0x4a3626}),...pair(s=>[seg('wrapBracer',5+s,7+s,'leather',1.16)])]},
+ wolf:{steel:0x6b665f,parts:[on('offClaw',7,'steel'),hip('tunic','leather',1.04,.62,{color:0x4a3626}),...pair(s=>[seg('wrapBracer',5+s,7+s,'leather',1.16)])]},
  wight:{steel:0x545b62,parts:[on('f_hood',2,'wool'),seg('robe',0,1,'wool',1.02),hip('robeSkirt','wool',1.03,1.74),seg('ragTop',0,1,'wool',1.02,{color:0x131417}),hip('ragLow','wool',1.03,1.70,{color:0x131417}),
   ...pair(s=>[seg('spaudler',3+s,5+s,'steel',1.04),seg('sleeve',5+s,7+s,'wool',1.04),on('sabaton',13+s,'steel')])]},
  troll:{steel:0x6d675e,parts:[hip('tunic','leather',1.44,.78,{color:0x4b3727}),seg('rfore',6,8,'steel',1.62)]},

@@ -22,7 +22,10 @@ export const HANDLING={
  mace:{freq:12.5,damp:.82,accel:78,wrist:15.5,lag:1.4},
  maul:{freq:9,damp:.86,accel:48,wrist:12,lag:1.1},
  spear:{freq:13,damp:.88,accel:90,wrist:17,lag:.7},
- dagger:{freq:17.5,damp:.86,accel:140,wrist:22,lag:.8}
+ dagger:{freq:17.5,damp:.86,accel:140,wrist:22,lag:.8},
+ great:{freq:12.5,damp:.86,accel:84,wrist:16,lag:1.1},
+ halberd:{freq:11.5,damp:.86,accel:74,wrist:15,lag:1.0},
+ scythe:{freq:11.5,damp:.86,accel:74,wrist:15,lag:1.0}
 };
 
 // [hand relative to the right shoulder, blade direction, elbow pole] (unscaled skeleton metres).
@@ -147,7 +150,7 @@ export class Swing{
  jar(away){this.vel.sweep+=3;this.omega?.add(V(away.z,0,-away.x).multiplyScalar(4))}
  get reach(){return WEAPONS[this.kind].length}
  /** Advance the arm, and lead with hips and torso. A planned cut passes its own `path`; `drive` overrides the spring. */
- body(actor,target,active,dt,{path=null,drive:spring=null,cock=null,hold=0,block=null,form=null,quick=34,stuck=false}={}){
+ body(actor,target,active,dt,{path=null,drive:spring=null,cock=null,hold=0,block=null,form=null,quick=34,stuck=false,slow=false}={}){
   this.stuck=stuck;
   // Raise or lower a guard; changing sides moves the raised guard across.
   const held=block!==null||form;
@@ -156,7 +159,9 @@ export class Swing{
    if(!this.stand||this.brace<.02){this.stand=copy();this.standSoft=copy()}
    for(const [a,b] of [[this.standSoft,to],[this.stand,this.standSoft]]){a.hand.lerp(b.hand,t);a.pole.lerp(b.pole,t).normalize();a.blade=turnTo(a.blade,b.blade,t)}
   }
-  this.braceSoft+=((held?1:0)-this.braceSoft)*ease(path?60:32,dt);this.brace+=(this.braceSoft-this.brace)*ease(path?60:32,dt);
+  // slow: no guard, only a way to carry the weapon. It is taken up, and given up, without haste.
+  if(held)this.slack=slow;const firm=path?60:this.slack&&!active?9:32;
+  this.braceSoft+=((held?1:0)-this.braceSoft)*ease(firm,dt);this.brace+=(this.braceSoft-this.brace)*ease(firm,dt);
   // A planned cut may keep the blade cocked behind the hand until it is released.
   if(cock)this.cockBlade=V(...cock).normalize();const cocked=cock?hold:0;this.cocked+=(cocked-this.cocked)*ease(path&&cocked<this.cocked?60:11,dt);
   const h=spring??HANDLING[this.kind],n=8,s=dt/n;this.numb=Math.max(0,this.numb-dt);
@@ -225,7 +230,7 @@ export class Swing{
  /** The free arm guards the chest and counterbalances the swing. */
  offHand(actor,G){
   const a=actor.a,m=actor.left?-1:1,k=actor.left?1:0,Q=unit(actor),yaw=new T.Quaternion().setFromAxisAngle(UP,a.yaw),S=bone(a,3+k);
-  const hand=(a.orc?V((.105+.06*G.u)*m,-.36-.05*G.v-(a.droop||0),.21-.12*G.u-(a.drive?.counter||0)*m):V((.05+.09*G.u)*m,-.22-.05*G.v-(a.droop||0),.27-.17*G.u).lerp(V(.13*m,-.51,.07-1.15*(a.drive?.counter||0)*m),a.easy||0)/* hangs and swings with the walk */).lerp(V((.40+.03*Math.sin((a.t||0)*61))*m,-.10,.14),a.rack||0).multiplyScalar(Q).applyQuaternion(yaw).add(S);
+  const hand=(a.orc?V((.105+.06*G.u)*m,-.36-.05*G.v-(a.droop||0),.21-.12*G.u-(a.drive?.counter||0)*m):V((.05+.09*G.u)*m,-.22-.05*G.v-(a.droop||0),.27-.17*G.u).lerp(V(.13*m,-.51,.07-1.15*(a.drive?.counter||0)*m),a.easy||0)/* hangs and swings with the walk */).lerp(V((.40+.03*Math.sin((a.t||0)*61))*m,-.10,.14),a.rack||0).lerp(V(-.02*m,-.13,.42),a.wall||0)/* behind the shield */.lerp(a.cast<0?V(.34*m,-.06,-.20):V(.04*m,.02,.52),Math.abs(a.cast||0)).multiplyScalar(Q).applyQuaternion(yaw).add(S);
   const s=twoBone(S,hand,V(.75*m,-.6,-.3).applyQuaternion(yaw),BONE*a.arm*Q);
   a.j.set(s.elbow.toArray(),(5+k)*3);a.j.set(s.wrist.toArray(),(7+k)*3);
  }

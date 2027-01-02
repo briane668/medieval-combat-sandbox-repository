@@ -34,7 +34,10 @@ export const TEMPO={
  mace:{wind:.28,slow:.53,fast:.42,charge:.85,bite:10},
  maul:{wind:.55,slow:.74,fast:.60,charge:.60,bite:13,heft:1.7,lag:1.30,level:.72},
  spear:{wind:.24,slow:.56,fast:.46,charge:.45,bite:16,lag:.62,level:1},
- dagger:{wind:.12,slow:.32,fast:.27,charge:.32,bite:12.5}
+ dagger:{wind:.12,slow:.32,fast:.27,charge:.32,bite:12.5},
+ great:{wind:.30,slow:.56,fast:.46,charge:.58,bite:14,heft:1.25,lag:.60,level:.8},
+ halberd:{wind:.32,slow:.60,fast:.50,charge:.60,bite:12,heft:1.3,lag:.66,level:1},
+ scythe:{wind:.30,slow:.58,fast:.48,charge:.58,bite:12.5,heft:1.2,lag:.70,level:1}
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),STEP=Math.PI/4,PULL=60,DEAD=14,STEER=.26;
 /** Progress of a cut: builds up, is fastest just past the middle, then runs out softly. */
@@ -57,7 +60,7 @@ export const PARRY={up:.06,fresh:.28,again:.45};
 /** One fighter's intentions: ready, wind, cut, follow, guard, stun, and stuck with the blade in the other one. */
 export class Strike{
  constructor(chargeRate=1){this.chargeRate=chargeRate;this.way=1;this.guardWay=2;this.slow=1;/* a badly hurt one also winds up slower */this.heavy=1;/* fights with the left hand: the arm moves as in a mirror */this.left=false;/* 0..1: the target kneels, aim lower */this.low=0;this.reset()}
- reset(kind='sword'){this.kind=kind;this.phase='ready';this.time=0;this.held=false;this.pull={x:0,y:0};this.steer={sweep:0,raise:0};this.charge=0;this.spent=false;this.stall=0;this.guardHeld=false;this.guardAge=0;this.sinceGuard=9;this.stunned=0;this.clean=true;this.open=false;this.tug={x:0,y:0};this.haul={x:0,y:0};this.work=0;this.gripped=false;this.kick=0;this.wedge=null}
+ reset(kind='sword'){this.kind=kind;this.flow=false;this.phase='ready';this.time=0;this.held=false;this.pull={x:0,y:0};this.steer={sweep:0,raise:0};this.charge=0;this.spent=false;this.stall=0;this.guardHeld=false;this.guardAge=0;this.sinceGuard=9;this.stunned=0;this.clean=true;this.open=false;this.tug={x:0,y:0};this.haul={x:0,y:0};this.work=0;this.gripped=false;this.kick=0;this.wedge=null}
  get guarding(){return this.phase==='guard'}
  /** The motion for a side, as the weapon arm sees it. */
  own(k){return this.left?mirrorWay(k):k}
@@ -68,7 +71,7 @@ export class Strike{
  /** Damage multiplier of a charged cut. */
  get power(){return 1+.6*this.charge}
  /** Seconds until the weapon is back in hand, once the blow is through. */
- get lag(){const t=TEMPO[this.kind];return !t.lag?0:t.lag*(this.way%4===0&&this.way!==THRUST?t.level:1)*this.slow}
+ get lag(){const t=TEMPO[this.kind];return !t.lag?0:t.lag*(this.way%4===0&&this.way!==THRUST?t.level:1)*this.slow*(this.flow?.3:1)/* straight on into the next one */}
  /** Wide open: the weapon is still where the blow ended. */
  get lagging(){return this.phase==='follow'&&this.time<this.lag-.12}
  /** The head of a hammer that came from above lies on the floor. */
