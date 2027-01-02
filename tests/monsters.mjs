@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {buildParts,makeActor,V} from '../src/models.js';
 import {initPhysics} from '../src/physics.js';
-import {monsters,opening,eclipsed} from '../src/monsters.js';
+import {monsters,opening,lastStand} from '../src/monsters.js';
+import {Rend} from '../src/rend.js';
 import {THRUST} from '../src/strike.js';
 import {Fighter,Duel,Brain,KNIGHT,ORC} from '../src/duel.js';
 const parts=buildParts(),scene=new T.Scene,dt=1/120;
@@ -22,10 +23,10 @@ for(const spec of monsters){
  if(!cutting&&foe.strike.cutting)strikes.push(foe.strike.way)
  }
  assert(me.down&&hits.length,spec.name+' can defeat a stationary knight');
- if(spec.id==='stag')assert.equal(strikes[0],THRUST);
- if(spec.id==='angler')assert.equal(strikes[0],5);
- if(spec.id==='raven')assert.deepEqual(strikes.slice(0,2),[0,4]);
- if(spec.id==='eclipse'){
+ if(spec.id==='revenant')assert.equal(strikes[0],THRUST);
+ if(spec.id==='outlaw')assert.equal(strikes[0],5);
+ if(spec.id==='goblin')assert.deepEqual(strikes.slice(0,2),[0,4]);
+ if(spec.id==='knight'){
   const boss=await make();
   boss.foe.species=spec;boss.foe.reset(spec.kind);boss.me.lab.hp=85;
   boss.brain.pattern=3;boss.brain.rest=0;
@@ -35,13 +36,24 @@ for(const spec of monsters){
   boss.step(dt,V());
   assert(boss.brain.enraged);
   assert.equal(boss.brain.pattern,0);
-  assert(!eclipsed(foe,85)&&eclipsed(foe,84));
+  assert(!lastStand(foe,85)&&lastStand(foe,84));
   assert(opening(spec,0,true).hold<opening(spec,0,false).hold);
   assert(opening(spec,0,true).rest<opening(spec,1,true).rest);
  }
+ const way=V(1,0,0);
+ const piece=foe.split({way,speed:9},{mode:'waist',f:.5,slope:0});
+ const rend=new Rend(scene,{spray(){}});
+ rend.part({piece,half:piece.half,who:foe,point:V(0,1,0),way});
+ foe.actor.drawLimp();
+ const skirts=foe.actor.meshes.filter(o=>o.place==='hip');
+ assert(skirts.length&&skirts.every(o=>!o.m.visible));
+ assert.equal(piece.taken.filter(o=>o.place==='hip'&&!o.open).length,skirts.length);
+ foe.reset(spec.kind);
  foe.actor.dress(monsters[0]);
  const head=foe.actor.meshes.find(o=>o.key==='f_orc0').m;
- assert.equal(head.geometry,parts.f_orc0);
+ assert.equal(head.geometry,parts.creature_orc.head);
+ assert.equal(foe.actor.suit.id,'orc');
+ assert(!foe.actor.meshes.some(o=>o.key==='great'||o.key==='nasal'));
  assert.equal(head.morphTargetInfluences.length,2);
- console.log(spec.id,foe.lab.hp,(i/120).toFixed(1),strikes.join(),hits.join())
+ console.log('PASS',spec.id,(i/120).toFixed(1),strikes.join(),hits.join())
 }

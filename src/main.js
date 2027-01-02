@@ -1,5 +1,5 @@
 import {bestiary} from './bestiary.js';
-import {monsters,weaponNames,eclipsed} from './monsters.js';
+import {monsters,weaponNames,lastStand} from './monsters.js';
 import {training} from './training.js';
 import {SUITS} from './suits.js';
 import {finish,surroundings} from './surface.js';
@@ -33,7 +33,7 @@ async function start(){
  const cursorMarker=new T.Mesh(new T.RingGeometry(.047,.057,24),new T.MeshBasicMaterial({color:0xf8e4b2,side:T.DoubleSide,depthTest:false}));cursorMarker.renderOrder=6;scene.add(cursorMarker);
  Object.assign(player.a,{x:0,z:1.12,yaw:Math.PI});
  const me=new Fighter(player,lab,KNIGHT),foe=new Fighter(enemy,foeLab,ORC),gore=new Gore(scene),duel=new Duel(me,foe),swing=me.swing,strike=me.strike;
- let opponent=monsters[0];
+ let opponent=monsters[0];enemy.dress(opponent);
  const weapons={axe:parts.axeOrc.clone().scale(.95,.95,.95),sword:parts.swordLong,mace:parts.maceFlange};
  const foeWeapon=new T.Mesh(weapons.axe,finish(new T.MeshStandardMaterial({vertexColors:true}),'rusty'));foeWeapon.castShadow=true;scene.add(foeWeapon);
  // Only the fighters and what they hold mirror the sky: the ground stays dull.
@@ -148,10 +148,10 @@ async function start(){
  const school=training(duel,reset,()=>{menu(false);clearTouch();if(!me.tech.busy)letGo();keys.clear()});
  if(touchUI)$('book').textContent='怪物圖鑑';
  const book=bestiary(parts,weapons,()=>{menu(false);clearTouch();if(!me.tech.busy)letGo();keys.clear()},spec=>{
-  touchWaiting=false;startButton.hidden=true;opponent=spec;enemy.dress(spec);
+  touchWaiting=false;startButton.hidden=true;opponent=spec;enemy.dress(spec);polish(enemy);
   foeWeapon.geometry=weapons[spec.kind];
   Object.assign(foe,{species:spec,force:spec.force,tempo:spec.tempo});
-  feel.sound.enemyPitch={orc:1,stag:.85,raven:1.38,bull:.72,angler:1.18,eclipse:.8}[spec.id];
+  feel.sound.enemyPitch={orc:1,revenant:.85,goblin:1.38,ogre:.72,outlaw:1.18,knight:.8}[spec.id];
   reset();show(touchUI?spec.name:spec.name+' · '+spec.tell,3);
  });
  function direction(){
@@ -234,8 +234,8 @@ async function start(){
   const defense=$('touch-defense');defense.textContent=strike.guarding?'格擋中':(strike.phase==='wind'||strike.cutting||strike.phase==='follow')?'攻擊中':'自動格擋';
   defense.classList.toggle('active',strike.guarding);
  }
- const rage=eclipsed(foe,lab.hp)&&!foe.down;
- $('opponent').textContent=opponent.name+(rage?' · 蝕相':'');
+ const rage=lastStand(foe,lab.hp)&&!foe.down;
+ $('opponent').textContent=opponent.name+(rage?' · 死戰':'');
  $('opponent').classList.toggle('rage',rage);
  $('pierce').hidden=!(coming&&foe.strike.thrusting);
  $('hp').textContent=lab.hp+' / '+opponent.health;$('hpbar').style.width=lab.hp/opponent.health*100+'%';$('myhp').textContent=foeLab.hp+' / '+me.tech.health;$('myhpbar').style.width=(100*foeLab.hp/me.tech.health)+'%';$('hits').textContent=lab.hits;$('part').textContent=lab.lastHit?.label??'—';$('dmg').textContent=lab.lastHit?.damage??'—';$('speed').textContent=lab.tipSpeed.toFixed(1);$('pitch').textContent='右臂抬舉 '+Math.round(swing.aim.raise*180/Math.PI)+'°';chart($('mychart'),me.wounds);chart($('foechart'),foe.wounds);renderer.render(scene,camera)}

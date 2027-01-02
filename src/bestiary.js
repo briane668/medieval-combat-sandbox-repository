@@ -16,7 +16,7 @@ function studio(parts,weapons){
  function light(rgb,intensity,x,y,z){
   const lamp=new T.DirectionalLight(rgb,intensity);lamp.position.set(x,y,z);scene.add(lamp);
  }
- light(0xffdfbb,3,4,6,5);light(0x85caff,4,-4,3,-4);light(0xffbe75,1.5,3,-1,-3);
+ light(0xffe4c8,3.7,4,6,5);light(0xc6d3dc,3,-4,3,-4);light(0xd6c7ae,1.2,3,-1,-3);
  const group=new T.Group;
  scene.add(group);group.add(actor.group,weapon);
  let close=false,drag=null;
@@ -33,7 +33,7 @@ function studio(parts,weapons){
  canvas.onlostpointercapture=()=>{drag=null};
  $('inspect').onclick=()=>{close=!close;$('inspect').textContent=close?'全身':'近看';draw()};
  return spec=>{
-  group.rotation.y=.27;actor.dress(spec);arm.reset(spec.kind);
+  group.rotation.y=.38;actor.dress(spec);arm.reset(spec.kind);
   Object.assign(actor.a,{stableCombat:true,stance:1});
   const aim={sweep:-.7,raise:spec.raise??.24};
   for(let i=0;i<70;i++)arm.body(actor,aim,false,1/120);

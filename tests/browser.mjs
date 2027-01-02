@@ -126,19 +126,19 @@ try {
  await page.reload();await wait(()=>window.__iron?.state().maxHealth===108);
  console.log('PASS training, stamina, kick, dash, saved stats');
  await page.keyboard.press('KeyB');
- for(const id of ['raven','angler','eclipse','bull','stag','orc']){
+ for(const id of ['goblin','outlaw','knight','ogre','revenant','orc']){
   await page.locator('[data-species="'+id+'"]').click();
   assert.equal((await state()).opponent,'orc');
  }
  await page.locator('#inspect').click();
  await page.locator('#backToFight').click();
- for(const [id,kind,hp] of [['stag','sword',92],['bull','mace',148],['orc','axe',100]]){
+ for(const [id,kind,hp] of [['revenant','sword',92],['ogre','mace',148],['orc','axe',100]]){
   await page.keyboard.press('KeyB');
   await page.locator('[data-species="'+id+'"]').click();
   await page.locator('#challenge').click();
   const current=await state();
   assert.deepEqual([current.opponent,current.foeKind,current.hp],[id,kind,hp]);
-  if(id==='stag')await wait(()=>window.__iron.state().incoming==='thrust');
+  if(id==='revenant')await wait(()=>window.__iron.state().incoming==='thrust');
   await page.keyboard.press('KeyR');
   assert.equal((await state()).hp,hp);
  }

@@ -1,4 +1,4 @@
-import {opening,eclipsed} from './monsters.js';
+import {opening,lastStand} from './monsters.js';
 import {Techniques} from './techniques.js';
 import {Footwork} from './footwork.js';
 import {Balance} from './balance.js';
@@ -142,7 +142,7 @@ export class Brain{
   const r=this.random,s=me.strike,o=foe.strike,dist=me.at.distanceTo(foe.at);
   if(!me.grip&&!me.rams)return this.fetch(me,foe);
   const style=me.grip&&me.species?.moves?me.species:null;
-  const rage=eclipsed(me,foe.lab.hp);
+  const rage=lastStand(me,foe.lab.hp);
   if(rage&&!this.enraged){this.enraged=true;this.pattern=0}
   this.hurt=Math.max(0,this.hurt-dt*.35);this.sideTime-=dt;if(this.sideTime<=0){this.sideTime=.8+r()*1.6;this.side=r()<.25?0:r()<.5?-1:1}
   // Watch the opponent: every new wind-up, or change of side, has to be read again. That is what feints beat.
@@ -209,7 +209,7 @@ export class Duel{
    f.pain.step(dt,{pinned:other.skew?.who===f,health:other.lab.hp*100/(f.species?.health??100),cutting:f.strike.cutting,winding:f.strike.phase==='wind',down:f.down});
    if(f.down){f.plan=null;f.doll.step();a.j.set(f.doll.p);this.drop(f,dt);continue}
    f.kneel+=((w.kneeling||f.balance.broken>.32?1:0)-f.kneel)*ease(9,dt);if(!f.balance.broken&&!f.grip&&w.hand&&f.fetch(dt))events.push({type:'armed',who:f});Object.assign(a,{knee:Math.max(f.kneel,soft(f.bend)),kneeLeft:w.out('legL'),limp:w.pace<1?(w.state.legR==='hurt'?-1:1):0});f.strike.slow=f.tempo*w.slow*f.pain.slow;f.strike.heavy=f.pain.slow;f.strike.low=Math.max(other.kneel,soft(other.bend));
-   if(f===foe&&eclipsed(f,me.lab.hp))f.strike.slow*=.85;
+   if(f===foe&&lastStand(f,me.lab.hp))f.strike.slow*=.85;
    const plan=f.strike.step(f.swing.aim,dt,f.tech),own=f===me&&free&&f.strike.phase==='ready';
    if(f.strike.phase==='ready'&&!own){
     const breathing=Math.sin(a.t*(2.5+f.pain.agony*1.9)+a.seed);

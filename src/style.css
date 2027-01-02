@@ -149,7 +149,7 @@ body:not(.free) .fre,body.free .dir{display:none}
 #roster button{text-align:left;padding:12px 7px;border-color:transparent;background:transparent;font-size:15px}
 #roster small{color:#ad986e;font:13px Georgia;margin-right:12px}
 #roster button[aria-pressed=true],#roster button:hover{color:#ffde9e;border-color:#97784988;background:#45382599}
-.model{position:relative;background:radial-gradient(ellipse at 50% 44%,#617074,#273237 55%,#191f20 76%)}
+.model{position:relative;background:radial-gradient(ellipse at 50% 44%,#8b8273,#383734 55%,#191f20 76%)}
 #study{width:100%;height:auto;cursor:grab}#study:active{cursor:grabbing}
 .model>div{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:15px;align-items:center;font-size:12px;color:#bbc6bf}
 .profile h2{margin:6px 0;font-size:32px;letter-spacing:3px}
