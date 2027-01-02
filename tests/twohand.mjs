@@ -4,11 +4,12 @@ import * as T from 'three';
 import {buildParts,makeActor,bone,V} from '../src/models.js';
 import {SCALE} from '../src/castle/pose.js';
 import {initPhysics,WEAPONS} from '../src/physics.js';
+import {ARMS} from '../src/hero.js';
 import {Fighter,Duel,KNIGHT,ORC} from '../src/duel.js';
 const parts=buildParts(),scene=new T.Scene,dt=1/120,bad=[],top={gap:0,jump:0,bone:0,head:9};
 const make=async(kind,z)=>{const A=makeActor(scene,parts,false),B=makeActor(scene,parts,true);Object.assign(A.a,{x:0,z,yaw:Math.PI});const d=new Duel(new Fighter(A,await initPhysics(),{...KNIGHT,kind}),new Fighter(B,await initPhysics(),ORC));d.spar=false;return d};
 const low=f=>f.pose.grip.clone().add(V(0,-WEAPONS[f.kind].second,0).applyQuaternion(f.pose.q));
-await Promise.all(Object.keys(WEAPONS).flatMap(kind=>[0,1,2,3,4,5,6,7].flatMap(way=>['air','flesh','guard'].map(async how=>{
+await Promise.all(ARMS.flatMap(kind=>[0,1,2,3,4,5,6,7].flatMap(way=>['air','flesh','guard'].map(async how=>{
  const d=await make(kind,how==='flesh'?1.12:3.4),f=d.me,a=f.actor.a,l=.29*SCALE*a.size,id=[kind,way,how].join(' '),m={gap:0,jump:0,bone:0,head:9};let last=null,hit=0;
  for(let i=0;i<20;i++)d.step(dt,V());
  if(how==='guard'){f.strike.guard(true);f.strike.guardWay=way}else{f.strike.way=way;f.strike.press()}

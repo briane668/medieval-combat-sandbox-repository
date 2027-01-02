@@ -1,12 +1,18 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as T from 'three';
 export const V=(...a)=>new T.Vector3(...a), Q=(q)=>new T.Quaternion(q.x,q.y,q.z,q.w);
-/** second: how far below the first hand the left one holds on. */
+/** second: how far below the first hand the left one holds on. like: wounds, marks and sounds are those of this one (see manner). two: takes both hands. */
 export const WEAPONS={
  sword:{key:'swordLong',second:.155,end:[0,1.02,0],length:1.02,mass:1.45,stiff:14,rotate:13,shape:[{half:[.017,.45,.031],at:[0,.55,0]}]},
  axe:{key:'axeBeard',second:.27,end:[0,.69,.17],length:.75,mass:2.2,stiff:11,rotate:10,shape:[{half:[.027,.13,.11],at:[0,.65,.085]},{half:[.018,.30,.018],at:[0,.35,0]}]},
- mace:{key:'maceFlange',second:.25,end:[0,.60,0],length:.62,mass:3,stiff:9,rotate:8,shape:[{half:[.06,.10,.06],at:[0,.53,0]},{half:[.018,.20,.018],at:[0,.25,0]}]}
+ mace:{key:'maceFlange',second:.25,end:[0,.60,0],length:.62,mass:3,stiff:9,rotate:8,shape:[{half:[.06,.10,.06],at:[0,.53,0]},{half:[.018,.20,.018],at:[0,.25,0]}]},
+ // Only the monsters carry these.
+ maul:{key:'maulIron',like:'mace',two:true,second:.36,end:[0,1.12,0],length:1.26,mass:6,stiff:9,rotate:8,shape:[{half:[.13,.13,.19],at:[0,1.10,0]},{half:[.022,.46,.022],at:[0,.48,0]}]},
+ spear:{key:'spearRust',like:'sword',two:true,second:.42,end:[0,1.44,0],length:1.44,mass:2.1,stiff:12,rotate:11,shape:[{half:[.016,.15,.035],at:[0,1.28,0]},{half:[.016,.55,.016],at:[0,.56,0]}]},
+ dagger:{key:'daggerBone',like:'sword',second:.10,end:[0,.56,0],length:.56,mass:.85,stiff:15,rotate:14,shape:[{half:[.015,.23,.028],at:[0,.32,0]}]}
 };
+/** The plain weapon that one counts as when it comes to wounds and sounds. */
+export const manner=kind=>WEAPONS[kind].like??kind;
 const UP=V(0,1,0), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const PARTS=[
  ['head','頭部',2,2,.13,1.25],['torso','軀幹',0,1,.18,1],

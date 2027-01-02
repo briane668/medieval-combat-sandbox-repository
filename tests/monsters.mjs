@@ -46,7 +46,7 @@ for(const spec of monsters){
  if(spec.weapon){
   // What you see reaches as far as what hits (physics.js), and has room for both hands.
   const g=parts[spec.weapon];assert(g,spec.weapon+' is forged');g.computeBoundingBox();const b=g.boundingBox;
-  assert(Math.abs(b.max.y-WEAPONS[spec.kind].length)<.16&&b.min.y<-.3&&b.max.z<.25,spec.weapon+' matches the '+spec.kind);
+  assert(Math.abs(b.max.y-WEAPONS[spec.kind].length)<.16&&b.min.y<-(WEAPONS[spec.kind].second+.05)&&b.max.z<.3,spec.weapon+' matches the '+spec.kind);
  }
  if(spec.id==='warorc')assert.deepEqual(strikes.slice(0,3),[1,4,2]);
  if(spec.id==='tyrant')assert.equal(strikes[0],6);

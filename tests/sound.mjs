@@ -65,5 +65,8 @@ export async function checkSounds(page){
  assert.deepEqual(rotation,Array.from({length:5},(_,i)=>[
   'blood_spray','sword_slash_'+(1+i%4),'blood_spray','sword_pierce_'+(1+i%3),'guard_'+(1+i%4),'guard_perfect','armor_struck'
  ]).flat());
+ // A sword that misses slides through the air; heavier things still whoosh.
+ const miss=await page.evaluate(async()=>{const {Sound}=await import('/src/sound.js'),s=new Sound,keys=[];await s.load();s.ctx={state:'running',currentTime:0};s.take=([key,,,delay])=>{keys.push([key,delay??0]);return true};for(const weapon of ['sword','axe','mace'])s.play('whoosh',{weapon,seconds:.4});return keys});
+ assert.deepEqual(miss.map(k=>k[0]),['blade_slice','sword_swing','sword_swing']);assert(miss[0][1]>.05&&miss[0][1]<.2,'not before the blade is fast');
  console.log('PASS sound');
 }

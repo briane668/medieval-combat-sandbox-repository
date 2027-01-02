@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {buildParts,makeActor,bone,V} from '../src/models.js';
 import {initPhysics,WEAPONS} from '../src/physics.js';
+import {ARMS} from '../src/hero.js';
 import {WAYS} from '../src/strike.js';
 import {Fighter,Duel,KNIGHT,ORC} from '../src/duel.js';
 import {Holes,wound} from '../src/torn.js';
@@ -22,7 +23,7 @@ for(const orc of [false,true]){
  assert.deepEqual(poking,{},orc?'orc':'man');
 }
 // Every direction and weapon leaves a wound in the right place.
-await Promise.all(Object.keys(WEAPONS).flatMap(kind=>WAYS.map(async(w,k)=>{
+await Promise.all(ARMS.flatMap(kind=>WAYS.map(async(w,k)=>{
  const A=makeActor(scene,parts,false),B=makeActor(scene,parts,true);Object.assign(A.a,{x:0,z:1.12,yaw:Math.PI});Object.assign(B.a,{x:0,z:0,yaw:0});
  const d=new Duel(new Fighter(A,await initPhysics(),{...KNIGHT,kind}),new Fighter(B,await initPhysics(),ORC)),id=kind+' '+w.id;d.spar=false;d.me.strike.way=k;d.me.strike.press();let done=null;
  for(let i=0;i<300&&!done;i++){if(i===110)d.me.strike.release();A.draw();B.draw(d.foe.pose.q,d.foe.pose.upperQ,d.foe.pose.foreQ);for(const e of d.step(dt,V()))if(e.type==='hit')done=e}

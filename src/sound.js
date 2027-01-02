@@ -77,9 +77,9 @@ export class Sound{
   cap.curve=top;dark.connect(into);wet.connect(into);into.connect(cap);cap.connect(back);back.connect(this.out);return grit;
  }
  /** One recording. @returns its gain node, to cut it off */
- take([name,v,speed,delay=0,len=0],out,gain,pitch){
+ take([name,v,speed,delay=0,len=0,rise=0],out,gain,pitch){
   const list=[name].flat().filter(k=>this.samples[k]),c=this.ctx;if(!list.length)return null;const b=this.samples[list[(name===TEARS?this.tear++:this.turn++)%list.length]],s=c.createBufferSource(),g=c.createGain(),t=c.currentTime+delay;
-  s.buffer=b;s.playbackRate.value=speed*pitch*(.96+Math.random()*.08);g.gain.value=v*gain;s.connect(g);g.connect(out);s.start(t);if(len){g.gain.setTargetAtTime(0,t+len*.6,len*.13);s.stop(t+len*1.4)}return g;
+  s.buffer=b;s.playbackRate.value=speed*pitch*(.96+Math.random()*.08);g.gain.value=v*gain;if(rise){g.gain.setValueAtTime(v*gain*.04,t);g.gain.linearRampToValueAtTime(v*gain,t+rise)}s.connect(g);g.connect(out);s.start(t);if(len){g.gain.setTargetAtTime(0,t+len*.6,len*.13);s.stop(t+len*1.4)}return g;
  }
  side(out,pan){const p=this.ctx.createStereoPanner?.();if(!p)return out;p.pan.value=Math.max(-.7,Math.min(.7,pan));p.connect(out);return p}
  /** Something the throat does. weary 0..1: the worse it is hurt, the deeper and slower. */
@@ -112,6 +112,8 @@ export class Sound{
     return;
    }
   }
+  // Steel through the air: the slide of the edge without its first click, loudest when the blade is fastest.
+  if(name==='whoosh'&&weapon==='sword'&&this.take(['blade_slice',.95,.82,(seconds??.4)*.22,0,(seconds??.4)*.20],out,gain,pitch))return;
   if(name==='block'){
    const ready=GUARDS.filter(key=>this.samples[key]);
    if(ready.length){

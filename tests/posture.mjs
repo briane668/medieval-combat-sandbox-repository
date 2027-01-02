@@ -42,3 +42,16 @@ for(const [x,z,turn] of [[0,1,0],[0,-1,0],[1,0,0],[-.7,0,0],[0,0,2]]){
  assert.equal(raised.size,2);assert(plants>330);assert(!f.feet.swing,'settles after stopping');
 }
 console.log('PASS footwork: both feet step, plant and settle in every direction');
+
+// Nobody limps: walking, both steps are equally long and take equally long, each foot passes the other, and no foot leads for good.
+for(const [name,x,z] of [['slow',0,.55],['walk',0,1.25],['stroll',0,2.3],['back',0,-1.25]])for(const orc of [false,true]){
+ const a=makeActor(scene,parts,orc),f=new Fighter(a,await initPhysics(),ORC),root=a.a,dt=1/120,q=1.3*root.size,steps=[[],[]];let was=null;
+ for(let n=0;n<1000;n++){
+  root.x+=x*dt;root.z+=z*dt;root.drive=f.drive.step(f.strike,dt,{moving:1});root.aimTwist=root.lean=0;f.feet.step(root,dt);a.pose();
+  const s=f.feet.swing;if(was&&s!==was&&n>300){const [own,other]=[f.feet.feet[was.i],f.feet.feet[1-was.i]];steps[was.i].push({far:(own.z-other.z)*Math.sign(z)/q,at:n*dt})}was=s;
+ }
+ const mean=(l,g)=>l.reduce((t,e)=>t+g(e),0)/l.length,[left,right]=steps.map(l=>mean(l,e=>e.far)),all=steps.flat().map(e=>e.at).sort((p,c)=>p-c),gaps=all.slice(1).map((t,i)=>t-all[i]);
+ assert(steps.every(l=>l.length>3));assert(left>.12&&right>.12,name+' passes the other foot '+[left,right]);assert(Math.abs(left-right)<.03,name+' steps equally far '+[left,right]);
+ assert(Math.max(...gaps)-Math.min(...gaps)<.035,name+' keeps time '+gaps.map(g=>g.toFixed(2)));
+}
+console.log('PASS gait: left and right alike, slow, walking, strolling and backwards');

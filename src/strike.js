@@ -1,4 +1,5 @@
 import {LIMITS,READY} from './control.js';
+import {WEAPONS} from './physics.js';
 
 // Directional fighting: pull the mouse to wind up on that side, let go to cut through to the opposite side.
 // The whole cut is known when it starts, so it can be timed as one motion instead of chasing the mouse.
@@ -24,11 +25,16 @@ const blend=(a,b,t)=>Object.fromEntries(Object.keys(a).map(k=>[k,a[k].map((v,i)=
 /** With the blade in a body. idle: how long it stays there by itself, most: and while the button is held. work: mouse travel (1 = from the middle to the edge) for one wrench. */
 export const STUCK={idle:1.1,most:5,work:.85,kick:.17};
 /** Seconds. wind: shortest wind-up. slow/fast: length of a cut without and with full charge.
- * bite: m/s a cut counts for at least, so that one which meets a limb early still goes in. */
+ * bite: m/s a cut counts for at least, so that one which meets a limb early still goes in.
+ * heft: how much slower it is drawn back. lag: after the blow the weapon has to be fetched back first, and until then its owner
+ * can neither guard nor strike; level: share of that after a level sweep. */
 export const TEMPO={
  sword:{wind:.18,slow:.40,fast:.32,charge:.60,bite:17},
  axe:{wind:.25,slow:.48,fast:.38,charge:.75,bite:12.5},
- mace:{wind:.28,slow:.53,fast:.42,charge:.85,bite:10}
+ mace:{wind:.28,slow:.53,fast:.42,charge:.85,bite:10},
+ maul:{wind:.55,slow:.74,fast:.60,charge:.60,bite:13,heft:1.7,lag:1.30,level:.72},
+ spear:{wind:.24,slow:.56,fast:.46,charge:.45,bite:16,lag:.62,level:1},
+ dagger:{wind:.12,slow:.32,fast:.27,charge:.32,bite:12.5}
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),STEP=Math.PI/4,PULL=60,DEAD=14,STEER=.26;
 /** Progress of a cut: builds up, is fastest just past the middle, then runs out softly. */
@@ -61,6 +67,12 @@ export class Strike{
  get cutting(){return this.phase==='cut'}
  /** Damage multiplier of a charged cut. */
  get power(){return 1+.6*this.charge}
+ /** Seconds until the weapon is back in hand, once the blow is through. */
+ get lag(){const t=TEMPO[this.kind];return !t.lag?0:t.lag*(this.way%4===0&&this.way!==THRUST?t.level:1)*this.slow}
+ /** Wide open: the weapon is still where the blow ended. */
+ get lagging(){return this.phase==='follow'&&this.time<this.lag-.12}
+ /** The head of a hammer that came from above lies on the floor. */
+ get sunk(){return this.kind==='maul'&&[1,2,3].includes(this.way)&&(this.lagging||this.cutting&&this.t>.56)}
  get bite(){return TEMPO[this.kind].bite*(.72+.43*this.charge)}
  /** Only the driven part of the cut can wound, once. */
  get sharp(){return this.cutting&&!this.spent&&this.t>.18&&this.t<.9}
@@ -113,25 +125,27 @@ export class Strike{
    // strength for that motion, but only grant the rate bonus while held.
    const base=(this.time/this.heavy-tempo.wind)/tempo.charge;
    this.charge=clamp(this.held?base*this.chargeRate:Math.max(this.charge,base),0,1);
-   const gap=Math.hypot(aim.sweep-w.from.sweep,aim.raise-w.from.raise),near=w.form||gap<.30;
+   const slack=this.heavy*(tempo.heft??1),gap=Math.hypot(aim.sweep-w.from.sweep,aim.raise-w.from.raise),near=w.form||gap<.30;
    if(!this.held&&this.time>=tempo.wind*this.heavy&&(near||this.time>.7*this.heavy)){
     tech?.startCut(this);
     this.phase='cut';this.time=this.t=0;this.spent=false;this.stall=0;this.steer={sweep:0,raise:0};
     this.start={...aim};this.end=w.to;this.length=(tempo.slow+(tempo.fast-tempo.slow)*this.charge)*w.weight*this.slow*(w.form?.74:1);
-   }else return {form:w.form?FORMS.back:null,target:w.from,active:true,drive:this.heavy>1?{...WINDUP,freq:WINDUP.freq/this.heavy,accel:WINDUP.accel/this.heavy}:WINDUP,cock:w.cock,hold:1-clamp(gap/1.1,0,1)};
+   }else return {form:w.form?FORMS.back:null,target:w.from,active:true,drive:slack>1?{...WINDUP,freq:WINDUP.freq/slack,accel:WINDUP.accel/slack}:WINDUP,cock:w.cock,hold:1-clamp(gap/1.1,0,1)};
   }
   if(this.cutting){
    // Biting into a body slows the cut, then it drags through.
    this.stall=Math.max(0,this.stall-dt);this.t+=dt/this.length*(this.stall>0?.18:this.spent?.8:1);
-   if(this.t<1){const now=this.at(this.t);return {form:w.form?blend(FORMS.back,FORMS.out,pace(this.t*1.15)):null,quick:110,target:this.at(this.t+.07/this.length),active:true,path:now,cock:w.cock,hold:1-clamp((pace(this.t)-.10)/.45,0,1)}}
+   if(this.t<1){const now=this.at(this.t);return {form:w.form?blend(FORMS.back,FORMS.out,pace(this.t*1.15)):this.sunk?this.floored():null,quick:w.form?110:this.sunk?24:110,target:this.at(this.t+.07/this.length),active:true,path:now,cock:w.cock,hold:1-clamp((pace(this.t)-.10)/.45,0,1)}}
    this.phase='follow';this.time=0;this.rest=this.at(1);
   }
   if(this.phase==='follow'){
-   if(this.held)this.begin();else if(this.time>(w.form?.16:this.kind==='sword'?.10:this.kind==='axe'?.145:.18)/(this.recovery??1))this.phase='ready';
-   return {form:w.form?blend(FORMS.out,FORMS.back,clamp(this.time/.14,0,1)):null,target:this.rest,active:true,drive:WINDUP};
+   if(this.held&&this.time>this.lag)this.begin();else if(this.time>this.lag+(w.form?.16:this.kind==='sword'?.10:this.kind==='axe'?.145:.18)/(this.recovery??1))this.phase='ready';
+   return {form:w.form?blend(FORMS.out,FORMS.back,clamp((this.time-.5*this.lag)/(.14+.4*this.lag),0,1)):this.sunk?this.floored():null,quick:this.sunk?24:undefined,target:this.rest,active:true,drive:WINDUP};
   }
   return {target:READY,active:false};
  }
+ /** Where a hammer rests on the floor. high: how far above it the hand is, in metres (duel.js). */
+ floored(){const d=clamp(((this.high??1)-.13)/WEAPONS.maul.end[1],.2,.97);return {hand:[.06,-.44,.40],blade:[.02,-d,Math.sqrt(1-d*d)],pole:[-.75,-.5,-.25]}}
  at(t){const s=pace(t),bend=Math.sin(Math.PI*s),o={};for(const k of ['sweep','raise'])o[k]=this.start[k]+(this.end[k]-this.start[k])*s+this.steer[k]*bend;const w=wayOf(this.own(this.way));if(w.form)return o;o.raise-=w.dip*(1-this.low)*bend;if(w.from.raise>-1)o.raise-=.65*this.low*bend;return o}
 }
 const WINDUP={freq:13,damp:1,accel:85},DAZED={freq:8,damp:1,accel:60};

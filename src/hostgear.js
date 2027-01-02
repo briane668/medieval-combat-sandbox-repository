@@ -112,11 +112,26 @@ function hostArms(H){
   ...sides(s=>[tube([[0,.09,0],[s*.07,.075,0],[s*.13,.12,0],[s*.145,.20,0]],[.020,.019,.013,.001],0x4a4245,8,16)]),paint(new T.OctahedronGeometry(.020).translate(0,.095,.016),()=>EMBER),rod(.017,.019,-.165,.085,0x1d1214),spike([0,-.165,0],[0,-1,0],.08,.021,0x4a4245)]);
  const axeCrescent=merge([haft(.76,0x4a3524,.019),bit([[0,.600],[.060,.590],[.100,.520],[.090,.420],[.150,.455],[.178,.56],[.180,.70],[.155,.81],[.090,.860],[.105,.760],[.060,.690],[0,.680]],.018,jagged),tint(box(.048,.115,.060,0,.64,0),0x4a4541),spike([0,.64,-.02],[0,.2,-1],.10,.019,0x8b867d),...[0,1,2].map(i=>tube([[.014*(i-1),.57,-.022],[.022*(i-1),.48,-.036],[.030*(i-1),.38-.03*i,-.030]],[.004,.004,.009],i%2?0x7a2018:0x6d6a62,5,8)),...[-.06,.02,.10].map(y=>rod(.022,.022,y,y+.022,0x6b2018))]);
  const axeButcher=merge([haft(.72,0x3f2a1b,.020),bit([[0,.520],[.030,.470],[.172,.455],[.184,.60],[.180,.790],[.030,.800],[0,.740]],.016,(x,y)=>new T.Color(x>.150?0xc9ccce:sin(y*70+x*30)>.35?0x6b2a1e:0x8a8781)),tint(box(.044,.235,.050,0,.625,0),0x4a4541),tint(at(new T.CylinderGeometry(.013,.013,.022,10),0,.745,.140,0,0,PI/2),DARK),...[-.10,-.04,.02].map(y=>rod(.0235,.0235,y,y+.030,0x5b4a34))]);
- const made={swordPale,swordCleaver,swordImp,swordInfernal,axeFang,axeCrescent,axeButcher,maceStone,maceEmber};
+ const maulHaft=(c,wrap)=>[tube([[0,-.16,0],[.005,.25,.004],[-.004,.60,-.005],[0,1.02,0]],[.028,.024,.024,.031],c,9,26),...[-.13,-.07,-.01,.05].map(y=>rod(.031,.031,y,y+.040,wrap)),...[.30,.37].map(y=>rod(.029,.029,y,y+.030,wrap))];
+ // A boulder in a cage of iron straps.
+ const maulStone=(()=>{
+  const g=new T.IcosahedronGeometry(1,2).scale(.165,.175,.235),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=1+.09*sin(x*31+1)*sin(y*27)+.07*sin(z*29+y*19);p.setXYZ(i,x*k,y*k,z*k)}
+  return merge([...maulHaft(0x4a3423,0x5b4a34),paint(facet(g.translate(0,1.10,0)),(x,y,z)=>new T.Color(0x73746c).multiplyScalar(.66+.5*hash(Math.round(x*40)+Math.round(y*40)*7+Math.round(z*40)*13))),
+   ...[-.09,.09].map(z=>tint(new T.TorusGeometry(.172,.015,6,20).translate(0,0,0).applyMatrix4(new T.Matrix4().makeTranslation(0,1.10,z)),0x4b4038)),tint(at(new T.TorusGeometry(.205,.014,6,22).scale(1.08,.90,1),0,0,0,0,PI/2,0).translate(0,1.10,0),0x4b4038),rod(.040,.034,.86,.95,0x4a4541)]);
+ })();
+ // A block of iron with a stud face on both ends.
+ const maulIron=merge([...maulHaft(0x3f2a1b,0x2b1d14),tint(box(.215,.225,.30,0,1.10,0),0x5d6063),...sides(s=>[tint(box(.255,.262,.060,0,1.10,s*.165),0x74777a),...[-1,1].flatMap(x=>[-1,1].map(y=>spike([x*.070,1.10+y*.070,s*.190],[0,0,s],.042,.024,0x8f9294)))]),
+  tint(box(.232,.045,.31,0,1.10,0),0x3c3a39),rod(.042,.036,.90,1.0,0x3c3a39),rod(.030,.012,1.20,1.27,0x3c3a39)]);
+ // Out of a tomb: a leaf blade, green with age, on a shaft mended with cord.
+ const spearRust=merge([rod(.019,.016,-.50,1.14,0x5a4632),blade(both([[-.013,1.10],[-.040,1.19],[-.032,1.30],[0,1.46]]),.016,(x,y,z)=>new T.Color(sin(70*x+44*y)>.2?0x6f7a5e:0x7d5136)),rod(.026,.019,1.02,1.13,0x4a4541),...[.30,.35,.40].map(y=>rod(.021,.021,y,y+.034,0x8a7a5a)),...[-1,1].map(s=>tube([[0,1.06,0],[s*.02,.98,.01],[s*.028,.88,.02]],[.006,.005,.001],0x6b2a1e,5,8)),spike([0,-.50,0],[0,-1,0],.09,.017,0x4a4541)]);
+ const daggerBone=merge([slab([[-.020,.08],[-.030,.24],[-.022,.27],[-.036,.40],[.004,.58],[.020,.40],[.013,.26],[.020,.08]],.014,jagged),rod(.016,.019,-.17,.085,0xa99a78),tint(at(box(.095,.022,.032),0,.082,0,0,0,.16),0x5b4a34),...[-.06,0].map(y=>rod(.021,.021,y,y+.026,0x3a2618))]);
+ const daggerImp=merge([slab([[-.016,.08],[-.046,.20],[-.050,.34],[-.014,.50],[.040,.58],[.012,.44],[-.004,.32],[.004,.20],[.016,.08]],.013,0x3a3538),paint(box(.006,.20,.0145,-.020,.24,0),()=>EMBER),rod(.014,.017,-.17,.085,0x1d1214),...sides(s=>[spike([0,.082,0],[s,.5,0],.06,.011,0x5a4f4a)])]);
+ const made={maulStone,maulIron,spearRust,daggerBone,daggerImp,swordPale,swordCleaver,swordImp,swordInfernal,axeFang,axeCrescent,axeButcher,maceStone,maceEmber};
  // Edges are drawn along x and held along z; two hands need a longer grip (as models.js does for the plain ones).
  for(const [key,g] of Object.entries(made)){
-  if(key.startsWith('sword'))g.rotateY(PI/2);
-  const by=key.startsWith('sword')?.10:key.startsWith('axe')?.26:.22,p=g.attributes.position;
+  if(/^(sword|spear|dagger)/.test(key))g.rotateY(PI/2);
+  const by=key.startsWith('sword')?.10:key.startsWith('axe')?.26:{maul:.28,spea:.10,dagg:0}[key.slice(0,4)]??.22,p=g.attributes.position;
   for(let i=0;i<p.count;i++)if(p.getY(i)<-.05)p.setY(i,p.getY(i)-by);
  }
  return made;

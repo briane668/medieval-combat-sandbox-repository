@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {bone,V} from './models.js';
-import {WEAPONS} from './physics.js';
+import {WEAPONS,manner} from './physics.js';
 import {ImpactLight} from './impact.js';
 import {bladesMeet} from './duel.js';
 import {Sound} from './sound.js';
@@ -11,7 +11,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),
 const SPARKS=160,CHIPS=60,TRAIL=40;
 /** Seconds. stop: the whole picture holds its breath at contact. */
 export const FEEL={stop:{least:.035,most:.165,orc:.105,block:.05,parry:.11},shake:.085,/* how long a trail stays */trail:.085,/* and a red one, that went through flesh */blood:.20,finish:{time:1.15,rate:.2,zoom:1.4}};
-const PITCH={sword:1.12,axe:.92,mace:.78};
+const PITCH={sword:1.12,axe:.92,mace:.78,maul:.56,spear:1.02,dagger:1.34};
 const D_COLOR=new T.Color,EMBER=new T.Color(0xff4004);
 const M=new T.Matrix4,QT=new T.Quaternion,S=V(),D=V();
 
@@ -78,7 +78,7 @@ export class Feel{
   const s=this.sound,pan=(e.point??e.hit?.point)?.x*.35||0;
   if(e.type==='kick'){this.hold(.045);this.jolt(.27,e.way);s.play('blunt',{gain:.8,pitch:.88,pan})}
   if(e.type==='hit'){
-   const {hit}=e,k=clamp(hit.force/45,.12,1),by=e.by.kind,plate=e.who===me&&!hit.ram,blunt=hit.ram||by==='mace',at=hit.point,way=e.way,pitch=(hit.ram?.9:PITCH[by])*(1.12-.22*k);
+   const {hit}=e,k=clamp(hit.force/45,.12,1),by=manner(e.by.kind),plate=e.who===me&&!hit.ram,blunt=hit.ram||by==='mace',at=hit.point,way=e.way,pitch=(hit.ram?.9:PITCH[e.by.kind])*(1.12-.22*k);
    const maxStop=e.who===me||e.who.down?FEEL.stop.most:FEEL.stop.orc;
    this.hold(FEEL.stop.least+(maxStop-FEEL.stop.least)*k);this.jolt(.18+.5*k,way);this.hurt={actor:e.who.actor,way:(hit.swing??way).clone(),k,duration:this.stop};
    if(e.who!==me&&!blunt)this.trails[e.by===me?0:1].blood=true;
@@ -93,6 +93,12 @@ export class Feel{
    s.play(e.perfect?'parry':'block',{gain:e.perfect?.95:.75,pan});this.clash(e.point,e.perfect);
    this.chip(e.point,V(0,.3,0),e.perfect?5:3,1.6,[0x6b4a30,0x8c928f]);
   }
+  // A hammer meets the floor: the ground shakes and the stones jump.
+  if(e.type==='slam'){
+   this.jolt(.62,V(0,-1,0));s.play('fall',{gain:1,pitch:.74,pan});s.play('blunt',{gain:.9,pitch:.6,pan});
+   this.chip(e.point,V(0,.8,0),16,2.6,[0x8a8478,0x6d675c,0x4c473f],.022);this.spark(e.point,V(0,.5,0),14,3.2);this.flash(e.point,1.6);
+  }
+  if(e.type==='crush'){this.hold(.10);this.jolt(.6,e.way);s.play('blunt',{gain:1,pitch:.62,pan});s.say('man',{gain:.5,pan})}
   if(e.type==='stab'){this.hold(.10);this.jolt(.35,V(0,0,-1))}
   if(e.type==='wrench'){this.hold(.035);this.jolt(.22,e.way);s.play('flesh',{gain:.6,pitch:.72,pan});if(this.time-(this.cried??-9)>.9){this.cried=this.time;s.say(e.wrenches>2?'agony':'pain',{gain:.5,pan,weary:e.who.pain.agony})}}
   if(e.type==='rip'){this.hold(e.side||e.boot?.09:.04);this.jolt(e.side||e.boot?.5:.25,e.way);s.play(e.boot?'blunt':'cut',{gain:e.side||e.boot?.9:.5,pitch:.85,pan})}
@@ -118,7 +124,7 @@ export class Feel{
   this.crossing=contact;
   fighters.forEach((f,i)=>{
    this.trails[i].step(f,this.time);const was=this.seen.get(f)??{},s=f.strike,now={cutting:s.cutting,landed:!!f.doll?.landed,winding:s.phase==='wind',loose:!f.grip&&!f.lifting,lies:!f.grip&&!f.lifting&&f.pose.grip.y<=.041},pan=f.at.x*.35;
-   if(now.cutting&&!was.cutting&&!f.rams)this.sound.play('whoosh',{gain:.35+.5*s.charge,pitch:PITCH[f.kind],pan,seconds:s.length});
+   if(now.cutting&&!was.cutting&&!f.rams)this.sound.play('whoosh',{gain:.35+.5*s.charge,pitch:PITCH[f.kind],pan,seconds:s.length,weapon:manner(f.kind)});
    // The monster is never silent: it spits with every blow, and the worse it is hurt the harder it breathes.
    const pain=f.pain;if(pain.feels&&!f.down){if(now.cutting&&!was.cutting&&Math.random()<.5)this.sound.say('attack',{gain:.5,pan,weary:pain.agony});now.breath=(was.breath??2)-dt;if(now.breath<=0){if(pain.agony>.25&&!now.cutting)this.sound.say('breath',{gain:.15+.25*pain.agony,pan,weary:pain.agony});now.breath=rnd(2.6,4.5)}}
    if(now.landed&&!was.landed){this.sound.play('fall',{pan});this.jolt(.16,V(0,-1,0))}

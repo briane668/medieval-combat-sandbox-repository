@@ -19,7 +19,10 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=(rate,dt)=>1-Math.exp(-rate*
 export const HANDLING={
  sword:{freq:15.5,damp:.86,accel:115,wrist:19,lag:1.15},
  axe:{freq:13.5,damp:.84,accel:92,wrist:16.5,lag:1.3},
- mace:{freq:12.5,damp:.82,accel:78,wrist:15.5,lag:1.4}
+ mace:{freq:12.5,damp:.82,accel:78,wrist:15.5,lag:1.4},
+ maul:{freq:9,damp:.86,accel:48,wrist:12,lag:1.1},
+ spear:{freq:13,damp:.88,accel:90,wrist:17,lag:.7},
+ dagger:{freq:17.5,damp:.86,accel:140,wrist:22,lag:.8}
 };
 
 // [hand relative to the right shoulder, blade direction, elbow pole] (unscaled skeleton metres).
@@ -199,6 +202,10 @@ export class Swing{
    // The wrist only bends so far away from the guard.
    const off=b.angleTo(goal);if(off>WRIST){const axis=V().crossVectors(goal,b).normalize();b.copy(goal).applyAxisAngle(axis,WRIST);const out=this.omega.dot(axis)-restSpin.dot(axis);if(out>0)this.omega.addScaledVector(axis,-out)}
   }
+  if(this.kind==='maul'){ // the floor stops the head of a hammer
+   const b=this.blade,low=Math.max(-1,(.15-arm.wrist.y)/WEAPONS.maul.end[1]);
+   if(b.y<low){const flat=Math.hypot(b.x,b.z),n=Math.sqrt(1-low*low);if(flat<.05)b.set(0,low,n);else b.set(b.x/flat*n,low,b.z/flat*n);this.omega.multiplyScalar(.3);this.edge.addScaledVector(b,-this.edge.dot(b)).normalize()}
+  }
   if(this.stuck)this.blade.copy(turnTo(this.blade,rest,ease(40,dt))); // held by what it is stuck in
   this.lastRest.copy(rest);
   // Roll the grip so the edge leads the cut; at rest it lines up with the knuckles.
@@ -218,7 +225,7 @@ export class Swing{
  /** The free arm guards the chest and counterbalances the swing. */
  offHand(actor,G){
   const a=actor.a,m=actor.left?-1:1,k=actor.left?1:0,Q=unit(actor),yaw=new T.Quaternion().setFromAxisAngle(UP,a.yaw),S=bone(a,3+k);
-  const hand=(a.orc?V((.105+.06*G.u)*m,-.36-.05*G.v-(a.droop||0),.21-.12*G.u-(a.drive?.counter||0)*m):V((.05+.09*G.u)*m,-.22-.05*G.v-(a.droop||0),.27-.17*G.u)).lerp(V((.40+.03*Math.sin((a.t||0)*61))*m,-.10,.14),a.rack||0).multiplyScalar(Q).applyQuaternion(yaw).add(S);
+  const hand=(a.orc?V((.105+.06*G.u)*m,-.36-.05*G.v-(a.droop||0),.21-.12*G.u-(a.drive?.counter||0)*m):V((.05+.09*G.u)*m,-.22-.05*G.v-(a.droop||0),.27-.17*G.u).lerp(V(.13*m,-.51,.07-1.15*(a.drive?.counter||0)*m),a.easy||0)/* hangs and swings with the walk */).lerp(V((.40+.03*Math.sin((a.t||0)*61))*m,-.10,.14),a.rack||0).multiplyScalar(Q).applyQuaternion(yaw).add(S);
   const s=twoBone(S,hand,V(.75*m,-.6,-.3).applyQuaternion(yaw),BONE*a.arm*Q);
   a.j.set(s.elbow.toArray(),(5+k)*3);a.j.set(s.wrist.toArray(),(7+k)*3);
  }

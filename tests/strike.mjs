@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {buildParts,makeActor,applyArm,bone,V} from '../src/models.js';
 import {initPhysics,WEAPONS} from '../src/physics.js';
+import {ARMS} from '../src/hero.js';
 import {SCALE} from '../src/castle/pose.js';
 import {Swing} from '../src/control.js';
 import {Strike,WAYS} from '../src/strike.js';
@@ -23,7 +24,7 @@ async function run(kind,k,hold,target){
  return log;
 }
 const problems=[],want=(ok,m)=>{if(!ok)problems.push(m)};
-await Promise.all(Object.keys(WEAPONS).flatMap(kind=>WAYS.map(async(w,k)=>{
+await Promise.all(ARMS.flatMap(kind=>WAYS.map(async(w,k)=>{
  const id=kind+' '+w.id,[quick,full,struck,heavy]=await Promise.all([run(kind,k,.05,false),run(kind,k,1.4,false),run(kind,k,.05,true),run(kind,k,1.4,true)]);
  const cut=quick.filter(x=>x.phase==='cut'),top=l=>l.filter(x=>x.phase==='cut').reduce((a,b)=>b.speed>a.speed?b:a),peak=top(quick),i=quick.indexOf(peak),move=quick[i].tip.clone().sub(quick[i-1].tip).normalize();
  const hits=struck.filter(x=>x.hit),edge=V(0,0,1).applyQuaternion(peak.q).dot(move);

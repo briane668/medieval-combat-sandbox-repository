@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {buildParts,makeActor,applyArm,bone,V} from '../src/models.js';
 import {initPhysics,WEAPONS} from '../src/physics.js';
+import {ARMS} from '../src/hero.js';
 import {SCALE} from '../src/castle/pose.js';
 import {Swing,READY,LIMITS,HANDLING,dragAim,weaponPose} from '../src/control.js';
 const parts=buildParts(),scene=new T.Scene,dt=1/120,L=LIMITS;
@@ -36,7 +37,7 @@ const cuts={
  'rising left':[{sweep:R,raise:B},{sweep:Lf,raise:H}]
 };
 const problems=[],peak=(log,k)=>log.reduce((a,b)=>b[k]>a[k]?b:a),want=(ok,msg)=>{if(!ok)problems.push(msg)};
-await Promise.all(Object.keys(WEAPONS).flatMap(kind=>Object.entries(cuts).map(async ([name,[from,to]])=>{
+await Promise.all(ARMS.flatMap(kind=>Object.entries(cuts).map(async ([name,[from,to]])=>{
  const id=kind+' '+name,free=await play(kind,[[READY,.1],[from,.7],[to,.7],[READY,.9,false]],{hits:false}),cut=free.log.slice(96,180),log=free.log;
  const real=await play(kind,[[READY,.1],[from,.7],[to,.6]]),strike=real.log.slice(96).find(x=>x.hit),min=k=>Math.min(...log.map(x=>x[k]));
  let jerk=0,turn=0,when=0;for(let i=2;i<log.length;i++){const j=log[i].hand.clone().add(log[i-2].hand).addScaledVector(log[i-1].hand,-2).length()/dt/dt;if(j>jerk){jerk=j;when=i}turn=Math.max(turn,log[i].q.angleTo(log[i-1].q)/dt)}

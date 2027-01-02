@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {buildParts,makeActor,bone,V} from '../src/models.js';
 import {initPhysics,WEAPONS} from '../src/physics.js';
+import {ARMS} from '../src/hero.js';
 import {WAYS} from '../src/strike.js';
 import {Fighter,Duel,Brain,KNIGHT,ORC} from '../src/duel.js';
 import {Wounds,LIMBS,CUTS,limbOf} from '../src/wounds.js';
@@ -25,12 +26,12 @@ function beat(d,ways,until,limit=12,hold=110){const log=[];for(let n=0;n<limit;n
 // Every direction has its own target, with every weapon and from every distance.
 const aimed={right:['armL'],upRight:['armL','head','torso'],up:['head','torso'],upLeft:['head','armR','torso'],left:['armR','torso'],downLeft:['legR','torso'],down:['legL','legR','torso'],downRight:['legL']};
 const table={},bad=[];
-await Promise.all(Object.keys(WEAPONS).flatMap(kind=>WAYS.flatMap((w,k)=>[1.0,1.12,1.3].map(async z=>{const d=await make(kind,1,false,z),e=beat(d,[k],['hit'],1).find(e=>e.type==='hit'),l=e&&(limbOf(e.hit.id)??'torso');(table[kind+' '+w.id]??=[]).push(l+' '+e?.hit.force);if(!aimed[w.id].includes(l)||e.hit.force<7)bad.push(kind+' '+w.id+' '+z+' '+l+' '+e?.hit.force)}))));
+await Promise.all(ARMS.flatMap(kind=>WAYS.flatMap((w,k)=>[1.0,1.12,1.3].map(async z=>{const d=await make(kind,1,false,z),e=beat(d,[k],['hit'],1).find(e=>e.type==='hit'),l=e&&(limbOf(e.hit.id)??'torso');(table[kind+' '+w.id]??=[]).push(l+' '+e?.hit.force);if(!aimed[w.id].includes(l)||e.hit.force<7)bad.push(kind+' '+w.id+' '+z+' '+l+' '+e?.hit.force)}))));
 if(process.env.VERBOSE)console.log(table);assert.deepEqual(bad,[]);
 
 // Keep hitting one limb and it goes; then the fight is different.
 async function lose(kind,ways,limb){const d=await make(kind),log=beat(d,ways.map(way),['cut','broken']),last=log.at(-1);assert.equal(last.limb,limb,kind+' '+ways);assert.equal(last.type,kind==='mace'?'broken':'cut');assert(log.some(e=>e.type==='hurt'&&e.limb===limb),'first hurt, then lost');console.log(kind,ways.join('/'),'->',limb,last.type,'after',log.blows,'full cuts, health',d.me.lab.hp);return {d,last}}
-for(const kind of Object.keys(WEAPONS)){
+for(const kind of ARMS){
  const {d,last}=await lose(kind,['left'],'armR'),f=d.foe;assert(!f.grip);
  for(let i=0;i<300;i++){for(const e of d.step(dt,V()))assert(e.by!==f,'no weapon, no blows');assert(f.strike.phase!=='wind'&&f.strike.phase!=='cut'&&!f.strike.guarding)}
  assert(f.pose.end.y<.12&&Math.abs(V(0,0,1).applyQuaternion(f.pose.q).y)<.1,'the weapon falls flat');if(kind!=='mace'){assert(d.me.lab.hp<100-15);assert(d.pieces.length===1&&last.piece.cut.limb==='armR')}
@@ -39,14 +40,14 @@ for(const kind of Object.keys(WEAPONS)){
 }
 await lose('sword',['right'],'armL');
 // On its knees it can still be reached from all eight sides.
-const miss=[];await Promise.all(Object.keys(WEAPONS).flatMap(kind=>WAYS.flatMap((w,k)=>['legL','legR'].map(async limb=>{const d=await make(kind);d.foe.wounds.state[limb]='broken';for(let i=0;i<90;i++)d.step(dt,V());if(!beat(d,[k],['hit'],1).some(e=>e.type==='hit'))miss.push(kind+' '+w.id+' '+limb)}))));
+const miss=[];await Promise.all(ARMS.flatMap(kind=>WAYS.flatMap((w,k)=>['legL','legR'].map(async limb=>{const d=await make(kind);d.foe.wounds.state[limb]='broken';for(let i=0;i<90;i++)d.step(dt,V());if(!beat(d,[k],['hit'],1).some(e=>e.type==='hit'))miss.push(kind+' '+w.id+' '+limb)}))));
 assert.deepEqual(miss,[]);
 // Both legs or the head end it. A wound that is left alone bleeds out.
 {const d=await make(),log=beat(d,[way('up')],['down']);assert(log.some(e=>e.type==='cut'&&e.limb==='head'));assert(d.foe.down)}
 {const d=await make();d.foe.wounds.take('foreR',40);d.foe.wounds.take('foreR',40);d.foe.actor.lose(CUTS.foreR);let end;for(let i=0;i<120*80&&!end;i++)end=d.step(dt,V()).find(e=>e.type==='down');assert(end.bled&&end.who===d.foe)}
 
 // Bodies and pieces: bones keep their length, nothing sinks, everything comes to rest. R makes whole again.
-await Promise.all(Object.keys(WEAPONS).flatMap(kind=>[['upRight'],['downRight','downLeft'],['left','right'],['up']].map(async ways=>{
+await Promise.all(ARMS.flatMap(kind=>[['upRight'],['downRight','downLeft'],['left','right'],['up']].map(async ways=>{
  const d=await make(kind);beat(d,ways.map(way),['down'],30);assert(d.foe.down,kind+' '+ways);
  const dolls=[d.foe.doll,...d.pieces.map(p=>p.doll)];let high=0;
  for(let i=0;i<1100;i++){d.step(dt,V());for(const o of dolls){for(const k of o.live){for(let a=0;a<3;a++)assert(Number.isFinite(o.p[k*3+a]));assert(o.p[k*3+1]>.02);high=Math.max(high,o.p[k*3+1])}if(i%60===0)for(const b of o.bones)assert(Math.abs(o.gap(b[0],b[1])-b[2])<.035+.06*(i<60),kind+' '+ways+' bone '+b.slice(0,2)+' '+(o.gap(b[0],b[1])-b[2]).toFixed(3)+' step '+i)}}
