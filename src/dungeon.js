@@ -3,7 +3,7 @@ import {helpers} from './models.js';
 import {finish} from './surface.js';
 import {Holes,torn} from './torn.js';
 import {C,dice,masonry,solid,flames,weather} from './scenery.js';
-import {CELL,HIGH} from './maze.js';
+import {CELL,HIGH,DEPTH} from './maze.js';
 // Builds what maze.js describes: walls, gates, fires, furniture. Everything still is merged by neighbourhood, so that what is out of sight costs nothing.
 const {PI,sin,cos,abs,min,max,hypot,ceil,floor}=Math,DIRS=[[0,1],[1,0],[0,-1],[-1,0]],S=0x77736c,D=0x5d5a56,NIGHT=0x060607,SLABS=0x67645f;
 const FIRE=0xff9146;
@@ -20,16 +20,28 @@ export function raiseDungeon(maze,clock={value:0},paint=null){
  const put=(c,q,kind,...parts)=>{const k=floor(c/8)+','+floor(q/7)+','+kind;lots.set(k,[...(lots.get(k)??[]),...parts])};
  const gap=(c,q)=>!maze.wall(c,q)||'XU'.includes(maze.at(c,q)),seen=(c,q)=>{for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if(gap(c+a,q+b))return true;return false};
  const floors=[];
+ // A mine has no masons: its walls bulge. The same place bulges the same way, so that neighbours meet.
+ const rough=(g,a,b,h)=>{if(!maze.hewn)return g;const p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),u=x+z*1.3,k=min(1,(h-y)*3)*(.10+.07*sin(u*2.9+y*1.7)+.05*sin(u*6.1-y*4.3)+.03*sin(u*11+y*9));p.setXYZ(i,x+a*k,y,z+b*k)}g.computeVertexNormals();return g};
  for(let q=0;q<maze.H;q++)for(let c=0;c<maze.W;c++){
-  const x=maze.X(c),z=maze.Z(q);if(gap(c,q)){floors.push(M.tint(new T.PlaneGeometry(CELL,CELL).rotateX(-PI/2).translate(x,0,z),SLABS));continue}
+  const x=maze.X(c),z=maze.Z(q),k=maze.at(c,q);
+  if(k==='_'||k==='='){ // nothing below: the sides go down into the dark
+   put(c,q,'dark',M.tint(new T.PlaneGeometry(CELL,CELL).rotateX(-PI/2).translate(x,-DEPTH,z),0x020202));
+   DIRS.forEach(([a,b],i)=>{if('_='.includes(maze.at(c+a,q+b)))return;const g=new T.PlaneGeometry(CELL,DEPTH,4,8).translate(0,-DEPTH/2,0).rotateY(i*PI/2+PI).translate(x+a*CELL/2,0,z+b*CELL/2);put(c,q,'stone',M.paint(g,(X,y,Z)=>C(0x6d675e,(.72+.3*sin(X*5+y*9)*sin(Z*6+y*4))*max(.03,1+y/1.9)**1.6)));
+    if(!maze.wall(c+a,q+b))for(let n=0;n<3;n++)put(c,q,'stone',M.aged(M.box(CELL/3-.02,.16,.20,(n-1)*CELL/3,-.072+.012*((c+q+n)%3),.09,0),0x837d73,{moss:0}).rotateY(i*PI/2).translate(x+a*CELL/2,0,z+b*CELL/2))});
+   if(k==='='){const ew=!maze.wall(c-1,q)&&maze.at(c-1,q)!=='_'||!maze.wall(c+1,q)&&maze.at(c+1,q)!=='_',turn=g=>g.rotateY(ew?0:PI/2).translate(x,0,z);for(let n=0;n<6;n++)put(c,q,'timber',turn(M.tint(M.box(CELL/6-.018,.06,CELL*.94+r(-.10,.06),(n+.5)*CELL/6-CELL/2,-.032+r(-.006,.006),r(-.03,.03)),[0x5a4430,0x4b3826,0x655039][n%3])));for(const s of [-.5,.5])put(c,q,'bark',turn(M.tint(M.box(CELL+.1,.14,.12,0,-.13,s),0x37291c)))}
+   continue;
+  }
+  if(gap(c,q)){floors.push(M.tint(new T.PlaneGeometry(CELL,CELL).rotateX(-PI/2).translate(x,0,z),SLABS));continue}
   if(!seen(c,q))continue;const h=maze.height(c,q);
   put(c,q,'dark',M.tint(new T.PlaneGeometry(CELL,CELL).rotateX(-PI/2).translate(x,h-.004,z),h===HIGH?0x0b0b0c:0x1a1918));
+  // Iron stakes set into a beam.
+  if(k==='^')DIRS.forEach(([a,b],i)=>{if(!gap(c+a,q+b))return;const turn=g=>g.rotateY(i*PI/2).translate(x,0,z);for(const y of [.62,1.12,1.62]){if(y>h+.9)continue;put(c,q,'timber',turn(M.tint(M.box(CELL*.96,.13,.13,0,y,CELL/2+.07),0x3e2d1f)));for(let n=0;n<6;n++)put(c,q,'rusty',turn(M.spike([(n-2.5)*.25+(y>1&&y<1.5?.06:0),y,CELL/2+.10],[r(-.12,.12),r(-.10,.14),1],r(.42,.56),.042,n%3?0x8d837a:0x7a4a3c,1,5)))}});
   DIRS.forEach(([a,b],i)=>{
    const turn=g=>g.rotateY(i*PI/2).translate(x,0,z),open=gap(c+a,q+b),from=open?0:seen(c+a,q+b)?maze.height(c+a,q+b):h;if(from>=h)return;
-   put(c,q,'stone',turn(M.aged(new T.PlaneGeometry(CELL,h-from,3,max(2,ceil((h-from)/.4))).translate(0,(h+from)/2,CELL/2),S)),turn(M.aged(M.box(CELL,.10,.30,0,h,CELL/2-.13),0x8b867c,{moss:0})));if(!open)return;
+   put(c,q,'stone',rough(turn(M.aged(new T.PlaneGeometry(CELL,h-from,maze.hewn?6:3,max(2,ceil((h-from)/(maze.hewn?.25:.4)))).translate(0,(h+from)/2,CELL/2),S)),a,b,h),turn(M.aged(M.box(CELL,.10,.30,0,h,CELL/2-.13),0x8b867c,{moss:0})));if(!open)return;
    put(c,q,'stone',turn(M.aged(M.box(CELL,.20,.09,0,.10,CELL/2+.03),D)));if(h<HIGH)return;
-   put(c,q,'stone',turn(M.aged(M.box(CELL,.11,.10,0,1.95,CELL/2+.03),0x86817a,{moss:0})));
-   if((c*3+q*5)%4===0&&maze.at(c,q)==='#')put(c,q,'stone',turn(M.aged(new T.BoxGeometry(.38,HIGH,.16,1,6,1).translate(0,HIGH/2,CELL/2+.06),D)),turn(M.aged(M.box(.50,.13,.24,0,1.95,CELL/2+.08),S,{moss:0})));
+   if(!maze.hewn)put(c,q,'stone',turn(M.aged(M.box(CELL,.11,.10,0,1.95,CELL/2+.03),0x86817a,{moss:0})));
+   if(k!=='^'&&(c*3+q*5)%4===0&&maze.at(c,q)==='#')if(maze.hewn)put(c,q,'timber',...[-.62,.62].map(s=>turn(M.tint(M.box(.17,1.95,.17,s,.975,CELL/2+.17),0x4b3826))),turn(M.tint(M.box(1.62,.20,.20,0,2.02,CELL/2+.17),0x5a4430)));else put(c,q,'stone',turn(M.aged(new T.BoxGeometry(.38,HIGH,.16,1,6,1).translate(0,HIGH/2,CELL/2+.06),D)),turn(M.aged(M.box(.50,.13,.24,0,1.95,CELL/2+.08),S,{moss:0})));
   });
  }
  const ground=new T.Mesh(M.merge(floors),paint?paint('slabs',SLABS):null);if(paint){ground.receiveShadow=true;group.add(ground)}else group.add(solid(ground.geometry,'slabs',{cast:false}));
@@ -44,7 +56,6 @@ export function raiseDungeon(maze,clock={value:0},paint=null){
   if(k===',')candles(c,q,x,z);
   // A tall pillar would hide the fight behind it: only those close to a far wall still stand.
   if(k==='P')put(c,q,'stone',...M.pier(x,z,2.3,.24,S,[1,2].some(n=>maze.wall(c,q-n))?0:.62+.5*((c*7+q*3)%5)/5));
-  if(k==='B')put(c,q,'timber',M.put(M.barrel(0x4f3d2a),x,0,z,c+q));
   if(k==='O')put(c,q,'stone',...M.tomb(x,z+CELL/2,S,D));
   if(k==='%'){put(c,q,'bone',...M.skullAt(x+r(-.2,.2),0,z+r(-.2,.2),r(-1,1)));for(let i=0;i<6;i++)put(c,q,'bone',...M.bone(x+r(-.4,.4),.022,z+r(-.35,.35),r(.2,.4),r(0,3)))}
   if(k==='R'){

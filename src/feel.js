@@ -102,6 +102,18 @@ export class Feel{
    this.jolt(.5,V(0,-1,0));s.play('fall',{gain:1,pitch:.9,pan});for(let i=0;i<12;i++){const a=i*Math.PI/6,way=V(Math.cos(a),.9,Math.sin(a));this.spark(e.point.clone().addScaledVector(way,.3).setY(.05),way,7,3.4,0xff6a1e)}
    this.chip(e.point,V(0,.8,0),10,2.2,[0x2a2220,0x4c2a1c],.02);this.flash(e.point,7,0xff6a2a);
   }
+  // Wood, walls, fire and the deep.
+  if(e.type==='punt'){this.hold(.03);this.jolt(.2,e.way);s.play('blunt',{gain:.8,pitch:1.25,pan})}
+  if(e.type==='chop'){s.play('crack',{gain:.6,pitch:1.2,pan});this.chip(e.point,e.way,7,2.2,[0x6b4a30,0x8a6846],.017)}
+  if(e.type==='bump')s.play('blunt',{gain:Math.min(.6,.12+e.force*.06),pitch:1.5,pan});
+  if(e.type==='smash'){this.jolt(.3,V(0,-.4,0));s.play('crack',{gain:1,pitch:.85,pan});s.play('fall',{gain:.6,pitch:1.5,pan});this.chip(e.point,V(0,.7,0),16,2.8,[0x6b4a30,0x8a6846,0x4b3826],.020)}
+  if(e.type==='struck'){this.hold(.08);this.jolt(.45,e.way);s.play('blunt',{gain:1,pitch:.85,pan});if(e.who!==me)s.say('pain',{gain:.5,pan})}
+  if(e.type==='toppled'&&e.who!==me){this.hold(.05);s.say('pain',{gain:.5,pan,after:.05})}
+  if(e.type==='thud'){this.jolt(.4,V(0,-.3,0));s.play('fall',{gain:1,pitch:1.1,pan});this.chip(e.point,V(0,.3,0),6,1.5,[0x8a8478,0x6d675c],.014)}
+  if(e.type==='impaled'){this.hold(.14);this.jolt(.6,e.way);s.play('cut',{gain:1,pitch:.8,pan});s.play('crack',{gain:.7,pan});s.say(e.who===me?'man':'agony',{gain:.6,pan,after:.05})}
+  if(e.type==='burst'){this.hold(.06);this.jolt(.85,V(0,-1,0));s.play('finish',{gain:1,pitch:1.5,pan});s.play('fall',{gain:1,pitch:.7,pan});for(let i=0;i<14;i++){const a=i*Math.PI/7,way=V(Math.cos(a),1.1,Math.sin(a));this.spark(e.point.clone().addScaledVector(way,.2),way,8,4.6,0xff6a1e)}this.flash(e.point.clone().setY(Math.max(.4,e.point.y)),16,0xff7a2a);this.chip(e.point,V(0,.8,0),12,3,[0x2a2220,0x4c2a1c],.02)}
+  if(e.type==='ablaze'){s.play('whoosh',{gain:.8,pitch:.6,pan,seconds:.5});if(e.who!==me)s.say('agony',{gain:.5,pan,after:.1})}
+  if(e.type==='plunge'){this.jolt(.3,V(0,-1,0));if(e.who!==me){this.hold(.05);s.say('howl',{gain:.7,pan,after:.05})}else s.say('man',{gain:.6,pan})}
   if(e.type==='cast')s.play('whoosh',{gain:.7,pitch:.9,pan,seconds:.3});
   if(e.type==='hooked'){this.hold(.06);this.jolt(.4,e.way);s.play('plate',{gain:.8,pitch:.9,pan});this.spark(e.point,V(0,.3,0),14,3)}
   if(e.type==='crush'){this.hold(.10);this.jolt(.6,e.way);s.play('blunt',{gain:1,pitch:.62,pan});s.say('man',{gain:.5,pan})}

@@ -132,7 +132,8 @@ body:not(.free) .fre,body.free .dir{display:none}
  #touch-attack[data-direction="0"] [data-aim="0"],#touch-attack[data-direction="1"] [data-aim="1"],#touch-attack[data-direction="2"] [data-aim="2"],#touch-attack[data-direction="3"] [data-aim="3"],#touch-attack[data-direction="4"] [data-aim="4"],#touch-attack[data-direction="5"] [data-aim="5"],#touch-attack[data-direction="6"] [data-aim="6"],#touch-attack[data-direction="7"] [data-aim="7"]{background:#efd7a3;color:#302519;box-shadow:0 0 8px #ffcf7a77}
  #touch-defense{display:grid;place-items:center;min-width:84px;font-size:12px;color:#b8c7c2;text-shadow:0 1px 4px #000}
  #touch-defense.active{color:#a5d6f1;font-weight:700}
- #mode,#opening{display:none}
+ #mode,#opening[hidden]{display:none}
+ #opening{z-index:6;min-height:40px;min-width:110px;text-align:center}
 }
 @media (pointer:coarse) and (hover:none) and (orientation:landscape){
  #touch-stick,#touch-controls #touch-attack{width:120px}
@@ -177,6 +178,8 @@ body:not(.free) .fre,body.free .dir{display:none}
 /* Dungeon */
 #aim{display:none;color:#ebc580;font-size:13px;margin-top:6px}
 body.roam #aim{display:block}
+#opening.mild{font-size:15px;letter-spacing:1px;padding:6px 14px;background:#231c16d9;border-color:#a8895b99;color:#e9d9b6}
+#opening{cursor:pointer;pointer-events:auto}
 body.roam .target :is(#hp,.bar,#balance,.metrics,.chart){display:none!important}
 #tale{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);width:min(620px,92vw);padding:18px 24px 14px;background:#14191aee;border:1px solid #978158;border-radius:10px;box-shadow:0 14px 44px #000a;pointer-events:auto;cursor:pointer;z-index:8}
 #tale[hidden]{display:none}

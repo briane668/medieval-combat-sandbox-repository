@@ -1,3 +1,4 @@
+import {DEPTH} from './maze.js';
 // Falling bodies and severed limbs: 15 joints as points, bones as fixed links (from Castle Builder's react.js, on a flat floor).
 export const BONES=[[0,1],[1,2],[1,3],[1,4],[3,4],[0,9],[0,10],[9,10],[3,9],[4,10],[3,10],[4,9],[1,9],[1,10],[3,5],[5,7],[4,6],[6,8],[9,11],[11,13],[10,12],[12,14]];
 const SOFT=[[2,3,.25],[2,4,.25]]; // the neck gives a little
@@ -29,20 +30,35 @@ export class Doll{
   const p=this.p,d=this.gap(a,b)||1e-4;if(onlyPush&&d>=l)return;
   const s=(d-l)/d*.5*k;for(let i=0;i<3;i++){const x=(p[b*3+i]-p[a*3+i])*s;p[a*3+i]+=x;p[b*3+i]-=x}
  }
- /** One step of 1/120 s. */
- step(){
-  if(this.asleep)return;const {p,q}=this;this.time+=H;
+ /** Every part gets a push. go(i, [x,y,z]) in m/s */
+ shove(go){const {p,q}=this;this.asleep=false;this.rest=0;this.time=Math.min(this.time,1);for(const i of this.live){const v=go(i,[p[i*3],p[i*3+1],p[i*3+2]]);for(let k=0;k<3;k++)q[i*3+k]-=v[k]*H}}
+ /** What the walls do. Remembers the hardest knock: {point, way (out of the wall), speed}. */
+ bound(land){
+  const {p,q,scale}=this;
+  for(const k of this.live){
+   const i=k*3,r=RADIUS[k]*scale*.8,at={x:p[i],z:p[i+2]},low=p[i+1]<-.06;if(low?land.down(at,r)===false:(land.confine(at,r,true),false))continue;
+   const x=at.x-p[i],z=at.z-p[i+2],far=Math.hypot(x,z);if(far<1e-5)continue;const n=[x/far,z/far],speed=-((p[i]-q[i])*n[0]+(p[i+2]-q[i+2])*n[1])/H;
+   p[i]=at.x;p[i+2]=at.z;if(speed>0){q[i]=p[i]-((p[i]-q[i])*.6);q[i+2]=p[i+2]-((p[i+2]-q[i+2])*.6)}if(!low&&speed>(this.knock?.speed??1.2))this.knock={joint:k,point:[at.x,p[i+1],at.z],way:n,speed};
+  }
+  // Nailed to where it was driven.
+  for(const [k,x,y,z] of this.pins??[])for(const [n,v] of [[0,x],[1,y],[2,z]])p[k*3+n]=q[k*3+n]=v;
+ }
+ /** One step of 1/120 s. land: the maze it lies in, or nothing for an endless floor. */
+ step(land=null){
+  if(this.asleep)return;const {p,q}=this;this.time+=H;if(land&&!this.base)this.base=new Float64Array(15);
   for(const n of this.live)for(let k=0;k<3;k++){const i=n*3+k,x=p[i];p[i]+=clamp((x-q[i])*.9975,-.15,.15)-(k===1?GRAVITY*H*H:0);q[i]=x}
+  if(land){this.bound(land);for(const k of this.live)this.base[k]=land.over({x:p[k*3],z:p[k*3+2]})?-DEPTH:0}
   const turns=7;
   for(let n=0;n<turns;n++){
    for(const b of this.bones)this.link(b);for(const b of this.soft)this.link(b);for(const b of this.apart)this.link(b,true);
    if(this.time<this.brace)for(const b of this.legs)this.link(b);
    for(const k of this.live){
-    const i=k*3,r=RADIUS[k]*this.scale;if(p[i+1]>=r)continue;
+    const i=k*3,r=RADIUS[k]*this.scale+(land?this.base[k]:0);if(p[i+1]>=r)continue;
     if(n===0&&q[i+1]-p[i+1]>.012)this.landed=true;p[i+1]=r;
     if(n===turns-1){q[i]+=(p[i]-q[i])*.21;q[i+2]+=(p[i+2]-q[i+2])*.21;q[i+1]=r}
    }
   }
+  for(const [k,x,y,z] of this.pins??[]){p[k*3]=q[k*3]=x;p[k*3+1]=q[k*3+1]=y;p[k*3+2]=q[k*3+2]=z}
   let move=0;for(const k of this.live)for(let i=k*3;i<k*3+3;i++)move=Math.max(move,Math.abs(p[i]-q[i]));
   this.rest=move<.0006?this.rest+1:0;if(this.rest>50||this.time>8)this.asleep=true;
  }

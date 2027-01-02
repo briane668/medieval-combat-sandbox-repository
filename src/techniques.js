@@ -1,3 +1,6 @@
+import {Vector3} from 'three';
+import {MIGHT} from './arena.js';
+const V3=(x,y,z)=>new Vector3(x,y,z);
 // Player progression lives outside a round. A rank is never spent until the
 // allocation is confirmed, and stored values are bounded on every load.
 export const attributes=[
@@ -41,12 +44,12 @@ export class Techniques{
   this.energy-=cost;this.delay=.52;return true;
  }
  canFinish(me,foe){
-  return !me.down&&!foe.down&&foe.balance.broken>.32&&foe.kneel>.58&&
-   me.at.distanceTo(foe.at)<1.43&&facing(me,foe)>.68;
+  return !me.down&&!foe.down&&(foe.floored?foe.floored.t>.45:foe.balance.broken>.32&&foe.kneel>.58)&&
+   me.at.distanceTo(foe.at)<(foe.floored?1.5:1.43)&&facing(me,foe)>.68;
  }
  command(key,me,foe,dir){
   const s=me.strike;
-  if(me.down||foe.down||this.action||s.stuck||s.guardHeld||s.phase==='stun')return false;
+  if(me.down||me.floored||me.hold||foe.down&&!'ex '.includes(key)||this.action||s.stuck||s.guardHeld||s.phase==='stun')return false;
   if(key==='q'){
    if(!(s.cutting||s.phase==='follow')||s.thrusting||this.automatic==='finish'||this.combo>=2||this.queued)return false;
    if(this.energy<15-this.stats.skill)return false;
@@ -79,7 +82,7 @@ export class Techniques{
   s.parryBonus=.016*r.skill;
   s.recovery=1+.06*r.agility;
   me.swing.control=1+.035*r.skill+(me.kind==='sword'?0:.04*r.strength);
-  if(s.phase==='stun'||me.down){this.cancel();return}
+  if(s.phase==='stun'||me.down||me.floored){this.cancel();return}
   if(!this.delay&&!this.busy&&!s.cutting&&s.phase!=='wind')
    this.energy=Math.min(this.max,this.energy+dt*(27+4*r.endurance)*(s.guarding?.32:1));
   if(s.phase==='ready'&&!this.action)this.cancel();
@@ -99,7 +102,7 @@ export class Techniques{
    if(finish){
     // Step back to clear the axe head, or close the last gap before the chop.
     const to=foe.at.sub(me.at),gap=to.length()-1.06;
-    if(!foe.balance.broken){s.cancel();this.cancel();return}
+    if(!foe.balance.broken&&!foe.floored){s.cancel();this.cancel();return}
     const step=Math.max(-1.95*dt,Math.min(1.95*dt,gap));
     to.normalize();a.x+=step*to.x;a.z+=step*to.z;
    }
@@ -118,9 +121,18 @@ export class Techniques{
    if(!move.spent&&t>=.68){move.spent=true;this.flasks--;events.push({type:'drink',who:me})}
   }else if(!move.spent&&t>=.49){
    move.spent=true;
-   if(!foe.down&&me.at.distanceTo(foe.at)<1.24&&facing(me,foe)>.7&&!foe.balance.broken){
-    const way=foe.at.sub(me.at).normalize(),guard=foe.strike.guarding;
-    foe.push.addScaledVector(way,guard?3.1:2.4);
+   const far=me.at.distanceTo(foe.at),near=!foe.down&&far<1.24&&facing(me,foe)>.7,p=d.arena?.ahead(me,1.3);
+   // Whatever stands nearer gets the boot: a barrel, or who is behind it.
+   if(p&&(!near||Math.hypot(p.at.x-a.x,p.at.z-a.z)<far)){
+    const way=V3(Math.sin(a.yaw),0,Math.cos(a.yaw));d.arena.fling(p,me,MIGHT.punt*(1+.04*r.strength),1.3,foe.down||d.absent(foe)?null:foe.at.setY(.75));events.push({type:'punt',way,point:p.at.clone(),by:me});
+   }else if(near){
+    const way=foe.at.sub(me.at).normalize(),guard=foe.strike.guarding,giant=(foe.species?.poise??0)>=.7,soft=foe.balance.value>=50||foe.balance.broken||foe.strike.lagging||foe.unaware;
+    // Off balance already: over it goes. A giant has to be on its knees first.
+    if(foe.floored||soft&&(!giant||foe.balance.broken)){
+     const sent=d.topple(foe,way,4.1+.18*r.strength,events);d.harm(foe,4,{point:foe.at.setY(.9),way,speed:2},events,'kick');events.push({type:'kick',way,who:foe,sent});
+     if(t>=1)this.action=null;return;
+    }
+    foe.push.addScaledVector(way,(guard?4.4:3.7)*(giant?.5:1));
     foe.strike.guard(false);foe.strike.cancel();foe.strike.stun(.52);
     // A shove should not count as a cut or accumulate permanent pain.
     foe.heft.hit(foe.at.setY(1.15),way,12);
