@@ -147,7 +147,7 @@ body:not(.free) .fre,body.free .dir{display:none}
 .catalog,.profile{padding:22px}.catalog{padding-right:10px}
 #roster,#wardrobe{display:grid;gap:2px;margin-top:10px}#bestiary [hidden]{display:none}
 .tabs{display:flex;gap:6px;margin-top:14px}.tabs button{flex:1;padding:7px 4px;font-size:13px}.tabs button[aria-selected=true]{color:#191f20;background:#bfae82;border-color:#dcc998}
-.catalog h4{margin:12px 0 3px 7px;font-size:12px;font-weight:600;letter-spacing:2px;color:#9fb0a8}.catalog h4.light{color:#a9c6e4}.catalog h4.dark{color:#d58d72}
+.catalog h4{margin:12px 0 3px 7px;font-size:12px;font-weight:600;letter-spacing:2px;color:#9fb0a8}
 #arms{display:flex;gap:6px}#arms button{flex:1;margin:0;padding:7px 2px;font-size:13px}#arms button[aria-pressed=true]{color:#ffde9e;border-color:#977849;background:#453825}.profile p.small{font-size:12px;margin:12px 0 8px;color:#98a39e}#equip:disabled{opacity:.55}
 #roster button,#wardrobe button{text-align:left;padding:7px 7px;border-color:transparent;background:transparent;font-size:15px}
 #roster small,#wardrobe small{color:#ad986e;font:13px Georgia;margin-right:12px}

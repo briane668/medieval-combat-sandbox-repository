@@ -13,7 +13,7 @@ try {
  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.27',{timeout:30000});
+ await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.28',{timeout:30000});
  await checkSounds(page);
  const state=()=>page.evaluate(()=>window.__iron.state());
  // Default mode: each of the eight pulls winds up its own side, and letting go cuts once.
@@ -132,7 +132,7 @@ try {
  }
  await page.locator('#inspect').click();
  await page.locator('#backToFight').click();
- for(const [id,kind,hp] of [['revenant','sword',92],['ogre','mace',148],['tyrant','mace',236],['orc','axe',100]]){
+ for(const [id,kind,hp] of [['revenant','sword',92],['ogre','mace',148],['tyrant','mace',236],['fiend','sword',258],['orc','axe',100]]){
   await page.keyboard.press('KeyB');
   await page.locator('[data-species="'+id+'"]').click();
   await page.locator('#challenge').click();
@@ -146,13 +146,13 @@ try {
  const worn=(await state()).suit;
  await page.keyboard.press('KeyB');await page.locator('[data-tab="armoury"]').click();
  assert(await page.locator('#roster').isHidden()&&await page.locator('#challenge').isHidden());
- for(const id of ['leaf','hearth','ranger','thorn','shade','norman','dawn'])await page.locator('[data-armour="'+id+'"]').click();
+ for(const id of ['white','milan','joust','maximilian','greenwich','norman','cuirassier'])await page.locator('[data-armour="'+id+'"]').click();
  for(const kind of ['axe','mace','sword'])await page.locator('[data-arm="'+kind+'"]').click();
  assert.equal((await state()).suit,worn);
- await page.locator('#equip').click();assert.equal((await state()).suit,'dawn');assert(await page.locator('#equip').isDisabled());
+ await page.locator('#equip').click();assert.equal((await state()).suit,'cuirassier');assert(await page.locator('#equip').isDisabled());
  await page.locator('[data-tab="beasts"]').click();assert(await page.locator('#challenge').isVisible());
  await page.locator('#backToFight').click();
- assert.equal(await page.evaluate(()=>localStorage.getItem('suit')),'dawn');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('suit')),'cuirassier');
  console.log('PASS armoury'); console.log('PASS bestiary previews, opponent changes, thrust, rematch');
  assert.deepEqual(errors,[]);console.log('PASS WebGL/Rapier rendered, real mouse hit, vertical control, debug, weapon switch, camera, reset.');
 }finally{if(browser)await browser.close();server.kill()}

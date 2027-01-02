@@ -173,7 +173,7 @@ export function dressMonster(actor,parts,spec,helpers){
   }else if(key.startsWith('b_')){
    m.material.color.set(model.hand??skin);o.scale=BRUTE.hand*(model.fist??1);
   }else if(key==='f_thigh'||key==='f_shin'){
-   const own=model[key.slice(2)];m.geometry=own??parts[key];if(own)m.material.color.set(0xffffff);
+   const own=model[key.slice(2)];m.geometry=own??parts[key];if(own||model.legs)m.material.color.set(own?0xffffff:model.legs);
   }else if(key==='f_foot')m.geometry=model.foot??parts.f_foot;
   if(['b_arm','b_fore','f_thigh','f_shin'].includes(key))o.scale=model.width*(o.i>=9?1.04:1);
  }

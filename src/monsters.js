@@ -6,8 +6,8 @@
 // reach: how far from its opponent it plants itself to strike.
 // poise: blows charged less than this do not stop an attack that has begun (.25 for everybody else).
 // tough: how much more its limbs take before they come off.
-// voice: pitch of its grunts. weapon: its own make of the weapon (regalia.js), with the reach of the plain one.
-export const HOSTS=[{id:'border',name:'邊境亡命之徒'},{id:'shadow',name:'暗影軍團'}];
+// voice: pitch of its grunts. weapon: its own make of the weapon (hostgear.js), with the reach of the plain one.
+export const HOSTS=[{id:'border',name:'邊境亡命之徒'},{id:'shadow',name:'暗影軍團'},{id:'pit',name:'焚獄魔族'}];
 export const monsters=[
  {id:'orc',host:'border',voice:1,name:'荒原獸人',title:'練習對手',kind:'axe',health:100,size:.95,force:.82,tempo:1.15,
   tell:'擋下你的刀後，常會從上方反砍。',counter:'換邊虛晃，或在牠架斧時踢開防守。'},
@@ -47,10 +47,26 @@ export const monsters=[
   skin:0x666b58,cloth:0x4a4136,guard:.07,raise:.68,circle:.06,range:1.2,
   moves:[2,0,2,4],hold:.86,rest:1.3,
   tell:'石錘舉過頭頂後會停很久。出手途中挨了輕砍也不會停，只管把錘砸下來。',counter:'別貪刀。用踢擊或蓄滿的重砍才打得斷牠。等錘頭落下往側邊墊步，專砍同一條腿。'},
- {id:'tyrant',host:'shadow',voice:.56,name:'灰燼暴君',title:'最終首領 · 暗影之主',kind:'mace',weapon:'maceEmber',health:236,size:1.09,poise:.6,tough:1.7,force:1.02,tempo:1.16,
+ {id:'tyrant',host:'shadow',voice:.56,name:'灰燼暴君',title:'首領 · 暗影之主',kind:'mace',weapon:'maceEmber',health:236,size:1.09,poise:.6,tough:1.7,force:1.02,tempo:1.16,
   skin:0x17110f,cloth:0x4a1410,guard:.60,raise:.50,circle:.28,range:1.36,chain:2,feint:true,
   moves:[2,0,3,4,1],hold:[.74,.60,1.0],rest:1.35,rage:{at:.5,name:'焚怒',moves:[1,3,2,0,4,2],hold:.52,chain:3},
-  tell:'起手第一擊會在途中換到對角，緊接第二擊。半血後進入焚怒，不再佯攻，改用三連重擊。',counter:'前半場等牠換邊後再格擋。輕砍打不斷牠的攻勢。焚怒時保留精力，第三擊後才有空檔。'}
+  tell:'起手第一擊會在途中換到對角，緊接第二擊。半血後進入焚怒，不再佯攻，改用三連重擊。',counter:'前半場等牠換邊後再格擋。輕砍打不斷牠的攻勢。焚怒時保留精力，第三擊後才有空檔。'},
+ {id:'imp',host:'pit',voice:1.62,name:'赤皮小鬼',title:'焚獄魔族 · 坑口嘍囉',kind:'sword',weapon:'swordImp',health:58,size:.78,reach:.94,force:.62,tempo:.80,
+  skin:0x9a3526,cloth:0x3f2a1f,guard:.12,raise:.62,circle:1.05,range:1.52,chain:2,feint:true,
+  moves:[1,5,3,7],hold:.34,rest:.95,
+  tell:'又小又吵，繞圈亂竄。第一刀常在半路換邊，緊接著補第二刀。',counter:'牠很脆，又不太會擋。看準牠停下的瞬間，一記重砍就能了結。'},
+ {id:'goat',host:'pit',voice:.78,name:'羊首戰酋',title:'焚獄魔族 · 血角氏族',kind:'axe',weapon:'axeCrescent',health:146,size:1.04,force:.86,tempo:1.12,poise:.4,tough:1.3,
+  skin:0x6d4a38,cloth:0x3a2620,guard:.46,raise:.54,circle:.34,range:1.42,chain:2,
+  moves:[2,0,1,4,3,0],hold:[.66,.44],rest:1.25,
+  tell:'新月斧先從上方劈下，再順勢橫掃。第一擊慢，第二擊快。',counter:'擋住上劈後別急著放手，立刻改擋側面。橫掃結束才是空檔。'},
+ {id:'butcher',host:'pit',voice:.58,name:'縫屍屠夫',title:'焚獄魔族 · 剝皮工坊',kind:'axe',weapon:'axeButcher',health:194,size:1.09,stoop:.08,reach:1.14,force:1.0,tempo:1.26,poise:.7,tough:1.8,
+  skin:0xa07a68,cloth:0x4a2a22,guard:.10,raise:.30,circle:.10,range:1.22,
+  moves:[1,3,0,2],hold:.66,rest:1.2,rage:{at:.5,name:'血宴',moves:[1,3,0,4,2],hold:.46,chain:3},
+  tell:'直直走過來就剁，不管你怎麼砍。半血後進入血宴，連剁三刀。',counter:'前半場靠側移打牠的手。血宴時後退墊步，等第三刀剁空再踢。'},
+ {id:'fiend',host:'pit',voice:.44,name:'熔獄魔君',title:'最終首領 · 焚獄之主',kind:'sword',weapon:'swordInfernal',health:258,size:1.15,stoop:.13,reach:1.18,force:.98,tempo:1.14,poise:.6,tough:1.9,
+  skin:0x5a1c16,cloth:0x241413,guard:.52,raise:.56,circle:.24,range:1.46,chain:2,
+  moves:[2,0,8,3,1,4],hold:[.80,.50,.64,1.05],rest:1.3,rage:{at:.5,name:'煉獄',moves:[1,3,8,2,0,4],hold:.46,chain:3},
+  tell:'巨角、骨刺和燒裂的胸口。兩擊一組，快慢交錯，中間夾著直刺。半血後進入煉獄，改為三連擊。',counter:'直刺用側閃，其他招擋完第二擊再還手。煉獄時省下精力，用踢擊打斷第三擊。'}
 ];
 export const weaponNames={axe:'戰斧',sword:'長劍',mace:'鋼錘'};
 /** Nearly beaten, and fighting differently because of it. */

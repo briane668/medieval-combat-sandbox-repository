@@ -1,5 +1,5 @@
 import * as T from 'three';
-// Shared tools for the shapes of the high-fantasy gear (regalia.js) and the creatures of the shadow (shadow.js).
+// Shared tools for the shapes of plate armour (harness.js), the enemy's gear (hostgear.js) and its creatures (shadow.js).
 // Lathes start at the front (+z) and run towards the owner's left (+x).
 const {sin,cos,PI,hypot}=Math;
 /** Length in metres of one unit of y on a part that is stretched along a bone. */

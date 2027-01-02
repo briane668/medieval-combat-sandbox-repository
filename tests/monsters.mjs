@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {buildParts,makeActor,V} from '../src/models.js';
-import {initPhysics} from '../src/physics.js';
+import {initPhysics,WEAPONS} from '../src/physics.js';
 import {monsters,opening,lastStand} from '../src/monsters.js';
 import {Rend} from '../src/rend.js';
 import {THRUST} from '../src/strike.js';
@@ -26,6 +26,7 @@ assert.deepEqual([0,1,2,3].map(i=>opening(of('warorc'),i,false).rest<.5),[true,t
 assert(new Set([0,1,2,3].map(i=>opening(of('wight'),i,false).hold)).size===4);
 assert(opening(of('tyrant'),0,false).feint&&!opening(of('tyrant'),0,true).feint);
 assert(opening(of('outlaw'),0,false).feint&&!opening(of('outlaw'),1,false).feint);
+assert(lastStand({species:of('butcher')},90)&&!lastStand({species:of('butcher')},120)&&lastStand({species:of('fiend')},120));
 assert(!lastStand({species:of('troll')},1)&&!lastStand({},1));
 // A light cut stops an ordinary wind-up that is further on than a flinch, never that of the troll. A full one stops both.
 {
@@ -42,10 +43,17 @@ for(const spec of monsters){
  }
  assert(me.down&&hits.length,spec.name+' can defeat a stationary knight');
  if(spec.id==='revenant')assert.equal(strikes[0],THRUST);
- if(spec.weapon)assert(parts[spec.weapon],spec.weapon+' is forged');
+ if(spec.weapon){
+  // What you see reaches as far as what hits (physics.js), and has room for both hands.
+  const g=parts[spec.weapon];assert(g,spec.weapon+' is forged');g.computeBoundingBox();const b=g.boundingBox;
+  assert(Math.abs(b.max.y-WEAPONS[spec.kind].length)<.16&&b.min.y<-.3&&b.max.z<.25,spec.weapon+' matches the '+spec.kind);
+ }
  if(spec.id==='warorc')assert.deepEqual(strikes.slice(0,3),[1,4,2]);
  if(spec.id==='tyrant')assert.equal(strikes[0],6);
  if(spec.id==='outlaw')assert.equal(strikes[0],5);
+ if(spec.id==='goat')assert.deepEqual(strikes.slice(0,2),[2,0]);
+ if(spec.id==='butcher')assert.equal(strikes[0],1);
+ if(spec.id==='fiend')assert.deepEqual(strikes.slice(0,2),[2,0]);
  if(spec.id==='goblin')assert.deepEqual(strikes.slice(0,2),[0,4]);
  if(spec.id==='knight'){
   const boss=await make();

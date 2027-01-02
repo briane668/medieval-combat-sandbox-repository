@@ -8,7 +8,8 @@ import {pose,SCALE} from './castle/pose.js';
 import {Holes,torn} from './torn.js';
 import {finish} from './surface.js';
 import {suitParts,suitOf} from './suits.js';
-import {regaliaParts} from './regalia.js';
+import {hostParts} from './hostgear.js';
+import {harnessParts} from './harness.js';
 import {giveFace} from './face.js';
 import {BRUTE,makeBrute} from './brute.js';
 const C=(h)=>new T.Color(h);
@@ -20,7 +21,7 @@ const box=(w,h,d,x=0,y=0,z=0)=>new T.BoxGeometry(w,h,d).translate(x,y,z);
 const lathe=(P,n=10)=>new T.LatheGeometry(P.map(([r,y])=>new T.Vector2(r,y)),n);
 const helpers={merge,at,box,lathe,paint,tint:(g,h)=>paint(g,()=>C(h))};
 /** Every held weapon cuts towards local +z; the imported longsword is modelled with its edges on x. */
-export function buildParts(){const P={...figureParts(helpers),...arsenalParts(helpers),...armourParts(helpers),...fleshParts(helpers)};P.f_orc0=giveFace(P.f_orc0);makeBrute(P,merge);P.swordLong.rotateY(Math.PI/2);for(const [k,by] of [['swordLong',.10],['axeBeard',.26],['maceFlange',.22]])forTwoHands(P[k],by);widen(P.cuirass);widen(P.gothic);Object.assign(P,suitParts(helpers,P));Object.assign(P,regaliaParts(helpers,P));return P}
+export function buildParts(){const P={...figureParts(helpers),...arsenalParts(helpers),...armourParts(helpers),...fleshParts(helpers)};P.f_orc0=giveFace(P.f_orc0);makeBrute(P,merge);P.swordLong.rotateY(Math.PI/2);for(const [k,by] of [['swordLong',.10],['axeBeard',.26],['maceFlange',.22]])forTwoHands(P[k],by);widen(P.cuirass);widen(P.gothic);Object.assign(P,suitParts(helpers,P));Object.assign(P,harnessParts(helpers,P));Object.assign(P,hostParts(helpers,P));return P}
 /** The breastplate goes over the cloth at the chest, and under the belt at the waist. */
 function widen(g){const p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),k=1+.13*T.MathUtils.smoothstep(y,.12,.30)+.05*T.MathUtils.smoothstep(y,.70,.82)*(1-T.MathUtils.smoothstep(y,.92,1));p.setX(i,p.getX(i)*k);p.setZ(i,p.getZ(i)*k)}}
 /** Room for the second hand: everything below the first one moves down. */
@@ -42,7 +43,7 @@ function fitted(o,at,q,left){
   const A=at(o.i),m=o.m;
   if(o.place==='hip'){left=at(9).sub(at(10)).normalize();const up=at(1).sub(A).normalize(),d=at(11).add(at(12)).multiplyScalar(.5).sub(A),from=A.clone().addScaledVector(up,.06);/* hangs down more than it follows the thighs */d.addScaledVector(up,-d.length()).multiplyScalar(.5);setBone(m,from,A.addScaledVector(d,o.long),q*o.scale,left);
     // The hem is as wide as the stride, so that no leg comes through.
-    const front=V().crossVectors(left,UP),step=at(11).sub(at(12));const reach=Math.max(...[11,12].map(k=>Math.abs(at(k).sub(A).dot(front))));m.morphTargetInfluences[0]=Math.max(.28,(reach/q+.13)/.185-1);m.morphTargetInfluences[1]=Math.max(.34,(Math.abs(step.dot(left))/2/q+.14)/.235-1);if(o.key==='fauld'){/* iron hardly spreads */m.morphTargetInfluences[0]*=.22;m.morphTargetInfluences[1]*=.7}return}
+    const front=V().crossVectors(left,UP),step=at(11).sub(at(12));const reach=Math.max(...[11,12].map(k=>Math.abs(at(k).sub(A).dot(front))));m.morphTargetInfluences[0]=Math.max(.28,(reach/q+.13)/.185-1);m.morphTargetInfluences[1]=Math.max(.34,(Math.abs(step.dot(left))/2/q+.14)/.235-1);if(o.key==='fauld'||o.key==='hoops'){/* iron hardly spreads */m.morphTargetInfluences[0]*=.22;m.morphTargetInfluences[1]*=.7}return}
   const a=at(o.i-2),b=at(o.i+2),y=b.clone().sub(a).normalize(),out=A.clone().sub(a.add(b).multiplyScalar(.5)),front=V().crossVectors(left,UP);
   const z=out.addScaledVector(o.place==='knee'?front:front.negate(),.02);z.addScaledVector(y,-z.dot(y)).normalize();m.position.copy(A);m.scale.setScalar(q*o.scale);m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V().crossVectors(y,z),y,z));
 }
@@ -88,7 +89,7 @@ export function makeActor(scene,parts,orc=false){
     const mat=stuff[p.kind+(p.color??'')]??=Object.assign(made(p.color??(steel.has(p.kind)?suit.steel:p.kind==='mail'?(suit.mail??0xb9bcba):p.kind==='wool'?suit.cloth:p.kind==='linen'||p.kind==='cross'?0xd9d2bf:0xffffff),p.kind),{side:T.DoubleSide});
     add(p.key,p.i,p.j,mat,!!p.single,p.scale??1,'plate');Object.assign(meshes.at(-1),{place:p.place,long:p.long,hand:p.hand});
    }
-   const has=k=>suit.parts.some(p=>p.key===k);for(const o of meshes.slice(0,plain))o.off=o.key==='f_foot'&&(has('sabaton')||has('bear'))||o.key==='f_head'&&has('veil');return suit;
+   const has=k=>suit.parts.some(p=>p.key===k);for(const o of meshes.slice(0,plain))o.off=o.key==='f_foot'&&(has('sabaton')||has('bear')||has('flutedShoe'));return suit;
   },
   /** half: see Fighter.split. Takes away what belongs to the other half. @returns the parts that one is made of */
   halve(half,spec){

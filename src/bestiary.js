@@ -3,7 +3,7 @@ import {makeActor,applyArm} from './models.js';
 import {Swing} from './control.js';
 import {finish} from './surface.js';
 import {WEAPONS} from './physics.js';
-import {SUITS,armOf} from './suits.js';
+import {SUITS} from './suits.js';
 import {monsters,weaponNames,HOSTS} from './monsters.js';
 const $=id=>document.getElementById(id);
 
@@ -51,10 +51,10 @@ function studio(parts,{foeArm,sky}){
  }
  return {
   creature(spec){group.rotation.y=.38;actors[0].dress(spec);stand(actors[0],spec.kind,spec.raise??.24,foeArm(spec),spec.stoop)},
-  suit(s,kind,turn=true){if(turn)group.rotation.y=.38;actors[1].wear(s.id);stand(actors[1],kind,.1,parts[armOf(s,kind,WEAPONS[kind].key)])}
+  suit(s,kind,turn=true){if(turn)group.rotation.y=.38;actors[1].wear(s.id);stand(actors[1],kind,.1,parts[WEAPONS[kind].key])}
  };
 }
-const SIDES=[['light','光明諸族',s=>s.side==='light'],['dark','暗影陣營',s=>s.side==='dark'],['history','歷史鎧甲',s=>!s.side]];
+const ERAS=[['鎖子甲與過渡時期',s=>s.year<1410],['全身板甲',s=>s.year>=1410]];
 /** outfit: {foeArm, sky, suit(): what the player wears, wear(id)} */
 export function bestiary(parts,outfit,release,select){
  const panel=$('bestiary'),list=$('roster'),wardrobe=$('wardrobe'),tabs=[...panel.querySelectorAll('[data-tab]')];
@@ -62,7 +62,7 @@ export function bestiary(parts,outfit,release,select){
  const view=()=>preview??=studio(parts,outfit);
  // Numbered through, whatever group they stand in.
  list.innerHTML=HOSTS.map(h=>`<h4>${h.name}</h4>`+monsters.map((m,i)=>m.host===h.id?`<button data-species="${m.id}"><small>${String(i+1).padStart(2,'0')}</small>${m.name}</button>`:'').join('')).join('');
- wardrobe.innerHTML=SIDES.map(([id,name,mine])=>`<h4 class="${id}">${name}</h4>`+SUITS.filter(mine).map(s=>`<button data-armour="${s.id}">${s.year?`<small>${s.year}</small>`:''}${s.name}</button>`).join('')).join('');
+ wardrobe.innerHTML=ERAS.map(([name,mine])=>`<h4>${name}</h4>`+SUITS.filter(mine).map(s=>`<button data-armour="${s.id}"><small>${s.year}</small>${s.name}</button>`).join('')).join('');
  $('arms').innerHTML=['sword','axe','mace'].map(k=>`<button data-arm="${k}">${weaponNames[k]}</button>`).join('');
  const creatures=[...list.querySelectorAll('button')],suits=[...wardrobe.querySelectorAll('button')],arms=[...$('arms').children];
  const press=(buttons,on)=>buttons.forEach(b=>b.setAttribute('aria-pressed',String(on(b))));
@@ -78,9 +78,9 @@ export function bestiary(parts,outfit,release,select){
  function fit(s,turn=true){
   chosen=s;
   press(suits,b=>b.dataset.armour===s.id);press(arms,b=>b.dataset.arm===kind);
-  $('monsterName').textContent=s.name;$('monsterTitle').textContent=s.order??'歷史鎧甲';
-  $('vitals').textContent=s.side==='light'?'光明諸族':s.side==='dark'?'暗影陣營':'西元 '+s.year+' 年';
-  $('lore').textContent=s.lore??'取材自真實甲冑的演進，搭配原本的長劍、戰斧與鋼錘。';
+  $('monsterName').textContent=s.name;$('monsterTitle').textContent='歷史鎧甲';
+  $('vitals').textContent='西元 '+s.year+' 年';
+  $('lore').textContent=s.lore;
   const worn=outfit.suit()===s;$('equip').disabled=worn;$('equip').textContent=worn?'已穿在身上':'換上這套';
   view().suit(s,kind,turn);
  }

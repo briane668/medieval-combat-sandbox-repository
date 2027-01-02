@@ -1,9 +1,9 @@
 import * as T from 'three';
 import {skull} from './castle/figure.js';
 import {forge,SPAN,hash} from './forge.js';
-import {EMBER,GHOST} from './regalia.js';
+import {EMBER,GHOST} from './hostgear.js';
 import {smooth} from './brute.js';
-// The host of the shadow: what these creatures wear and how they are shaped. Numbers and tactics are in monsters.js.
+// The host of the shadow and the folk of the burning pit: what these creatures wear and how they are shaped. Numbers and tactics are in monsters.js.
 // All of them keep the human skeleton, so wounds, severed limbs and falls work as for everybody else.
 const {sin,cos,abs,max,min,PI,hypot,exp}=Math,near=(a,s)=>exp(-a*a/(s*s));
 const on=(key,i,kind,o={})=>({key,i,j:i,kind,single:true,...o}),seg=(key,i,j,kind,scale=1,o={})=>({key,i,j,kind,scale,...o}),hip=(key,kind,scale,long,o={})=>({key,i:0,j:0,kind,scale,place:'hip',long,...o}),pair=f=>[0,1].flatMap(f);
@@ -16,11 +16,15 @@ export const SHADOW={
   ...pair(s=>[seg('spaudler',3+s,5+s,'steel',1.04),seg('sleeve',5+s,7+s,'wool',1.04),on('sabaton',13+s,'steel')])]},
  troll:{steel:0x6d675e,parts:[hip('tunic','leather',1.44,.78,{color:0x4b3727}),seg('rfore',6,8,'steel',1.62)]},
  tyrant:{steel:0x33353b,mail:0x45454a,parts:[on('tyrantHelm',2,'black',{scale:1.04}),on('aventail',2,'mail'),seg('thornplate',0,1,'black',1.08),hip('fauld','black',1.14,.66),hip('tabard','wool',1.12,1.20),seg('ragTop',0,1,'wool',1.08,{color:0x1c1112}),hip('ragLow','wool',1.10,1.70,{color:0x1c1112}),
-  ...pair(s=>[seg('tasset',9+s,11+s,'black',1.26),seg('thornShoulder',3+s,5+s,'black',1.16),seg('rarm',3+s,5+s,'black',1.24),seg('rfore',5+s,7+s,'black',1.14),on('thornElbow',5+s,'black',{place:'elbow',scale:1.1}),seg('gthigh',9+s,11+s,'black',1.22),seg('rshin',11+s,13+s,'black',1.28),on('thornKnee',11+s,'black',{place:'knee',scale:1.16}),seg('gauntlet',5+s,7+s,'black',1.10),on(s?'knucklesR':'knucklesL',7+s,'black',{hand:true}),on('sabaton',13+s,'black')])]}
+  ...pair(s=>[seg('tasset',9+s,11+s,'black',1.26),seg('thornShoulder',3+s,5+s,'black',1.16),seg('rarm',3+s,5+s,'black',1.24),seg('rfore',5+s,7+s,'black',1.14),on('thornElbow',5+s,'black',{place:'elbow',scale:1.1}),seg('gthigh',9+s,11+s,'black',1.22),seg('rshin',11+s,13+s,'black',1.28),on('thornKnee',11+s,'black',{place:'knee',scale:1.16}),seg('gauntlet',5+s,7+s,'black',1.10),on(s?'knucklesR':'knucklesL',7+s,'black',{hand:true}),on('sabaton',13+s,'black')])]},
+ imp:{steel:0x6b5a48,parts:[hip('tunic','leather',.96,.46,{color:0x4a3020}),seg('warShoulder',3,5,'steel',.86),...pair(s=>[seg('wrapBracer',5+s,7+s,'leather',.96)])]},
+ goat:{steel:0x6a5f50,parts:[hip('tunic','leather',1.10,.74,{color:0x4a2b20}),hip('tabard','wool',1.02,.96),seg('warShoulder',3,5,'steel',1.10),seg('rfore',5,7,'steel',1.22),seg('wrapBracer',6,8,'leather',1.20)]},
+ butcher:{steel:0x6d675e,parts:[hip('tunic','leather',1.40,.98,{color:0x6b4634}),seg('rfore',5,7,'steel',1.56),seg('wrapBracer',6,8,'leather',1.52)]},
+ fiend:{steel:0x3a3335,parts:[hip('tunic','leather',1.24,.84,{color:0x24150f}),hip('ragLow','wool',1.12,1.30,{color:0x1f0f0d}),seg('tasset',9,11,'black',1.36),seg('tasset',10,12,'black',1.36),seg('wrapBracer',5,7,'leather',1.36),seg('wrapBracer',6,8,'leather',1.36)]}
 };
 /** @returns {head, body, width, and what else differs from the orc: arm, fore, foot} */
 export function sculptShadow(spec,P,H){
- const {merge,at,tint,box,paint,lathe}=H,{ball,spike,tube,facet,fur,slab}=forge(H),sides=f=>[-1,1].flatMap(f),glow=(g,c)=>paint(g,()=>c);
+ const {merge,at,tint,box,paint,lathe}=H,{ball,spike,tube,facet,fur,slab,press}=forge(H),sides=f=>[-1,1].flatMap(f),glow=(g,c)=>paint(g,()=>c);
  const C=(h,k=1)=>new T.Color(h).multiplyScalar(k),{id}=spec;
  const mottled=(g,c,deep=.2)=>paint(g,(x,y,z)=>C(c,1-deep+deep*sin(71*x+33*y+57*z)*cos(83*y-24*z)));
  /** Recolour something that already has light and shade in its vertex colours. Eyes stay. */
@@ -29,6 +33,8 @@ export function sculptShadow(spec,P,H){
  const baldric=(r,tilt=1)=>Array.from({length:27},(_,i)=>{const t=i/26,x=(t-.5)*r*1.48*tilt;return tint(at(box(.048,.054,.018),x,.12+.83*t,r*(.88-.22*(2*t-1)**2),0,x/r,-.33*tilt),i===14?0x77746b:0x3d281b)});
  const belt=(w,c=0x34231b)=>[tint(lathe([[w,.0],[w+.004,.06],[w,.122]],26).scale(1,1,.88),c),tint(box(.074,.110,.022,0,.062,w*.88),0x77746b),tint(box(.046,.066,.026,0,.062,w*.88),0x241710)];
  const shrunken=(x,y,z,k=1)=>[ball(.040*k,x,y,z,0xb3a47e,.92,1.05/SPAN.torso,1),tint(box(.040*k,.030*k/SPAN.torso,.036*k,x,y-.080*k,z+.010*k),0x9a8b67),...sides(s=>[ball(.0125*k,x+s*.016*k,y,z+.034*k,DARK,1,1/SPAN.torso,.7,8)])];
+ /** Limbs under a coat of hair. */
+ const hairy=(g,n,len,L,lo,c,hair)=>merge([mottled(g,c,.16),...Array.from({length:n},(_,i)=>{const a=i*2.399,y=lo+(.92-lo)*(i/n),r=.050-.010*y;return spike([sin(a)*r,y,cos(a)*r],[sin(a)*.5,1,cos(a)*.5],len*(.7+.6*hash(i)),.015,hair[i%hair.length],L,4)})]);
  if(id==='warorc'){
   // The orc's own face, darker, so that it still roars under the jaw iron.
   const head=stain(P.f_orc0,.66,.50,.52);
@@ -70,7 +76,7 @@ export function sculptShadow(spec,P,H){
   {const k=P.f_torso_b.attributes.color,c=chest.attributes.color;for(let i=0;i<c.count;i++){const q=k.getX(i);c.setXYZ(i,c.getX(i)*q,c.getY(i)*q,c.getZ(i)*q)}}
   const body=merge([chest,...pelt,...baldric(.222),...belt(.205),...Array.from({length:9},(_,i)=>{const a=(i-4)*.17;return spike([sin(a)*.150,.80-.10*cos(a),.140*cos(a)+.030],[sin(a)*.3,-1,.15],.060,.011,i%3?BONE:0x8b7d5c,T1,5)}),
    tube([[0,.02,-.11],[.03,-.10,-.19],[.06,-.34*.9,-.24],[.02,-.62*.9,-.25],[-.04,-.80*.9,-.30]].map(([x,y,z])=>[x,y*T1,z]),[.030,.044,.052,.040,.004],(x,y,z)=>C(0x453e38,.8+.3*hash(Math.round(y*90)+Math.round(x*40))),10,22,T1)]);
-  const shaggy=(g,n,len,L,lo=.05)=>merge([mottled(g,0x574e46,.16),...Array.from({length:n},(_,i)=>{const a=i*2.399,y=lo+(.92-lo)*(i/n),r=.050-.010*y;return spike([sin(a)*r,y,cos(a)*r],[sin(a)*.5,1,cos(a)*.5],len*(.7+.6*hash(i)),.015,FUR[i%4],L,4)})]);
+  const shaggy=(g,n,len,L,lo=.05)=>hairy(g,n,len,L,lo,0x574e46,FUR);
   return {head,body,width:1.10,arm:shaggy(P.f_arm_b,54,.070,SPAN.arm),fore:shaggy(P.f_fore_b,34,.060,SPAN.arm),thigh:shaggy(P.f_thigh.clone(),44,.075,SPAN.leg,.3),shin:shaggy(P.f_fore_b.clone().scale(1.30,1,1.30),70,.072,SPAN.leg),foot:skinned(P.f_claw,0x3c352f),white:true};
  }
  if(id==='wight'){
@@ -102,6 +108,81 @@ export function sculptShadow(spec,P,H){
    tint(at(new T.TorusGeometry(.150,.022,8,26).scale(1,1,1.5),0,1.0,.012,PI/2+.16),0x5d5750)]);
   const heavyFore=(()=>{const g=P.f_fore_b.clone(),q=g.attributes.position;for(let i=0;i<q.count;i++){const y=q.getY(i),k=1+.34*T.MathUtils.smoothstep(y,.1,.75);q.setX(i,q.getX(i)*k);q.setZ(i,q.getZ(i)*k)}smooth(g);return merge([g,...Array.from({length:7},(_,i)=>paint(facet(at(new T.IcosahedronGeometry(.016+.010*hash(i),0).scale(1,1/SPAN.arm*.6,1),sin(2.4*i)*.045,.15+.09*i,cos(2.4*i)*.045)),()=>new T.Color(.9,.9,.9)))])})();
   return {head,body,width:1.36,fore:heavyFore,foot:skinned(P.f_claw.clone().scale(1.35,1.15,1.25),SKIN),fist:1.38};
+ }
+ const shaded=(g,c,w=1,d=w)=>{const q=skinned(g,c).scale(w,1,d);return q};
+ const gut=(c,w,d,out)=>{const g=skinned(P.f_torso_b,c).scale(w,1,d),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=near(y-.26,.21)*max(0,z/.17);p.setXYZ(i,x*(1+.08*k),y,z+k*out)}return smooth(g)};
+ /** Teeth along a curve: both(i) -> [x, y, z, up]. */
+ const fangs=(n,f,l,r)=>Array.from({length:n},(_,i)=>{const [x,y,z,up]=f(i);return spike([x,y,z],[0,up,.12],l*(.7+.6*hash(i*3+1)),r,i%4?BONE:0x8b7c58,1,5)});
+ if(id==='imp'){
+  const SK=spec.skin,tone=(x,y,z)=>[.84+.20*sin(x*80+y*40)*sin(z*70-y*30),SK];
+  const face=skull(46,36,[.132,.124,.122,.018],[[.052,.030,.104,-.022,.026],[.050,.066,.094,.018,.022],[.084,-.010,.082,.018,.028],[0,.006,.122,.016,.016],[0,-.060,.104,-.010,.030],[.040,-.060,.098,-.010,.026],[0,-.100,.084,.022,.030]],y=>[y<0?1-.24*y*y:1,1],tone);
+  const grin=t=>{const x=(t-.5)*.150;return [x,-.058+2.6*x*x,.122-2.4*x*x]};
+  const head=merge([tint(lathe([[.070,-.24],[.050,-.14],[.056,-.07]],16),SK),face,...Array.from({length:13},(_,i)=>{const [x,y,z]=grin(i/12);return ball(.0165,x,y,z-.008,0x1a0403,1,.9,.6,8)}),
+   ...fangs(12,i=>{const [x,y,z]=grin((i+.5)/12);return [x,y+.012,z+.002,-1]},.024,.0060),...fangs(11,i=>{const [x,y,z]=grin((i+1)/12);return [x,y-.013,z+.002,1]},.021,.0055),
+   ...sides(s=>[glow(at(new T.SphereGeometry(1,12,8).scale(.0200,.0155,.010),0,0,0,0,s*.4,s*.35).translate(s*.050,.032,.104),new T.Color(3.1,2.1,.25)),ball(.0060,s*.050,.031,.1145,DARK,.7,1.6,.6,8),
+    tint(at(new T.ConeGeometry(.036,.190,9).scale(1,1,.36),0,.085,0,-.35,0,-s*1.15).translate(s*.118,.028,-.010),0x8a2c20),
+    tube([[s*.062,.110,.045],[s*.088,.165,.050],[s*.082,.205,.074]],[.020,.014,.001],0x5a4a38,9,12)]),
+   ...Array.from({length:12},(_,i)=>spike([(hash(i)-.5)*.05,.142-.006*i,.03-.014*i],[(hash(i+4)-.5)*.8,.9,-.9],.085,.010,i%2?0x1b1210:0x35201a,1,4))]);
+  const body=merge([shaded(P.f_torso_b,SK,.86),...belt(.158),...shrunken(.085,-.06,.140,.62),...baldric(.166),
+   ...Array.from({length:9},(_,i)=>{const a=(i-4)*.20;return spike([sin(a)*.118,.86-.06*cos(a),.100*cos(a)+.018],[sin(a)*.3,-1,.15],.050,.009,i%2?BONE:0x8b7d5c,SPAN.torso,5)}),
+   tube([[0,.03,-.09],[.02,-.10,-.17],[.07,-.17,-.25],[.13,-.10,-.30],[.14,0,-.31]],[.019,.014,.011,.009,.006],SK,8,22,SPAN.torso),spike([.14,.01,-.31],[0,1,0],.060,.021,0x4a1a14,SPAN.torso,4)]);
+  return {head,body,width:.88,foot:shaded(P.f_claw,SK,.95),legs:SK};
+ }
+ if(id==='goat'){
+  const HAIR=[0x5b3a29,0x3f281d,0x6f4b35,0x2d1d16],SK=spec.skin,coat=(x,y,z)=>C(z>.09&&y<-.04?0x8d6f58:0x67473a,.82+.24*sin(x*110+y*55)*cos(z*80+y*60));
+  const crown=skull(40,30,[.092,.108,.104,.018],[[.046,.040,.082,.016,.024],[0,.062,.084,.014,.036],[.062,-.020,.060,.008,.030]],y=>[y<0?1-.20*y*y:1,1],(x,y)=>[1,0x67473a]);
+  const nose=tube([[0,.024,.050],[0,.008,.112],[0,-.030,.168],[0,-.056,.194]],[.066,.052,.041,.033],coat,18,18).scale(.92,1,1),jaw=tube([[0,-.050,.030],[0,-.082,.090],[0,-.104,.142],[0,-.106,.168]],[.044,.036,.028,.014],coat,14,14);
+  const ramHorn=s=>{const N=26,pts=Array.from({length:N},(_,i)=>{const t=i/(N-1),a=-.5+t*5.0,r=.095-.050*t;return [s*(.070+.018*i/5+.085*t),.070+.005-sin(a+2.0)*-r*.9,-.030-cos(a+2.0)*r]});return tube(pts,[.036,.034,.029,.022,.013,.002],(x,y,z)=>C(0x8a7757,.55+.42*abs(sin((x+y*1.7+z*1.3)*95))),12,70)};
+  const head=merge([tint(lathe([[.090,-.24],[.076,-.15],[.074,-.06]],16),0x5a3d30),crown,nose,jaw,...sides(s=>[ramHorn(s),glow(at(new T.SphereGeometry(1,12,8).scale(.0140,.0095,.008),0,0,0,0,s*.6,0).translate(s*.054,.036,.098),new T.Color(3.0,1.7,.15)),tint(at(box(.015,.0042,.005),0,0,0,0,s*.6,0).translate(s*.0575,.036,.1055),DARK),
+    ball(1,s*.056,.058,.088,0x3a251b,.026,.011,.018),ball(.0075,s*.016,-.046,.222,DARK,1,1.2,.7,8),
+    tint(at(new T.ConeGeometry(.026,.130,8).scale(1,1,.40),0,.06,0,0,0,-s*1.85).translate(s*.095,.018,-.005),0x5b3a29)]),
+   ...fangs(7,i=>[(i-3)*.0085,-.090,.170-.001*(i-3)**2,1],.016,.0045),tint(at(new T.SphereGeometry(1,12,8).scale(.030,.012,.055),0,-.074,.130,.35),0x2d0807),
+   ...Array.from({length:26},(_,i)=>spike([(hash(i)-.5)*.060,-.108-.006*hash(i+3),.150-.085*hash(i+7)],[(hash(i+2)-.5)*.4,-1,.15],.105+.05*hash(i+9),.011,HAIR[i%4],1,4)),
+   ...Array.from({length:44},(_,i)=>{const a=PI+(i/43-.5)*3.6,row=i%3;return spike([sin(a)*(.088+.014*row),.055-.065*row,cos(a)*(.090+.014*row)],[sin(a)*.6,-1,cos(a)*.5],.095,.019,HAIR[i%4],1,4)})]);
+  const body=merge([shaded(P.f_torso_b,SK,1.12),...belt(.212),...baldric(.222),...[-.12,.12].flatMap(x=>shrunken(x,-.09,.190,.95)),
+   // Painted in blood, as their shamans do.
+   ...[[-.055,.70,.5],[.055,.70,-.5],[0,.58,0]].map(([x,y,r])=>tint(at(box(.014,.17,.006),0,0,0,0,0,r).translate(x,y,.172-.25*x*x*10),0x6d1410)),
+   ...Array.from({length:120},(_,i)=>{const a=PI+(hash(i)-.5)*4.2,y=.70+.30*hash(i+60);return spike([sin(a)*.205*(y>.93?.82:1),y,cos(a)*.142],[sin(a)*.55,-1,cos(a)*.55],.105+.05*hash(i+6),.024,HAIR[i%4],SPAN.torso,4)})]);
+  const hoof=merge([...sides(s=>[tint(at(new T.ConeGeometry(.036,.125,10).scale(.80,1,1),0,0,0,PI/2).translate(s*.024,-.022,.066),0x1b1512),ball(1,s*.022,-.014,.010,0x1b1512,.030,.033,.044)]),...Array.from({length:16},(_,i)=>{const a=i*.4;return spike([sin(a)*.040,.050,cos(a)*.040],[sin(a)*.5,-1,cos(a)*.5],.085,.016,HAIR[i%4],1,4)})]);
+  return {head,body,width:1.12,thigh:hairy(P.f_thigh.clone(),54,.080,SPAN.leg,.05,0x54392c,HAIR),shin:hairy(P.f_fore_b.clone().scale(1.26,1,1.26),80,.078,SPAN.leg,.05,0x54392c,HAIR),foot:hoof};
+ }
+ if(id==='butcher'){
+  const SK=spec.skin,stitch=(a,b,n,lift,tall=1)=>Array.from({length:n},(_,i)=>{const t=(i+.5)/n,p=a.map((v,k)=>v+(b[k]-v)*t),r=Math.atan2(-(b[0]-a[0]),b[1]-a[1]);return tint(at(box(.026,.0042/tall,.006),0,0,0,0,0,r).translate(p[0],p[1],p[2]+lift),0x1b100c)});
+  // A mask sewn from several faces, and a mouth that does not fit it.
+  const patch=(x,y,z,a)=>{const k=sin(x*21+1.1)+sin(y*26+x*9)>.35;return [.84+.16*sin(x*60+y*33)*sin(z*44),k?0xb08c78:y>.045?0x8c6a58:SK]};
+  const face=skull(46,38,[.112,.128,.114,.006],[[.044,.018,.100,-.020,.024],[.046,.050,.092,.014,.026],[0,-.004,.116,.018,.018],[.080,-.060,.050,.026,.040],[0,-.104,.078,.032,.042],[.046,-.100,.070,.026,.040]],y=>[y<0?1+.16*-y:1,1],patch);
+  const head=merge([tint(lathe([[.172,-.245],[.146,-.17],[.118,-.08]],18),SK),face,
+   ...sides(s=>[ball(1,s*.045,.015,.088,0x120606,.027,.021,.014),glow(at(new T.SphereGeometry(.0085,10,8),s*.045,.014,.101),s>0?new T.Color(2.6,2.3,1.5):new T.Color(2.8,.5,.15)),spike([s*.062,-.083,.108],[s*.35,1,.15],.058,.0120,BONE,1,7)]),
+   tint(at(new T.SphereGeometry(1,16,8).scale(.066,.015,.030),0,-.072,.098),0x1e0504),...fangs(9,i=>[(i-4)*.0135,-.082+.0006*(i-4)**2,.122-.0010*(i-4)**2,1],.024,.0066),...fangs(8,i=>[(i-3.5)*.0135,-.061,.123-.0010*(i-3.5)**2,-1],.020,.0060),
+   ...stitch([-.075,.085,.072],[-.004,-.020,.126],8,.008),...stitch([.020,.118,.058],[.090,.030,.062],6,.010),...stitch([.080,-.010,.076],[.058,-.110,.084],6,.012),
+   tint(at(new T.TorusGeometry(.020,.0042,6,16),0,-.040,.136,.25),0x77746b),
+   ...[-1,0,1].map(i=>tint(at(new T.CylinderGeometry(.006,.006,.060,7),.045*i,.128-.012*i*i,.020,.25,0,-.35*i),0x6d6a62))]);
+  const flesh=gut(SK,1.30,1.36,.062),bib=(()=>{const g=new T.PlaneGeometry(.30,.72,14,16),p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);p.setXYZ(i,p.getX(i)*(1-.35*T.MathUtils.smoothstep(y,0,.36)),y+.42,0)}return press(paint(g,(x,y)=>sin(x*31+y*13)*sin(y*19-x*11)>.28?C(0x4a0d0a):C(0x7a5a46,.85+.2*sin(x*90))),flesh,.007)})();
+  const hook=(x,y,z)=>[tint(at(new T.CylinderGeometry(.0035,.0035,.16,6),x,y+.15,z),0x6d675e),tube([[x,y,z],[x,y-.05,z+.006],[x+.022,y-.075,z+.008],[x+.040,y-.050,z+.008],[x+.038,y-.02,z+.008]],[.0065,.0065,.005,.001],0x8b867d,7,16)];
+  const body=merge([flesh,bib,...belt(.262,0x2b1a12),...hook(-.155,-.02,.205),...hook(.165,-.02,.195),...sides(s=>[tube([[s*.085,.76,.190],[s*.13,.92,.150],[s*.11,1.02,.020],[s*.05,.90,-.170]],[.012,.012,.012],0x2b1a12,7,20)]),
+   ...stitch([-.19,.58,.120],[-.12,.20,.235],9,.006,SPAN.torso),...stitch([.20,.66,.085],[.17,.30,.190],8,.006,SPAN.torso),tint(at(new T.TorusGeometry(.150,.020,8,26).scale(1,1,1.5),0,1.0,.012,PI/2+.16),0x4a3a30)]);
+  return {head,body,width:1.32,fist:1.30,legs:0x3a2a22};
+ }
+ if(id==='fiend'){
+  const SK=spec.skin,HIDE=(x,y,z)=>{const k=sin(x*38+y*17)*sin(z*41-y*23);return [.78+.30*k,k>.55?0x2a0e0c:SK]},LAVA=new T.Color(3.3,.62,.05);
+  const face=skull(50,40,[.108,.126,.114,.008],[[.046,.016,.102,-.026,.024],[.044,.050,.098,.030,.022],[0,.040,.112,.016,.020],[.078,-.012,.072,.024,.026],[0,-.010,.116,.018,.016],[0,-.062,.104,-.012,.030],[0,-.112,.080,.036,.032],[.050,-.100,.070,.030,.034]],y=>[y<0?1-.04*y*y:1,1],HIDE);
+  const horn=s=>tube([[s*.062,.082,.030],[s*.135,.120,.010],[s*.205,.170,-.005],[s*.235,.255,.020],[s*.205,.335,.070],[s*.150,.375,.115]],[.040,.037,.031,.024,.014,.001],(x,y)=>C(0x3a2c26,.55+.5*abs(sin(y*120+abs(x)*60))).lerp(C(0xa08a68),T.MathUtils.smoothstep(y,.24,.37)),12,52);
+  const head=merge([tint(lathe([[.112,-.245],[.106,-.17],[.096,-.08]],18),SK),face,...sides(s=>[horn(s),tube([[s*.078,-.060,.050],[s*.122,-.082,.066],[s*.140,-.060,.105]],[.018,.012,.001],0x8a7757,8,14),spike([s*.100,.030,-.005],[s,.35,-.5],.100,.018,0x6a5644,1,7),
+    glow(at(new T.SphereGeometry(1,12,8).scale(.0190,.0085,.009),0,0,0,0,s*.4,s*.42).translate(s*.046,.018,.101),new T.Color(3.6,1.5,.10)),ball(.0070,s*.016,-.030,.131,DARK,1,1,.8,8),
+    ...fangs(1,()=>[s*.038,-.056,.117,-1],.052,.0085)]),
+   glow(at(new T.SphereGeometry(1,16,8).scale(.056,.0120,.028),0,-.069,.096),LAVA),...fangs(9,i=>[(i-4)*.0118,-.057,.121-.0009*(i-4)**2,-1],.022,.0056),...fangs(8,i=>[(i-3.5)*.0122,-.082,.119-.0009*(i-3.5)**2,1],.022,.0056),
+   ...Array.from({length:5},(_,i)=>spike([0,.134-.018*i,.030-.038*i],[0,1,-.35-.3*i],.060,.013,0x5a4636,1,6)),...[-2,-1,0,1,2].map(i=>spike([i*.022,-.128+.003*i*i,.088-.004*i*i],[i*.12,-1,.35],.055,.011,0x6a5644,1,6))]);
+  const flesh=(()=>{const g=paint(P.f_torso_b.clone().scale(1.24,1,1.24),(x,y,z)=>{const [k,c]=HIDE(x,y*.5,z);return C(c,k)}),o=P.f_torso_b.attributes.color,c=g.attributes.color;for(let i=0;i<c.count;i++){const q=o.getX(i);c.setXYZ(i,c.getX(i)*q,c.getY(i)*q,c.getZ(i)*q)}return g})();
+  // The hide has burst; what is under it still burns.
+  const crack=pts=>{const g=tube(pts.map(([x,y])=>[x,y*SPAN.torso,0]),[.0015,.0055,.0045,.001],0xffffff,6,pts.length*6,SPAN.torso).scale(1,1,.6);return glow(press(g,flesh,0),LAVA)};
+  const cracks=[[[0,.88],[.014,.76],[-.010,.66],[.010,.54],[-.006,.40],[.008,.26]],...sides(s=>[[[s*.010,.72],[s*.050,.76],[s*.085,.72],[s*.130,.78]],[[s*.008,.58],[s*.045,.55],[s*.080,.60],[s*.120,.55]],[[s*.008,.42],[s*.040,.38],[s*.075,.42],[s*.105,.36]]])].map(crack);
+  const body=merge([flesh,...cracks,...belt(.232,0x1c1210),...shrunken(0,.045,.215,.85),
+   ...Array.from({length:7},(_,i)=>spike([0,.97-.13*i,-.150-.012*sin(i)],[0,.55,-1],.185-.016*i,.026,i%2?0x8a7757:0x6a5644,SPAN.torso,7)),
+   ...sides(s=>[0,1,2].map(i=>spike([s*(.150+.050*i),.985-.050*i,-.035],[s*(.35+.35*i),1,-.25],.190-.040*i,.030-.004*i,i%2?0x8a7757:0x6a5644,SPAN.torso,7))).flat(),
+   tube([[0,.04,-.13],[.02,-.18,-.24],[.05,-.44,-.34],[.10,-.60,-.46],[.14,-.58,-.60],[.13,-.46,-.68]],[.062,.050,.038,.028,.018,.010],(x,y,z)=>C(...HIDE(x,y,z).reverse()),12,40,SPAN.torso),...[0,1,2].map(i=>spike([.02+.04*i,-.14-.17*i,-.265-.085*i],[0,.7,-1],.085-.014*i,.016,0x6a5644,SPAN.torso,6))]);
+  const limb=(g,w)=>paint(g.clone().scale(w,1,w),(x,y,z)=>{const [k,c]=HIDE(x*1.4,y*.4,z*1.4);return C(c,k*.95)});
+  const spurred=(g,w,L)=>merge([limb(g,w),...[0,1,2].map(i=>spike([0,.20+.24*i,-.046*w],[0,-.6,-1],.085-.014*i,.015,0x6a5644,L,6))]);
+  return {head,body,width:1.24,arm:limb(P.f_arm_b,1.05),fore:spurred(P.f_fore_b,1.12,SPAN.arm),thigh:limb(P.f_thigh,1.04),shin:spurred(P.f_fore_b,1.34,SPAN.leg),foot:shaded(P.f_claw.clone().scale(1.20,1.1,1.22),SK),white:true,fist:1.22,hand:0x3a1512};
  }
  // The tyrant is all iron; what burns inside shows through the slits.
  return {head:merge([tint(at(new T.SphereGeometry(1,20,14).scale(.10,.12,.10),0,-.01,-.01),0x0b0808),...sides(s=>[glow(at(box(.064,.0125,.012),0,0,0,0,s*.42,s*.24).translate(s*.048,.021,.176),EMBER)])]),width:1.08,bare:0x17110f,hand:0x1a1414,
