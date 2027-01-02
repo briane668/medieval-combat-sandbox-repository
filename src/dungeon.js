@@ -14,6 +14,11 @@ function leaf(M,lock){
  if(lock)list.push(M.tint(M.box(.17,.24,.09,.50,.86,0),0x7d6434),...[-1,1].map(s=>M.tint(M.box(.05,.07,.012,.50,.85,s*.05),0x0c0a08)),M.tint(new T.TorusGeometry(.055,.014,6,14,PI).translate(.50,.98,0),0x8a826f));
  return M.merge(list);
 }
+/** Rock that burns: dark crusts that drift, and the glow between them. */
+const LAVA=1.5,molten=clock=>{const m=new T.MeshBasicMaterial({vertexColors:true});m.onBeforeCompile=s=>{s.uniforms.uNow=clock;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vPool;').replace('#include <begin_vertex>','#include <begin_vertex>\nvPool=position.xz;');
+ s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+varying vec2 vPool;uniform float uNow;float lh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float ln(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lh(i),lh(i+vec2(1,0)),f.x),mix(lh(i+vec2(0,1)),lh(i+vec2(1,1)),f.x),f.y);}`).replace('#include <color_fragment>',`float t=uNow*.07;vec2 q=vPool*1.1+vec2(ln(vPool*.7+t),ln(vPool*.7-t+9.))*1.6;float crust=ln(q+t)*.6+ln(q*2.7-t*1.4)*.4,crack=1.-smoothstep(.0,.14,abs(crust-.47));
+diffuseColor.rgb=mix(vec3(.050,.014,.008),vec3(.55,.075,.010),smoothstep(.42,.70,crust))+vec3(1.,.34,.05)*crack*(.75+.25*sin(uNow*1.3+crust*20.));`)};m.customProgramCacheKey=()=>'molten';return m};
 /** @returns {group, spec, step(dt, at)}: at is where the player stands; the lamps and the gates follow. */
 export function raiseDungeon(maze,clock={value:0},paint=null){
  const M=masonry(helpers),group=new T.Group,lots=new Map,fire=[],lights=[],movers=[],r=dice(91),centre={value:new T.Vector2};group.name='dungeon';
@@ -25,8 +30,8 @@ export function raiseDungeon(maze,clock={value:0},paint=null){
  for(let q=0;q<maze.H;q++)for(let c=0;c<maze.W;c++){
   const x=maze.X(c),z=maze.Z(q),k=maze.at(c,q);
   if(k==='_'||k==='='){ // nothing below: the sides go down into the dark
-   put(c,q,'dark',M.tint(new T.PlaneGeometry(CELL,CELL).rotateX(-PI/2).translate(x,-DEPTH,z),0x020202));
-   DIRS.forEach(([a,b],i)=>{if('_='.includes(maze.at(c+a,q+b)))return;const g=new T.PlaneGeometry(CELL,DEPTH,4,8).translate(0,-DEPTH/2,0).rotateY(i*PI/2+PI).translate(x+a*CELL/2,0,z+b*CELL/2);put(c,q,'stone',M.paint(g,(X,y,Z)=>C(0x6d675e,(.72+.3*sin(X*5+y*9)*sin(Z*6+y*4))*max(.03,1+y/1.9)**1.6)));
+   const hot=maze.lava;put(c,q,hot?'lava':'dark',M.tint(new T.PlaneGeometry(CELL,CELL).rotateX(-PI/2).translate(x,hot?-LAVA:-DEPTH,z),hot?0xffffff:0x020202));if(hot&&c%4===1&&q%4===1)lights.push({at:[x,-.5,z],k:11,c:0xff5a1c});
+   DIRS.forEach(([a,b],i)=>{if('_='.includes(maze.at(c+a,q+b)))return;const g=new T.PlaneGeometry(CELL,DEPTH,4,8).translate(0,-DEPTH/2,0).rotateY(i*PI/2+PI).translate(x+a*CELL/2,0,z+b*CELL/2);put(c,q,'stone',M.paint(g,(X,y,Z)=>hot?C(0x8a4426,.30+.9*max(0,-y/LAVA)**2):C(0x6d675e,(.72+.3*sin(X*5+y*9)*sin(Z*6+y*4))*max(.03,1+y/1.9)**1.6)));
     if(!maze.wall(c+a,q+b))for(let n=0;n<3;n++)put(c,q,'stone',M.aged(M.box(CELL/3-.02,.16,.20,(n-1)*CELL/3,-.072+.012*((c+q+n)%3),.09,0),0x837d73,{moss:0}).rotateY(i*PI/2).translate(x+a*CELL/2,0,z+b*CELL/2))});
    if(k==='='){const ew=!maze.wall(c-1,q)&&maze.at(c-1,q)!=='_'||!maze.wall(c+1,q)&&maze.at(c+1,q)!=='_',turn=g=>g.rotateY(ew?0:PI/2).translate(x,0,z);for(let n=0;n<6;n++)put(c,q,'timber',turn(M.tint(M.box(CELL/6-.018,.06,CELL*.94+r(-.10,.06),(n+.5)*CELL/6-CELL/2,-.032+r(-.006,.006),r(-.03,.03)),[0x5a4430,0x4b3826,0x655039][n%3])));for(const s of [-.5,.5])put(c,q,'bark',turn(M.tint(M.box(CELL+.1,.14,.12,0,-.13,s),0x37291c)))}
    continue;
@@ -87,8 +92,8 @@ export function raiseDungeon(maze,clock={value:0},paint=null){
   const frame=new T.Group;frame.position.set(d.x,0,d.z);frame.rotation.y=d.ns?0:PI/2;const pair=[1,-1].map((s,i)=>{const m=solid(leaves[d.lock&&i?1:0],'rusty');m.position.x=-s*.58;m.userData.s=s;frame.add(m);return m});group.add(frame);
   movers.push(()=>{const k=d.open*d.open*(3-2*d.open);for(const m of pair){const s=m.userData.s;m.rotation.y=(s<0?PI:0)+s*d.swing*1.5*k}});
  }
- const wax=new T.MeshStandardMaterial({vertexColors:true,roughness:.6,emissive:0x2a1206}),dark=new T.MeshBasicMaterial({vertexColors:true});
- for(const [k,parts] of lots){const kind=k.split(',')[2],g=M.merge(parts);g.computeBoundingSphere();if(kind==='wax'||kind==='dark'){const m=new T.Mesh(g,kind==='wax'?wax:dark);m.receiveShadow=kind==='wax';m.castShadow=kind==='dark';group.add(m)}else group.add(solid(g,kind))}
+ const wax=new T.MeshStandardMaterial({vertexColors:true,roughness:.6,emissive:0x2a1206}),dark=new T.MeshBasicMaterial({vertexColors:true}),lava=maze.lava&&molten(clock);
+ for(const [k,parts] of lots){const kind=k.split(',')[2],g=M.merge(parts);g.computeBoundingSphere();if(kind==='wax'||kind==='dark'||kind==='lava'){const m=new T.Mesh(g,{wax,dark,lava}[kind]);m.receiveShadow=kind==='wax';m.castShadow=kind==='dark';group.add(m)}else group.add(solid(g,kind))}
  group.traverse(o=>{if(o===group||o.isGroup||o.parent!==group)return;o.matrixAutoUpdate=false;o.updateMatrix()});
  group.add(flames(fire,clock),weather('dust',170,clock,centre));
  // Only three lamps are ever lit, those next to the player. One goes out before it is lit somewhere else.

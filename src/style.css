@@ -264,3 +264,9 @@ body:not(.quest) :is(#pack,#touch-pack){display:none}
 @media (pointer:coarse) and (hover:none){.how .by-mouse{display:none}.how .by-touch{display:inline}#sellbox{display:none}#inventory{padding:12px}#inventory .buttons button{min-height:38px}#feed{top:30%;right:10px;font-size:13px}}
 @media (max-width:760px) and (orientation:portrait){#inventory{--c:min(8.2vw,46px)}#inventory[open]{flex-direction:column;gap:14px;align-items:center}#doll{width:calc(var(--c)*10 + 8px)}}
 @media (max-height:520px) and (orientation:landscape){#inventory{--c:min(7.6vh,3.9vw);padding:10px 14px}#inventory h2{margin-bottom:6px;font-size:16px}#inventory[open]{gap:16px}#sheet{font-size:11px;margin-top:6px}#sheet div{padding:1px 0}#packNote{margin:6px 4px 0;font-size:12px}#doll{gap:4px}}
+
+#mini{display:none;position:absolute;right:0;top:calc(100% + 10px);width:150px;height:150px;border:1px solid #a8ac982e;border-radius:9px;background:#12100ecc;cursor:pointer;pointer-events:auto}
+body.quest #mini{display:block}
+#atlas{position:fixed;left:50%;top:50%;width:min(86vh,92vw);height:min(86vh,92vw);transform:translate(-50%,-50%);opacity:.72;pointer-events:none;z-index:2;filter:drop-shadow(0 0 5px #000)}#atlas[hidden]{display:none}
+#shop{margin:12px 4px 0}#shop[hidden]{display:none}#shop h3{margin:0 0 6px;font:600 15px Georgia,"Noto Serif TC",serif;letter-spacing:3px;color:#e2c07c}#wares{display:flex;gap:8px;font-size:13px;color:#a89b82}#wares>div{text-align:center}#wares .item{position:relative;display:block;width:calc(var(--c)*1.75)!important;height:calc(var(--c)*1.75)!important}#wares small{display:block;margin-top:3px;color:#eaca86}#wares small.dear{color:#c0614f}#tip button:disabled{opacity:.45}
+@media (pointer:coarse) and (hover:none){#mini{width:92px;height:92px;top:calc(100% + 6px)}}

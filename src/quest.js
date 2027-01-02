@@ -8,13 +8,15 @@ import {sane} from './items.js';
 // Knows nothing of pictures; what has to be seen goes through `hooks`:
 //   say(lines, then)  note(text, seconds)  dress(name)  show(visible)  settle()  clear()  moved()  ready()  sound(name)  finish({time, falls, chests: [found, all]})
 //   save()  something worth keeping has changed, see `data`   camp(first)  rested at a fire   got(item)  something was picked up
-const far=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),AWAY={x:0,z:-400},HEAP=24;
+const far=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),AWAY={x:0,z:-400},HEAP=24,SIGHT=7;
 /** Metres and seconds. wake: how near an enemy has to be to get its body. see, hear: when it notices. fight: when it stands and fights. lose: when it gives up. */
 const SENSE={wake:17,see:7.5,hear:2.3,sleep:1.25,fight:2.9,loose:4.4,lose:16,forget:7,patrol:5.2},HASTE={hunt:1.5,walk:.55,home:.8};
+/** Bits as letters, for the store. */
+const pack=a=>{let s='';for(let i=0;i<a.length;i+=4)s+=(a[i]|a[i+1]<<1|a[i+2]<<2|a[i+3]<<3).toString(16);return s},unpack=(s,a)=>{if(typeof s==='string')for(let i=0;i<a.length;i++)a[i]=parseInt(s[i>>2]??'0',16)>>(i&3)&1};
 const print=map=>{let n=7;for(const c of map)n=(n*31+c.charCodeAt(0))|0;return n};
 export class Quest{
  constructor(level,{duel,story={},hooks,health,hero=new Hero}){
-  Object.assign(this,{level,duel,story,hooks,health,hero,maze:parse(level)});this.told=new Set;this.state='walk';this.time=this.falls=this.wait=this.look=0;this.resumed=false;this.key=false;this.host=null;this.chase=0;this.rested=false;this.mark={...this.maze.start};this.seen=new Map;/* what lies about to be picked up */this.ground=[];
+  Object.assign(this,{level,duel,story,hooks,health,hero,maze:parse(level)});this.told=new Set;this.state='walk';this.time=this.falls=this.wait=this.look=0;this.resumed=false;this.key=false;this.host=null;this.chase=0;this.rested=false;this.mark={...this.maze.start};this.seen=new Map;/* what lies about to be picked up */this.ground=[];/* cells that were in sight, for the map */this.known=new Uint8Array(this.maze.W*this.maze.H);/* not the first time here */this.again=hero.cleared.has(level.id);
   for(const t of this.chests)t.taken=hero.got.has(this.name(t.id));
   if(hero.run?.level===level.id)this.restore(hero.run);
   duel.ground=(p,r,loose)=>this.maze.confine(p,r,loose);duel.maze=this.maze;duel.arena=this.arena=new Arena(this.maze);
@@ -22,13 +24,14 @@ export class Quest{
  get chests(){return this.maze.things.filter(t=>t.k==='C')}
  name(id){return this.level.id+'/'+id}
  /** What has to outlive a closed page: the last rest, and what has been won, opened and told up to now. */
- get data(){const m=this.maze;return {level:this.level.id,map:print(this.level.map),mark:{x:this.mark.x,z:this.mark.z},rested:this.rested,key:this.key,time:Math.round(this.time),falls:this.falls,told:[...this.told],done:m.foes.filter(f=>f.done).map(f=>f.key),open:m.doors.filter(d=>d.lock&&!d.locked).map(d=>d.id),ground:this.ground.map(({item:{b,r,l,s},x,z})=>({b,r,l,s,x,z}))}}
+ get data(){const m=this.maze;return {level:this.level.id,map:print(this.level.map),mark:{x:this.mark.x,z:this.mark.z},rested:this.rested,key:this.key,time:Math.round(this.time),falls:this.falls,told:[...this.told],done:m.foes.filter(f=>f.done).map(f=>f.key),open:m.doors.filter(d=>d.lock&&!d.locked).map(d=>d.id),seen:pack(this.known),ground:this.ground.map(({item:{b,r,l,s},x,z})=>({b,r,l,s,x,z}))}}
  /** A map that was redrawn since then begins anew; what the hero has stays. */
  restore(s){
   const m=this.maze,list=v=>Array.isArray(v)?v:[],count=v=>Number.isFinite(v)?Math.max(0,v):0;if(s.map!==print(this.level.map))return;this.resumed=true;
   if(s.rested&&Number.isFinite(s.mark?.x)&&Number.isFinite(s.mark?.z)&&m.roomAt(s.mark)>=0){this.mark={x:s.mark.x,z:s.mark.z};this.rested=true}
   this.key=!!s.key;if(this.key)for(const t of m.things)if(t.k==='K')t.taken=true;this.time=count(s.time);this.falls=count(s.falls);this.told=new Set(list(s.told).filter(id=>this.story[id]));
   for(const f of m.foes)if(list(s.done).includes(f.key))f.done=true;for(const d of m.doors)if(list(s.open).includes(d.id))d.locked=false;
+  unpack(s.seen,this.known);
   for(const g of list(s.ground).slice(0,HEAP)){const item=sane(g);if(item&&Number.isFinite(g.x)&&Number.isFinite(g.z)&&this.dry(g))this.ground.push({item,x:g.x,z:g.z,age:0})}
  }
  keep(){this.hero.run=this.data;this.hooks.save?.()}
@@ -104,6 +107,7 @@ export class Quest{
  step(dt){
   if(this.state==='done')return;this.time+=dt;this.gates(dt);
   if(this.state==='fight'){if(this.wait>0){if((this.wait-=dt)<=0)this.after()}else this.hunt(dt)}
+  if((this.glance=(this.glance??0)-dt)<=0){this.glance=.25;this.chart()}
   if(this.state!=='walk')return;
   if(this.ground.length)this.gather(dt);
   if((this.look-=dt)<=0){this.look=.2;this.scout()}
@@ -111,7 +115,7 @@ export class Quest{
   for(const t of this.maze.things){
    if(t.k==='K'&&!t.taken&&far(t,this.me)<.8){t.taken=this.key=true;this.hooks.sound('key');this.hooks.note('撿到鑰匙',2);this.keep();this.tell('key')}
    else if(t.k==='C'&&!t.taken&&far(t,this.me)<1.15){t.taken=true;const fresh=!this.hero.got.has(this.name(t.id)),got=this.hero.once(this.name(t.id),t.holds);this.spill(t,this.spoils(.4,fresh?1:0));this.hooks.sound('key');this.hooks.note('寶箱 · '+(got||'空的'),2.6);if(t.holds?.flask)this.duel.me.tech.flasks=Math.min(this.hero.flasks,this.duel.me.tech.flasks+t.holds.flask);this.keep()}
-   else if(t.k==='R'&&this.near(t,1.9)){const first=!this.rested;this.rested=true;this.mark=this.beside(t);this.stand();this.refresh();this.hooks.note('休息 · 體力、傷勢與藥水全滿，倒下會從這裡再來',3);this.tell('camp',()=>this.hooks.camp?.(first));this.keep()}
+   else if(t.k==='R'&&this.near(t,1.9)){const first=!this.rested;this.rested=true;this.mark=this.beside(t);this.stand();this.refresh();this.hero.restock(this.hero.depth(this.level.floor??0,this.level.id));this.hooks.note('休息 · 體力、傷勢與藥水全滿，倒下會從這裡再來',3);this.tell('camp',()=>this.hooks.camp?.(first));this.keep()}
    else if(/[a-z]/.test(t.k)&&far(t,this.me)<1.1)this.tell(t.k);
   }
   const x=this.maze.exit;if(far(x,this.me)<1.4){this.state='leaving';this.tell('exit',()=>{this.state='done';const all=this.chests;/* what still fits comes along */for(const g of this.ground.splice(0))if(this.hero.stow(g.item))this.hooks.got?.(g.item);this.hero.cleared.add(this.level.id);this.hero.run=null;this.hero.at=this.level.next;this.hooks.save?.();this.hooks.finish({time:this.time,falls:this.falls,chests:[all.filter(t=>t.taken).length,all.length]})})}
@@ -120,6 +124,11 @@ export class Quest{
  /** It has noticed. */
  /** Whoever is caught off guard does not get to stop the world: the same words pass by as a notice. */
  fight(){const {foe}=this.duel,caught=foe.stung||!!foe.floored,id='before'+this.host.key,lines=this.story[id];this.state='fight';this.wait=this.chase=this.blind=0;foe.unaware=foe.dozing=false;foe.gaze=null;foe.stung=false;this.hooks.sound('alarm');if(caught&&lines?.length&&!this.told.has(id)){this.told.add(id);this.keep();this.hooks.note(lines.map(l=>l[1]).join(''),4);this.hooks.ready()}else this.tell(id,()=>this.hooks.ready())}
+ /** What can be seen from here goes onto the map. */
+ chart(){
+  const m=this.maze,a=this.me,c0=Math.round((a.x-m.X(0))/CELL),r0=Math.round((a.z-m.Z(0))/CELL);
+  for(let r=Math.max(0,r0-SIGHT);r<=Math.min(m.H-1,r0+SIGHT);r++)for(let c=Math.max(0,c0-SIGHT);c<=Math.min(m.W-1,c0+SIGHT);c++){const i=r*m.W+c;if(!this.known[i]&&!m.wall(c,r)&&Math.hypot(c-c0,r-r0)<=SIGHT&&m.sees(a,{x:m.X(c),z:m.Z(r)}))this.known[i]=1}
+ }
  /** Somewhere one can stand and stoop. */
  dry(p){return this.maze.roomAt(p)>=0&&!'_=^PBJOFRCXU'.includes(this.maze.what(p))}
  /** Things fall to the floor next to p; into the hero's lap if there is no floor. Everybody hands out one item more than that now and then. */
@@ -145,7 +154,7 @@ export class Quest{
   // Silver every time; the point and what the fallen carried only once.
   const first=!this.hero.got.has(this.name('foe'+foe.key));
   const spoils=[this.hero.take({silver:Math.round(worth*(1+this.hero.sum.silver/100))}),this.hero.once(this.name('foe'+foe.key),{point:1,...foe.gives})].filter(Boolean).join(' · ');
-  if(first||this.hero.dice()<.6)this.spill(where,this.spoils(.35,first?1:0));
+  this.hero.stale=true;if(first||this.hero.dice()<.6)this.spill(where,this.spoils(.35,first?foe.prize??1:0));
   this.hooks.note('戰利品 · '+spoils,3.2);this.keep();this.tell('after'+foe.key);
  }
  /** Back to the last rest. Who was beaten stays beaten; barrels are back where they were. */

@@ -28,6 +28,9 @@ const was=h.hide;assert(h.wear(helm)&&h.hide<was);assert(h.wear(ring)&&h.gear.ri
 assert(!h.doff('weapon'));h.stow(weapon('axe'));assert(h.draw('axe')&&h.kind==='axe'&&h.arms.join()==='sword,axe');assert(!h.draw('mace'));assert(!h.wear(h.bag.items.find(i=>i.b==='sword'),'head'),'a sword is no hat');
 assert(h.doff('head')&&!h.gear.head&&h.bag.items.includes(helm));const s=h.silver,got=h.sell(helm);assert(h.silver===s+got&&h.redeem()&&h.silver===s&&h.bag.items.includes(helm));
 const [n]=h.sellPlain();assert(n===2&&h.arms.join()==='sword,axe','the last of a kind stays');assert.deepEqual(new Hero(JSON.parse(JSON.stringify(h.data))).data,h.data);
+// The pedlar.
+{const p=new Hero;p.dice=rolls(5);p.silver=9000;assert(p.restock(3)&&p.stock.length===5&&!p.restock(3),'nothing new before a fight is won');const i=p.stock[0],c=p.cost(i);assert(c>read(i).price&&p.buy(i)&&p.silver===9000-c&&p.bag.items.includes(i)&&!p.stock.includes(i)&&!p.buy(i));p.silver=0;assert(!p.buy(p.stock[0]));
+ p.stale=true;assert.deepEqual(new Hero(JSON.parse(JSON.stringify(p.data))).data,p.data);assert(p.restock(3)&&p.stock.length===5)}
 // Nothing is lost when the bag is full, and nothing is made up.
 {const f=new Hero;while(f.stow({b:'charm',r:1,l:1,s:f.bag.items.length}));const big=f.gear.body;assert(!f.doff('body')&&f.gear.body===big);const c=f.bag.items[0];f.wear(c);assert(f.stow(weapon('sword'))===false);f.bag.items.length=0;f.stow({b:'great',r:0,l:1,s:0});f.stow({b:'visored',r:0,l:2,s:1});
  const junk=new Hero({gear:{head:{b:'sword',r:0,l:1,s:0},weapon:{b:'ring',r:1,l:1,s:0},body:7},bag:[{...helm,x:0,y:0},{...helm,x:1,y:1},{...helm,x:-4,y:1e9},null,{b:'x'}]});assert(!junk.gear.head&&!junk.gear.body&&junk.kind==='sword');assert.equal(junk.bag.items.length,3);sound(junk.bag)}

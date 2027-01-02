@@ -18,6 +18,7 @@ try{
  for(let i=0;i<4&&await page.locator('#tale').isVisible();i++)await page.locator('#tale').click();assert(await page.locator('#tale').isHidden());
  await page.keyboard.down('KeyW');await wait(z=>window.__iron.state().quest.at[1]<z-.6,z0);await page.keyboard.up('KeyW');
  for(const k of ['KeyN','KeyT'])await page.keyboard.press(k);s=await state();assert.equal(s.spar,true);assert.equal(s.place,'dungeon');
+ await page.keyboard.press('Tab');assert(await page.locator('#atlas').isVisible());await page.waitForTimeout(300);assert(await page.evaluate(()=>document.querySelector('#atlas').getContext('2d').getImageData(0,0,900,900).data.some(Boolean)),'something is drawn');await page.keyboard.press('Tab');assert(await page.locator('#atlas').isHidden());
  console.log('PASS way in, text, walking');
  const hero=async()=>(await state()).hero;{const h=await hero();assert.deepEqual([h.earned,h.silver,h.arms.join(),h.run.level],[0,0,'sword','cellar'])}
  await page.keyboard.press('Digit2');assert.equal((await state()).kind,'sword','the axe has to be found first');await page.keyboard.press('KeyP');assert(await page.locator('#camp').isHidden()&&await page.locator('#training').isHidden());
@@ -36,6 +37,8 @@ try{
  await jump(...plan.box);await wait(()=>window.__iron.state().hero.silver>=50);await shot('chest');
  await jump(...plan.camp);await wait(()=>window.__iron.state().quest.talk);await quiet();await wait(()=>document.querySelector('#camp').open);await shot('camp');
  await page.locator('#camp [aria-label="增加體質"]').click();assert.equal(await page.locator('#campPoints').textContent(),'0');assert(await page.locator('#camp [aria-label="增加力量"]').isDisabled());
+ // The pedlar has something for everybody, and the map what has been walked through.
+ await page.locator('#campPack').click();await wait(()=>document.querySelectorAll('#wares .item').length===5);{const plain=page.locator('#wares>div:last-child .item'),n=(await hero()).bag.length,s=(await hero()).silver;await page.evaluate(()=>window.__iron.purse(900));await plain.click({button:'right'});const h=await hero();assert(h.bag.length===n+1&&h.stock.length===4&&h.silver<s+900);await page.evaluate(v=>window.__iron.purse(v),s-h.silver)}await shot('shop');await page.keyboard.press('KeyI');await page.locator('#rest').click();
  await page.locator('#campAgain').click();assert((await page.locator('#campAgain').textContent()).includes('再按一次'));await page.locator('#campDone').click();
  await wait(()=>window.__iron.state().myHp===108);assert(await page.locator('#rest').isVisible());await page.waitForTimeout(500);await shot('fire');await page.locator('#rest').click();assert(await page.locator('#camp').isVisible());await page.keyboard.press('KeyP');
  await wait(()=>!document.querySelector('#camp').open&&window.__iron.state().myHp===108);const told=await hero(),rest=(await state()).quest.at;

@@ -76,6 +76,7 @@ export function faults(level,known=()=>true){
  for(const d of m.doors)if(d.sides.includes(-1))bad.push('第 '+(d.r+1)+' 列第 '+(d.c+1)+' 格的門沒有兩側都接到地板');
  const chests=m.things.filter(t=>t.k==='C'),listed=level.chests??[];if(chests.length!==listed.length)bad.push('地圖上有 '+chests.length+' 個寶箱 C，chests 卻寫了 '+listed.length+' 個');listed.forEach((g,i)=>{if(giftFault(g))bad.push('第 '+(i+1)+' 個寶箱的內容寫錯了')});
  for(const [k,f] of Object.entries(level.foes??{}))if(f.gives&&giftFault(f.gives))bad.push(k+' 號敵人的 gives 寫錯了');
+ for(const [k,f] of Object.entries(level.foes??{}))if(f.prize!==undefined&&![1,2,3].includes(f.prize))bad.push(k+' 號敵人的 prize 只能是 1、2、3');
  const digits=m.things.filter(t=>/[1-9]/.test(t.k)),gap=(a,b)=>hyp(a.x-b.x,a.z-b.z);
  for(const t of digits){
   const f=level.foes?.[t.k];if(!f?.who){bad.push('地圖上的 '+t.k+' 沒有寫在 foes');continue}if(!known(f.who))bad.push('沒有叫 '+f.who+' 的怪物');if(f.does&&!HABITS.includes(f.does))bad.push(t.k+' 號敵人的 does 只能是 '+HABITS.join('、'));

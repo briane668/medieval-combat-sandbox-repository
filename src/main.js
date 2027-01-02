@@ -16,9 +16,10 @@ import {Quest} from './quest.js';
 import {Hero} from './hero.js';
 import {camp} from './camp.js';
 import {read} from './items.js';
-import {dressed} from './outfit.js';
+import {dressed,PEDLAR} from './outfit.js';
 import {inventory} from './inventory.js';
 import {Heap} from './loot.js';
+import {chart as drawMap} from './map.js';
 import {raiseDungeon,remains} from './dungeon.js';
 import {LIMBS} from './wounds.js';
 import {Arena} from './arena.js';
@@ -180,10 +181,12 @@ async function start(){
   close(){if(!quest)return;dress();quest.stand();quest.refresh();quest.keep()},
   again(){hero=new Hero;keep();enter(LEVELS[0].id)}});
  const quietly=()=>{menu(false);clearTouch();if(!me.tech.busy)letGo();keys.clear()};
- const pack=inventory({hero:()=>hero,picture:i=>book.view().picture(i),figure:(c,turn)=>book.view().figure(c,dressed(hero.gear),hero.kind,parts[held().base.mesh||WEAPONS[hero.kind].key],turn),release:quietly,change(all=true){if(!quest)return;if(all)dress();rack();keep()},close(){badge();if(quest)keep()}});
+ const pack=inventory({shop:()=>!!quest?.atCamp,hero:()=>hero,picture:i=>book.view().picture(i),figure:(c,turn)=>book.view().figure(c,dressed(hero.gear),hero.kind,parts[held().base.mesh||WEAPONS[hero.kind].key],turn),release:quietly,change(all=true){if(!quest)return;if(all)dress();rack();keep()},close(){badge();if(quest)keep()}});
  const openPack=()=>{if(!quest)show('物品欄在地城裡才用得到，按 H 進入地城',1.8);else if(!talk)pack.open()},badge=()=>{const n=hero.bag.items.filter(i=>i.fresh).length;for(const id of ['pack','touch-pack'])$(id).dataset.n=n||''};$('pack').onclick=$('touch-pack').onclick=openPack;$('campPack').onclick=()=>{fire.panel.close();pack.open()};
  const heap=new Heap(scene,parts,$('names'),finish);
  const got=item=>{item.fresh=true;badge();const it=read(item),p=document.createElement('p');p.textContent=it.name;p.style.color=it.color;$('feed').append(p);setTimeout(()=>p.remove(),3600);while($('feed').children.length>4)$('feed').firstChild.remove()};
+ let wide=false,drawn=0;const setMap=on=>{wide=on;$('atlas').hidden=!on||!quest};$('mini').onclick=()=>setMap(!wide);
+ const maps=now=>{if(now-drawn<90||!quest)return;drawn=now;drawMap($('mini'),quest,player.a.yaw,23);if(wide)drawMap($('atlas'),quest,player.a.yaw)};
  const tend=()=>{if(!quest)school.open();else if(quest.atCamp&&!talk)fire.open();else show('在營火旁才能整備',1.5)};$('rest').onclick=tend;if(touchUI)$('rest').textContent='在營火整備';
  const doorway=()=>{$('touch-quest').textContent=hero.run||hero.at?'繼續冒險':'進入地城'};doorway();
  const still=()=>{before=null;rebuildDebug();choose(weaponKind)},tale=$('tale');
@@ -191,21 +194,24 @@ async function start(){
  function nextLine(){const line=talk.lines.shift();if(!line){const {then}=talk;talk=null;tale.hidden=true;document.body.classList.remove('talk');then();return}$('speaker').textContent=line[0];$('line').textContent=line[1];tale.hidden=false;document.body.classList.add('talk')}
  tale.onclick=nextLine;
  const hooks={say,note:show,got,sound:name=>name==='loot'?feel.sound.play('drop',{gain:.3,pitch:1.45}):name==='alarm'?feel.sound.say('snarl',{gain:.8}):feel.sound.play('drop',name==='key'?{gain:.35,pitch:1.9}:{gain:.5,pitch:.55}),
-  dress:name=>{become(monsters.find(m=>m.id===name));/* deeper down they hit harder: the hero is better armoured there */foe.force*=1+.1*(quest.level.floor??0);return opponent},
+  dress:name=>{become(monsters.find(m=>m.id===name));/* deeper down they hit harder: the hero is better armoured there */foe.force*=1+.1*(quest.level.floor??0)+(quest.again?.2:0);return opponent},
   save(){rack();keep()},camp:first=>{if(first||hero.due)fire.open()},
   show:on=>{enemy.group.visible=foeWeapon.visible=on},moved:still,ready(){},
   settle(){snapEnd();const g=remains(enemy,foeWeapon,gore.litter);scene.add(g);fallen.push(g);if(fallen.length>8)bury(fallen.shift());gore.settle();feel.reset();ending=null},
   clear(){gore.reset();feel.reset()},
-  finish({time,falls,chests}){const next=LEVELS.find(l=>l.id===quest.level.next);$('doneTitle').textContent='走出'+quest.level.name;$('doneText').textContent='用時 '+Math.floor(time/60)+' 分 '+Math.floor(time%60)+' 秒 · 倒下 '+falls+' 次 · 寶箱 '+chests.join(' / ')+(next?'':'。目前的關卡都走完了，再進地城會從第一關開始，能力與兵器都保留。');$('doneNext').hidden=!next;$('done').showModal()}};
+  finish({time,falls,chests}){const next=LEVELS.find(l=>l.id===quest.level.next);$('doneTitle').textContent='走出'+quest.level.name;$('doneText').textContent='用時 '+Math.floor(time/60)+' 分 '+Math.floor(time%60)+' 秒 · 倒下 '+falls+' 次 · 寶箱 '+chests.join(' / ')+(next?'':'。灰燼落定，整趟旅程走完了。再進地城會從第一關開始：能力和裝備都保留，敵人更兇，掉的東西也更好。');$('doneNext').hidden=!next;$('done').showModal()}};
  const snapEnd=()=>{const s=snapshot();drawFighter(foe,foeWeapon,s[1],s[1],1)},bury=g=>{scene.remove(g);g.traverse(o=>o.material?.dispose())};
+ /** He stands behind the fire with his pack: a still copy of the knight in other clothes. */
+ function pedlar(){const t=quest.maze.things.find(t=>t.k==='R');if(!t)return;const at=quest.maze.confine({x:t.x-.75,z:t.z-.85},.32);duel.release(me);me.reset();Object.assign(player.a,{x:at.x,y:0,z:at.z,yaw:Math.atan2(t.x-at.x,t.z+1-at.z)});player.wear(null,PEDLAR);polish(player);player.pose();player.draw();
+  const sack=new T.Mesh(heap.pouch,heap.hide);sack.scale.setScalar(2.6);sack.position.set(at.x-.45,0,at.z+.1);maze.group.add(remains(player,sack,[]));worn=''}
  function enter(id=hero.run?.level??hero.at){
   const level=LEVELS.find(l=>l.id===id)??LEVELS[0];if(quest)away();kept=weaponKind;menu(false);touchWaiting=false;touchGate(false);clearTouch();letGo();keys.clear();gore.reset();feel.reset();hitTimer=0;ending=null;
   duel.spar=true;$('spar').textContent='T 敵人會出招';$('spar').classList.add('sel');school.reset();school.practice();lend();me.tech.cancel();weaponKind=hero.kind;worn='';
-  quest=new Quest(level,{duel,hero,story:STORY[level.id],hooks,health:()=>me.tech.health});Object.assign(quest.maze,{name:level.name,mood:level.mood,hewn:!!level.hewn});for(const f of quest.maze.foes)become(monsters.find(m=>m.id===f.who));
+  quest=new Quest(level,{duel,hero,story:STORY[level.id],hooks,health:()=>me.tech.health});Object.assign(quest.maze,{name:level.name,mood:level.mood,hewn:!!level.hewn,lava:!!level.lava});for(const f of quest.maze.foes)become(monsters.find(m=>m.id===f.who));
   maze=raiseDungeon(quest.maze,place.clock,place.paint);place.lend(maze.spec,maze.group);furnish(quest.arena);tint(maze.spec.gleam);document.body.classList.add('quest');if(!touchUI)zoom=7.2;$('quest').textContent='H 訓練場';$('touch-reset').textContent='重來';
-  const back=quest.resumed&&quest.rested;inHand=hero.gear.weapon;dress();quest.begin();rack();badge();look(player.a);show(level.name+(back?' · 從營火繼續':' · 有人在裡面，留意腳下'),3);
+  pedlar();const back=quest.resumed&&quest.rested;inHand=hero.gear.weapon;dress();quest.begin();rack();badge();look(player.a);show(level.name+(back?' · 從營火繼續':' · 有人在裡面，留意腳下'),3);
  }
- function away(){if(!quest)return;for(const g of fallen)bury(g);fallen=[];scene.remove(maze.group);maze.group.traverse(o=>o.geometry?.dispose());duel.release(me);const old=quest.arena;duel.maze=null;duel.about=false;furnish(yard);old.free();quest=maze=talk=null;if(!touchUI)zoom=6;tale.hidden=true;if($('done').open)$('done').close();duel.ground=arena;duel.roam=false;me.force=KNIGHT.force;me.hide=1;me.gifts=null;me.tech.extra={health:0,energy:0};putOn(looks.id);me.tech.flasks=0;weaponKind=kept;rack();doorway();hooks.show(true);document.body.classList.remove('quest','roam','talk');$('quest').textContent='H 回地城';$('touch-reset').textContent='再戰';let id=null;try{id=localStorage.getItem('place')}catch{}become(chosen);travel(id);look({x:0,z:0});reset()}
+ function away(){if(!quest)return;for(const g of fallen)bury(g);fallen=[];scene.remove(maze.group);maze.group.traverse(o=>o.geometry?.dispose());duel.release(me);const old=quest.arena;duel.maze=null;duel.about=false;furnish(yard);old.free();quest=maze=talk=null;if(!touchUI)zoom=6;tale.hidden=true;if($('done').open)$('done').close();duel.ground=arena;duel.roam=false;me.force=KNIGHT.force;me.hide=1;me.gifts=null;me.tech.extra={health:0,energy:0};putOn(looks.id);me.tech.flasks=0;weaponKind=kept;rack();doorway();hooks.show(true);document.body.classList.remove('quest','roam','talk');setMap(false);$('quest').textContent='H 回地城';$('touch-reset').textContent='再戰';let id=null;try{id=localStorage.getItem('place')}catch{}become(chosen);travel(id);look({x:0,z:0});reset()}
  const look=p=>{base.look.set(p.x,.72,p.z+.45);cam()};
  $('quest').onclick=()=>quest?away():enter();$('touch-quest').onclick=()=>enter();$('doneAgain').onclick=()=>{const {id}=quest.level;$('done').close();enter(id)};$('doneNext').onclick=()=>{const {next}=quest.level;$('done').close();enter(next)};$('doneLeave').onclick=away;$('done').oncancel=e=>e.preventDefault();
  const school=training(duel,reset,()=>{menu(false);clearTouch();if(!me.tech.busy)letGo();keys.clear()});$('train').onclick=tend;
@@ -244,6 +250,7 @@ async function start(){
   if(book.panel.open)return;
   if(k==='p'){if(!e.repeat)school.panel.open?school.panel.close():tend();return}
   if(school.panel.open)return;
+  if(k==='tab'&&quest){e.preventDefault();if(!e.repeat)setMap(!wide);return}
   if(k==='i'){if(!e.repeat)openPack();return}
   if([' ','e','z','q','f','x'].includes(k)){
    e.preventDefault();if(!e.repeat)technique(k);return;
@@ -260,7 +267,7 @@ async function start(){
   if(e.type==='ablaze')show(e.who===me?'你著火了 · 墊步滾地撲滅':'牠著火了！',1.5);
   if(e.type==='impaled'){gore.spray(e.point,e.way.clone().negate().add(V(0,.3,0)),34,2.6,.7,1.3);gore.pool(e.point.x-e.way.x*.35,e.point.z-e.way.z*.35,.4);show(e.who===me?'撞上尖刺 · −34 HP':e.who.down?'釘在尖刺上！':'撞上尖刺！',1.8)}
   if(e.type==='thud')show(e.who===me?'撞上牆壁':'撞牆 · 失去平衡',.9);
-  if(e.type==='plunge')show(e.who===foe?'墜入深坑！':me.down?'你摔了下去':'差點摔死 · 抓住邊緣爬了上來 · −40 HP',2.2);
+  if(e.type==='plunge')show(e.who===foe?quest?.level.lava?'墜入岩漿！':'墜入深坑！':me.down?'你摔了下去':'差點摔死 · 抓住邊緣爬了上來 · −40 HP',2.2);
   if(e.type==='slam'&&!foe.strike.spent)show('巨錘陷地 · 快上！',1.1);
   if(e.type==='burnt')show('地面噴火 · −'+e.damage+' HP，用墊步穿出去',1.3);
   if(e.type==='cast')show('鉤鏈！往旁邊墊步',.8);
@@ -321,6 +328,7 @@ async function start(){
  $('balancebar').style.width=balance.value+'%';
  $('balance').classList.toggle('broken',balance.broken>0);
  school.draw();
+ maps(clockNow);
  heap.draw(quest?quest.ground:[],clockNow/1000,p=>talk||Math.hypot(p.x-player.a.x,p.z-player.a.z)>7?null:screen(V(p.x,p.y,p.z)));
  $('rest').hidden=!quest||!quest.atCamp||!!talk;
  {const near=!me.hold&&strike.phase==='ready'&&!me.tech.busy&&duel.arena?.ahead(me,1.0,.1),finish=!$('opening').hidden;$('opening').classList.toggle('mild',!finish);if(!finish&&!me.down&&!talk&&(me.hold||near)){$('opening').hidden=false;$('opening').textContent=(touchUI?'':'F　')+(me.hold?'丟出':near.kind==='oil'?'舉起火油':'舉起木桶')}else if(finish)$('opening').textContent=touchUI?'處決':'F　處決'}
@@ -342,7 +350,7 @@ async function start(){
  function chart(el,w){for(const k in LIMBS){const s=w.state[k],e=el.querySelector('.'+k);if(e.dataset.s!==s)e.dataset.s=s}}
  function screen(v){let p=v.clone().project(camera);return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2]}
  // Explicit read-only state hook for browser regression tests.
- window.__iron={give:i=>{const ok=hero.stow(i);keep();return ok},spill:list=>quest.spill(player.a,list),picture:i=>book.view().picture(i),state:()=>({quest:quest&&{state:quest.state,room:quest.maze.roomAt(player.a),key:quest.key,host:quest.host?.key??null,falls:quest.falls,talk:!!talk,at:[player.a.x,player.a.z],fallen:fallen.length,level:quest.level.id,camp:quest.atCamp,flasks:me.tech.flasks,done:quest.data.done},hero:hero.data,force:me.force,energy:me.tech.energy,stance:me.tech.index,combo:me.tech.combo,action:me.tech.action?.name,maxHealth:me.tech.health,balance:foe.balance.value,broken:foe.balance.broken,kneel:foe.kneel,suit:player.suit.id,place:place.spec.id,mode:directional?'directional':'free',phase:strike.phase,stuck:strike.stuck,wrenches:me.skew?.wrenches??0,half:foe.half?.mode??null,guts:gore.rend.guts.length,way:wayOf(strike.way).id,charge:strike.charge,myHp:foeLab.hp,spar:duel.spar,guarding:strike.guarding,guardWay:WAYS[strike.guardWay].id,foePhase:foe.strike.phase,foeGuarding:foe.strike.guarding,incoming:wayOf(mirrorWay(foe.strike.way)).id,opponent:opponent.id,foeKind:foe.kind,limbs:{me:{...me.wounds.state},foe:{...foe.wounds.state}},pieces:duel.pieces.length,wounds:[player,enemy].map(p=>new Set(p.meshes.map(o=>o.holes).filter(Boolean))).map(s=>[...s].reduce((n,h)=>n+h.list.length,0)),foeKneel:foe.kneel,pain:{agony:foe.pain.agony,cuts:foe.pain.cuts,jaw:foe.pain.jaw,hate:foe.pain.hate,fire:foe.pain.fire,slow:foe.pain.slow},samples:Object.keys(feel.sound.samples).length,feel:{stop:feel.stop,shake:feel.shake,slow:feel.slow,zoom:feel.zoom,sparks:feel.sparkList.length,chips:feel.chipList.length,trail:feel.trails.map(t=>t.marks.length),sound:feel.sound.on,played:{...feel.sound.played}},foeGrip:foe.grip,foeRams:foe.rams,down:me.down?'me':foe.down?'foe':null,hp:lab.hp,hits:lab.hits,part:lab.lastHit?.id,attack,end:lab.endPoint().toArray(),armTarget:targetPose().arm.elbow.toArray(),armScreen:screen(bone(player.a,6)),handScreen:screen(bone(player.a,8)),endScreen:screen(lab.endPoint()),targetScreen:screen(bone(enemy.a,1)),kind:weaponKind,debug,parts:lab.parts.size,weaponPosition:weaponMesh.position.toArray(),weaponQuaternion:weaponMesh.quaternion.toArray(),hand:bone(player.a,8).toArray(),gripError:bone(player.a,8).distanceTo(V().copy(lab.weapon.translation())),twist:player.a.aimTwist,wristLag:swing.blade.angleTo(swing.lastRest),elbow:bone(player.a,6).toArray(),armAngles:{...swing.aim},armAnglesTarget:{...aim},elbowFlex:me.pose.flex,playerPosition:[player.a.x,player.a.y,player.a.z],bodyYaw:player.a.yaw,head:bone(player.a,2).toArray(),shoulder:bone(player.a,4).toArray()}),version:'0.36',/* tests only: a long walk in no time */jump(x,z){if(quest&&!talk){Object.assign(player.a,{x,z});quest.stand()}},weaken(hp){if(quest)lab.hp=Math.min(lab.hp,hp)},/* tests only */duel};
+ window.__iron={purse:n=>{hero.silver+=n},give:i=>{const ok=hero.stow(i);keep();return ok},spill:list=>quest.spill(player.a,list),picture:i=>book.view().picture(i),state:()=>({quest:quest&&{state:quest.state,room:quest.maze.roomAt(player.a),key:quest.key,host:quest.host?.key??null,falls:quest.falls,talk:!!talk,at:[player.a.x,player.a.z],fallen:fallen.length,level:quest.level.id,camp:quest.atCamp,flasks:me.tech.flasks,done:quest.data.done},hero:hero.data,force:me.force,energy:me.tech.energy,stance:me.tech.index,combo:me.tech.combo,action:me.tech.action?.name,maxHealth:me.tech.health,balance:foe.balance.value,broken:foe.balance.broken,kneel:foe.kneel,suit:player.suit.id,place:place.spec.id,mode:directional?'directional':'free',phase:strike.phase,stuck:strike.stuck,wrenches:me.skew?.wrenches??0,half:foe.half?.mode??null,guts:gore.rend.guts.length,way:wayOf(strike.way).id,charge:strike.charge,myHp:foeLab.hp,spar:duel.spar,guarding:strike.guarding,guardWay:WAYS[strike.guardWay].id,foePhase:foe.strike.phase,foeGuarding:foe.strike.guarding,incoming:wayOf(mirrorWay(foe.strike.way)).id,opponent:opponent.id,foeKind:foe.kind,limbs:{me:{...me.wounds.state},foe:{...foe.wounds.state}},pieces:duel.pieces.length,wounds:[player,enemy].map(p=>new Set(p.meshes.map(o=>o.holes).filter(Boolean))).map(s=>[...s].reduce((n,h)=>n+h.list.length,0)),foeKneel:foe.kneel,pain:{agony:foe.pain.agony,cuts:foe.pain.cuts,jaw:foe.pain.jaw,hate:foe.pain.hate,fire:foe.pain.fire,slow:foe.pain.slow},samples:Object.keys(feel.sound.samples).length,feel:{stop:feel.stop,shake:feel.shake,slow:feel.slow,zoom:feel.zoom,sparks:feel.sparkList.length,chips:feel.chipList.length,trail:feel.trails.map(t=>t.marks.length),sound:feel.sound.on,played:{...feel.sound.played}},foeGrip:foe.grip,foeRams:foe.rams,down:me.down?'me':foe.down?'foe':null,hp:lab.hp,hits:lab.hits,part:lab.lastHit?.id,attack,end:lab.endPoint().toArray(),armTarget:targetPose().arm.elbow.toArray(),armScreen:screen(bone(player.a,6)),handScreen:screen(bone(player.a,8)),endScreen:screen(lab.endPoint()),targetScreen:screen(bone(enemy.a,1)),kind:weaponKind,debug,parts:lab.parts.size,weaponPosition:weaponMesh.position.toArray(),weaponQuaternion:weaponMesh.quaternion.toArray(),hand:bone(player.a,8).toArray(),gripError:bone(player.a,8).distanceTo(V().copy(lab.weapon.translation())),twist:player.a.aimTwist,wristLag:swing.blade.angleTo(swing.lastRest),elbow:bone(player.a,6).toArray(),armAngles:{...swing.aim},armAnglesTarget:{...aim},elbowFlex:me.pose.flex,playerPosition:[player.a.x,player.a.y,player.a.z],bodyYaw:player.a.yaw,head:bone(player.a,2).toArray(),shoulder:bone(player.a,4).toArray()}),version:'0.37',/* tests only: a long walk in no time */jump(x,z){if(quest&&!talk){Object.assign(player.a,{x,z});quest.stand()}},weaken(hp){if(quest)lab.hp=Math.min(lab.hp,hp)},/* tests only */duel};
  requestAnimationFrame(frame);
 }
 start().catch(e=>{console.error(e);$('error').hidden=false;$('error').textContent='無法啟動 3D 場景：'+e.message});

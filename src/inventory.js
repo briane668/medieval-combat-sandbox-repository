@@ -3,7 +3,8 @@ import {attributes} from './attributes.js';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const signed=(n,unit='')=>(n>0?'＋':'−')+Math.abs(n)+unit,NAMES={...Object.fromEntries(attributes.map(([k,t])=>[k,t])),damage:'傷害',armour:'護甲',health:'生命',energy:'精力',limb:'部位傷勢',kick:'踢擊擊退',leech:'命中回復',mend:'處決回復',flask:'藥水效果',silver:'銀幣',luck:'尋寶'},SHARE=new Set(['damage','limb','kick','flask','silver','luck']);
 /** The bag and what is worn. Things are dragged, or put on with the right button, a double click, or by picking them and pressing the button (touch).
- * api: {hero(), picture(item): url, figure(canvas, turn), release(), change(), close()} */
+ * At a fire a pedlar shows what he has.
+ * api: {shop(): is he here, hero(), picture(item): url, figure(canvas, turn), release(), change(), close()} */
 export function inventory(api){
  const panel=$('inventory'),sack=$('sack'),doll=$('doll'),tip=$('tip'),figure=$('figure');let chosen=null,drag=null,turn=.38,over=null;
  const hero=()=>api.hero(),say=s=>{$('packNote').textContent=s},where=i=>Object.keys(hero().gear).find(k=>hero().gear[k]===i)??null;
@@ -24,7 +25,7 @@ export function inventory(api){
   return `<div class="versus"><small>${h.gear[slot]?'和身上的「'+esc(read(h.gear[slot]).name)+'」比':'目前這裡空著'}</small>${list.join('')||'<span>沒有差別</span>'}</div>`;
  }
  function card(item,keys){
-  const it=read(item),worn=where(item);return `<h3 style="color:${it.color}">${esc(it.name)}</h3><small>${esc(it.title)}</small>${lines(it.own,'own')}${lines(Object.fromEntries(it.gifts),'gift')}${it.base.lore?`<p class="lore">${esc(it.base.lore)}</p>`:''}${worn?'<small>穿戴中</small>':change(item)}<small class="price">賣價 ${it.price} 銀幣</small>${keys?`<div class="buttons">${worn?(worn==='weapon'?'':'<button type="button" data-do="doff">卸下</button>'):'<button type="button" data-do="wear" class="sel">裝備</button><button type="button" data-do="sell">賣掉</button>'}</div>`:''}`;
+  const it=read(item),worn=where(item),his=hero().stock.includes(item),cost=hero().cost(item);return `<h3 style="color:${it.color}">${esc(it.name)}</h3><small>${esc(it.title)}</small>${lines(it.own,'own')}${lines(Object.fromEntries(it.gifts),'gift')}${it.base.lore?`<p class="lore">${esc(it.base.lore)}</p>`:''}${worn?'<small>穿戴中</small>':change(item)}<small class="price">${his?`要價 ${cost} 銀幣${hero().silver<cost?'（不夠）':''}`:`賣價 ${it.price} 銀幣`}</small>${keys?`<div class="buttons">${his?`<button type="button" data-do="buy" class="sel" ${hero().silver<cost?'disabled':''}>購買</button>`:worn?(worn==='weapon'?'':'<button type="button" data-do="doff">卸下</button>'):'<button type="button" data-do="wear" class="sel">裝備</button><button type="button" data-do="sell">賣掉</button>'}</div>`:''}`;
  }
  /** The card next to a thing, wherever there is room. */
  function point(item,keys){
@@ -40,7 +41,8 @@ export function inventory(api){
    +attributes.map(([k,t])=>row(t,m[k],s[k]?'＋'+s[k]:'')).join('')+['limb','kick','leech','mend','flask','silver','luck'].filter(k=>s[k]).map(k=>row(NAMES[k],'＋'+s[k]+(SHARE.has(k)?'%':''))).join('');
  }
  function render(){
-  const h=hero();shown=[];if(chosen&&!where(chosen)&&!h.bag.items.includes(chosen))chosen=null;
+  const h=hero();shown=[];if(chosen&&!where(chosen)&&!h.bag.items.includes(chosen)&&!h.stock.includes(chosen))chosen=null;
+  $('shop').hidden=!api.shop();$('wares').replaceChildren(...(api.shop()?h.stock:[]).map(i=>{const d=document.createElement('div'),c=document.createElement('small');c.textContent=h.cost(i);c.className=h.silver<h.cost(i)?'dear':'';d.append(thing(i,true),c);return d}));if(api.shop()&&!h.stock.length)$('wares').textContent='賣完了。打贏一場再回來，他會換一批貨。';
   things.replaceChildren(...h.bag.items.map(i=>thing(i,false)));
   for(const s of doll.querySelectorAll('.slot')){s.querySelector('.item')?.remove();const i=h.gear[s.dataset.slot];s.classList.toggle('full',!!i);if(i)s.append(thing(i,true))}
   $('packSilver').textContent=h.silver;$('packRoom').textContent=BAG.w*BAG.h-h.bag.items.reduce((n,i)=>n+read(i).size[0]*read(i).size[1],0);
@@ -55,7 +57,8 @@ export function inventory(api){
   doff(item,x,y){const k=where(item);if(k==='weapon'){say('手上總得有件兵器，把別的兵器拖過來換');render();return}if(!hero().doff(k,x,y)){say('背包沒有空位');render();return}chosen=null;changed('卸下 '+read(item).name)},
   sell(item){if(where(item)){say('先卸下才能賣');render();return}const got=hero().sell(item);chosen=null;say('賣掉 '+read(item).name+' · 銀幣 +'+got);api.change();render()}
  };
- const use=item=>where(item)?act.doff(item):act.wear(item);
+ act.buy=item=>{const h=hero();if(h.silver<h.cost(item)){say('銀幣不夠');render();return}const cost=h.cost(item);if(!h.buy(item)){say('背包沒有空位');render();return}chosen=null;say('買下 '+read(item).name+' · 銀幣 −'+cost);api.change(false);render()};
+ const use=item=>hero().stock.includes(item)?act.buy(item):where(item)?act.doff(item):act.wear(item);
  // Dragging. A press that does not move only picks the thing.
  const reach=5;let last={};
  panel.addEventListener('pointerdown',e=>{
@@ -82,7 +85,7 @@ export function inventory(api){
   if(drag?.id!==e.pointerId)return;const d=drag,{item}=d;
   if(!d.ghost){drag=null;if(cancel)return;item.fresh=false;/* the press was captured, so the browser cannot tell a double click */const again=last.item===item&&e.timeStamp-last.time<380&&e.pointerType!=='touch';last={item,time:e.timeStamp};if(again){last={};use(item);return}chosen=chosen===item&&e.pointerType!=='touch'?null:item;over=null;render();shown.find(s=>s[1]===item)?.[0].focus({preventScroll:true});return}
   const to=cancel?null:under(e),spot=to==='bag'?corner(e):null,h=hero();d.ghost.remove();drag=null;mark.hidden=true;over=null;item.fresh=false;$('sellbox').classList.remove('here');for(const s of doll.querySelectorAll('.slot'))s.classList.remove('fits','here');
-  const from=where(item);
+  const from=where(item);if(h.stock.includes(item)){if(to==='bag'||to&&to!=='sell')act.buy(item);else render();return}
   if(to==='sell')act.sell(item);
   else if(to==='bag'){if(from)act.doff(item,...spot);else{say(h.bag.move(item,...spot)?'':'這裡放不下');api.change(false);render()}}
   else if(to&&to!==from){if(!h.suits(item,to)){say('這件不是放在那裡的');render()}else if(from){[h.gear[from],h.gear[to]]=[h.gear[to],h.gear[from]];changed('')}else act.wear(item,to)}

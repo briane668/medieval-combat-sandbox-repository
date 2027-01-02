@@ -8,6 +8,8 @@ export const EDGE={most:3,gain:.06,price:[60,110,170]};
 /** Draughts: how many one starts with, how many fit on the belt, and the share of full health that one gives back. */
 export const FLASK={start:2,most:5,heal:.45};
 export const MOST=25,RANK=5;
+/** A pedlar asks so many times what he would give. */
+export const MARKUP=5;
 const whole=(v,most)=>Number.isInteger(v)?Math.max(0,Math.min(most,v)):0,texts=v=>Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='string'))].slice(0,400):[];
 const bare=({b,r,l,s})=>({b,r,l,s});
 export class Hero{
@@ -20,11 +22,12 @@ export class Hero{
   this.gear=Object.fromEntries(SLOTS.map(([k])=>{const i=sane(d.gear?.[k]);return [k,i&&k.startsWith(read(i).slot)?i:null]}));this.bag=new Bag;
   if(!d.gear||typeof d.gear!=='object'){const own=ARMS.filter(k=>k==='sword'||texts(d.arms).includes(k)),kind=own.includes(d.kind)?d.kind:'sword';this.gear.weapon=weapon(kind);this.gear.body={b:'norman',r:0,l:1,s:0};this.gear.head={b:'nasal',r:0,l:1,s:0};for(const k of own)if(k!==kind)this.bag.add(weapon(k))}
   else{if(Array.isArray(d.bag))for(const raw of d.bag.slice(0,40)){const i=sane(raw);if(i)this.bag.add(i,raw.x,raw.y)}this.gear.weapon??=weapon('sword')}
+  this.stock=Array.isArray(d.stock)?d.stock.slice(0,5).map(sane).filter(Boolean):[];/* somebody was beaten since the pedlar last unpacked */this.stale=!!d.stale;
   this.sold=null;this.dice=Math.random;
   /* got: rewards that come only once. cleared: levels that were left by the way out. */
   this.got=new Set(texts(d.got));this.cleared=new Set(texts(d.cleared));this.at=typeof d.at==='string'?d.at:null;this.run=d.run&&typeof d.run==='object'?d.run:null;
  }
- get data(){const {earned,stats,silver,edge,flasks,arms,kind,gear,at,run}=this;return {earned,stats,silver,edge,flasks,arms,kind,gear:Object.fromEntries(Object.entries(gear).map(([k,i])=>[k,i&&bare(i)])),bag:this.bag.items.map(i=>({...bare(i),x:i.x,y:i.y})),at,run,got:[...this.got],cleared:[...this.cleared]}}
+ get data(){const {earned,stats,silver,edge,flasks,arms,kind,gear,at,run}=this;return {earned,stats,silver,edge,flasks,arms,kind,gear:Object.fromEntries(Object.entries(gear).map(([k,i])=>[k,i&&bare(i)])),bag:this.bag.items.map(i=>({...bare(i),x:i.x,y:i.y})),stock:this.stock.map(bare),stale:this.stale,at,run,got:[...this.got],cleared:[...this.cleared]}}
  get points(){return this.earned-Object.values(this.stats).reduce((a,b)=>a+b,0)}
  /** Kinds of weapon at hand, on the belt or in the bag. */
  get arms(){const all=[this.gear.weapon,...this.bag.items].map(i=>read(i).kind);return ARMS.filter(k=>all.includes(k))}
@@ -53,6 +56,10 @@ export class Hero{
  /** Everything plain in the bag goes, but never the last weapon of its kind. */
  sellPlain(){let n=0,got=0;for(const i of [...this.bag.items])if(!i.r&&!(read(i).kind&&[this.gear.weapon,...this.bag.items].filter(o=>read(o).kind===read(i).kind).length<2)){n++;got+=this.sell(i)}return [n,got]}
  redeem(){const i=this.sold;if(!i||this.silver<read(i).price||!this.bag.add(i))return false;this.silver-=read(i).price;this.sold=null;return true}
+ /** The pedlar at the fire. What he has changes once somebody was beaten. */
+ restock(depth){if(this.stock.length&&!this.stale)return false;this.stale=false;this.stock=[2,1,1,1,0].map(least=>this.loot(depth,least));return true}
+ cost(item){return read(item).price*MARKUP}
+ buy(item){const i=this.stock.indexOf(item);if(i<0||this.silver<this.cost(item)||!this.stow(item))return false;this.silver-=this.cost(item);this.stock.splice(i,1);return true}
  /** How deep a place is for somebody who has been through it before. */
  depth(floor,id){return floor+1+(this.cleared.has(id)?2:0)}
  loot(depth,least=0){return find(this.dice,depth,{luck:this.sum.luck,least})}

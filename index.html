@@ -1,67 +1,68 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Iron Trial · 3D Combat Lab</title><link rel="stylesheet" href="./src/style.css?v=0.36.0-1bad4c43eb7e0262"><script type="importmap">
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Iron Trial · 3D Combat Lab</title><link rel="stylesheet" href="./src/style.css?v=0.37.0-b5d88baa02cd7d99"><script type="importmap">
 {
   "imports": {
     "three": "./vendor/three/three.module.min.js",
     "@dimforge/rapier3d-compat": "./vendor/rapier/rapier.mjs",
-    "./src/arena.js": "./src/arena.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/attributes.js": "./src/attributes.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/balance.js": "./src/balance.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/bestiary.js": "./src/bestiary.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/brute.js": "./src/brute.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/camp.js": "./src/camp.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/castle/armour.js": "./src/castle/armour.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/castle/arsenal.js": "./src/castle/arsenal.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/castle/figure.js": "./src/castle/figure.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/castle/flesh.js": "./src/castle/flesh.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/castle/horrors.js": "./src/castle/horrors.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/castle/moves.js": "./src/castle/moves.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/castle/pose.js": "./src/castle/pose.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/castle/span.js": "./src/castle/span.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/castle/weapon.js": "./src/castle/weapon.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/control.js": "./src/control.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/creatures.js": "./src/creatures.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/drive.js": "./src/drive.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/duel.js": "./src/duel.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/dungeon.js": "./src/dungeon.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/face.js": "./src/face.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/feel.js": "./src/feel.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/footwork.js": "./src/footwork.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/forge.js": "./src/forge.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/gore.js": "./src/gore.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/harness.js": "./src/harness.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/heft.js": "./src/heft.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/hero.js": "./src/hero.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/hostgear.js": "./src/hostgear.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/impact.js": "./src/impact.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/inventory.js": "./src/inventory.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/items.js": "./src/items.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/levels.js": "./src/levels.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/loot.js": "./src/loot.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/main.js": "./src/main.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/maze.js": "./src/maze.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/models.js": "./src/models.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/monsters.js": "./src/monsters.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/outfit.js": "./src/outfit.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/pain.js": "./src/pain.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/physics.js": "./src/physics.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/props.js": "./src/props.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/quest.js": "./src/quest.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/ragdoll.js": "./src/ragdoll.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/rend.js": "./src/rend.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/scenery.js": "./src/scenery.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/scenes.js": "./src/scenes.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/shadow.js": "./src/shadow.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/sound.js": "./src/sound.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/stagger.js": "./src/stagger.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/story.js": "./src/story.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/strike.js": "./src/strike.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/suits.js": "./src/suits.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/surface.js": "./src/surface.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/techniques.js": "./src/techniques.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/torn.js": "./src/torn.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/training.js": "./src/training.js?v=0.36.0-1bad4c43eb7e0262",
-    "./src/wounds.js": "./src/wounds.js?v=0.36.0-1bad4c43eb7e0262"
+    "./src/arena.js": "./src/arena.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/attributes.js": "./src/attributes.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/balance.js": "./src/balance.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/bestiary.js": "./src/bestiary.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/brute.js": "./src/brute.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/camp.js": "./src/camp.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/castle/armour.js": "./src/castle/armour.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/castle/arsenal.js": "./src/castle/arsenal.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/castle/figure.js": "./src/castle/figure.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/castle/flesh.js": "./src/castle/flesh.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/castle/horrors.js": "./src/castle/horrors.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/castle/moves.js": "./src/castle/moves.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/castle/pose.js": "./src/castle/pose.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/castle/span.js": "./src/castle/span.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/castle/weapon.js": "./src/castle/weapon.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/control.js": "./src/control.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/creatures.js": "./src/creatures.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/drive.js": "./src/drive.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/duel.js": "./src/duel.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/dungeon.js": "./src/dungeon.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/face.js": "./src/face.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/feel.js": "./src/feel.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/footwork.js": "./src/footwork.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/forge.js": "./src/forge.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/gore.js": "./src/gore.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/harness.js": "./src/harness.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/heft.js": "./src/heft.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/hero.js": "./src/hero.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/hostgear.js": "./src/hostgear.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/impact.js": "./src/impact.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/inventory.js": "./src/inventory.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/items.js": "./src/items.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/levels.js": "./src/levels.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/loot.js": "./src/loot.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/main.js": "./src/main.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/map.js": "./src/map.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/maze.js": "./src/maze.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/models.js": "./src/models.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/monsters.js": "./src/monsters.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/outfit.js": "./src/outfit.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/pain.js": "./src/pain.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/physics.js": "./src/physics.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/props.js": "./src/props.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/quest.js": "./src/quest.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/ragdoll.js": "./src/ragdoll.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/rend.js": "./src/rend.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/scenery.js": "./src/scenery.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/scenes.js": "./src/scenes.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/shadow.js": "./src/shadow.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/sound.js": "./src/sound.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/stagger.js": "./src/stagger.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/story.js": "./src/story.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/strike.js": "./src/strike.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/suits.js": "./src/suits.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/surface.js": "./src/surface.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/techniques.js": "./src/techniques.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/torn.js": "./src/torn.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/training.js": "./src/training.js?v=0.37.0-b5d88baa02cd7d99",
+    "./src/wounds.js": "./src/wounds.js?v=0.37.0-b5d88baa02cd7d99"
   }
 }
 </script></head>
@@ -107,7 +108,7 @@
  <div id="campEdge"></div>
  <div class="buttons" id="campArms" role="group" aria-label="選擇兵器"></div>
  <p id="campNote"></p>
- <div class="buttons"><button id="campPack">打開物品欄</button><button id="campAgain">重新開始冒險</button><button id="campRefund">退回能力點</button><button class="sel" id="campDone">繼續前進</button></div>
+ <div class="buttons"><button id="campPack">物品欄與行商</button><button id="campAgain">重新開始冒險</button><button id="campRefund">退回能力點</button><button class="sel" id="campDone">繼續前進</button></div>
 </dialog>
 <dialog id="inventory" aria-labelledby="packTitle">
  <div class="worn"><h2 id="packTitle">裝備</h2><div id="doll"><canvas id="figure" width="560" height="672" aria-label="拖曳旋轉騎士"></canvas></div></div>
@@ -115,14 +116,15 @@
   <p id="packNote" role="status"></p>
   <div id="sellbox">拖到這裡賣掉</div>
   <div class="buttons"><button id="redeem" hidden></button><button id="tidy">整理</button><button id="sellPlain">賣掉普通品</button><button class="sel" id="packDone">繼續冒險</button></div>
+  <div id="shop" hidden><h3>營火行商</h3><div id="wares"></div></div>
   <div id="sheet"></div>
   <p class="how"><span class="by-mouse">拖曳移動 · 右鍵或雙擊穿脫 · 滑過看內容</span><span class="by-touch">點一下看內容 · 按住拖曳移動</span></p></div>
  <div id="tip" hidden></div>
 </dialog>
-<div id="names" aria-hidden="true"></div><div id="feed" role="status" aria-label="撿到的東西"></div>
+<canvas id="atlas" width="900" height="900" hidden aria-label="已探索的地圖"></canvas><div id="names" aria-hidden="true"></div><div id="feed" role="status" aria-label="撿到的東西"></div>
 <dialog id="done" aria-labelledby="doneTitle"><h2 id="doneTitle"></h2><p id="doneText"></p><div class="buttons"><button id="doneLeave">到訓練場</button><button id="doneAgain">再走一次</button><button class="sel" id="doneNext">下一關</button></div></dialog>
 <div class="hud">
-  <header><section class="brand"><strong>IRON TRIAL</strong><small>V0.36 · 地城冒險</small><div class="health-label mine"><b>你</b><span id="myhp">100 / 100</span></div><div class="bar mine"><i id="myhpbar"></i></div><div class="vigor"><b id="action">精力</b><span id="energy">100 / 100</span></div><div class="bar vigorbar"><i id="energybar"></i></div><div id="purse"></div><svg class="chart" id="mychart" viewBox="0 0 44 64" aria-label="你的傷勢"><circle class="head" data-s="ok" cx="22" cy="8" r="6"/><path class="trunk" d="M14 17h16l-2 21H16z"/><path class="armL" data-s="ok" d="M12 18 6 37"/><path class="armR" data-s="ok" d="M32 18 38 37"/><path class="legL" data-s="ok" d="M18 40 15 60"/><path class="legR" data-s="ok" d="M26 40 29 60"/></svg></section><section class="target"><button id="book">B 怪物圖鑑</button><div class="health-label"><b id="opponent">荒原獸人</b><span id="hp">100 / 100</span></div><div id="aim"></div><div class="bar"><i id="hpbar"></i></div><div id="balance"><span id="balanceLabel">失衡 0</span><div class="bar"><i id="balancebar"></i></div></div><div class="metrics"><span>命中 <b id="hits">0</b></span><span>上次部位 <b id="part">—</b></span><span>傷害 <b id="dmg">—</b></span></div><svg class="chart" id="foechart" viewBox="0 0 44 64" aria-label="敵人的傷勢"><circle class="head" data-s="ok" cx="22" cy="8" r="6"/><path class="trunk" d="M14 17h16l-2 21H16z"/><path class="armL" data-s="ok" d="M32 18 38 37"/><path class="armR" data-s="ok" d="M12 18 6 37"/><path class="legL" data-s="ok" d="M26 40 29 60"/><path class="legR" data-s="ok" d="M18 40 15 60"/></svg></section></header>
+  <header><section class="brand"><strong>IRON TRIAL</strong><small>V0.37 · 地城冒險</small><div class="health-label mine"><b>你</b><span id="myhp">100 / 100</span></div><div class="bar mine"><i id="myhpbar"></i></div><div class="vigor"><b id="action">精力</b><span id="energy">100 / 100</span></div><div class="bar vigorbar"><i id="energybar"></i></div><div id="purse"></div><svg class="chart" id="mychart" viewBox="0 0 44 64" aria-label="你的傷勢"><circle class="head" data-s="ok" cx="22" cy="8" r="6"/><path class="trunk" d="M14 17h16l-2 21H16z"/><path class="armL" data-s="ok" d="M12 18 6 37"/><path class="armR" data-s="ok" d="M32 18 38 37"/><path class="legL" data-s="ok" d="M18 40 15 60"/><path class="legR" data-s="ok" d="M26 40 29 60"/></svg></section><section class="target"><button id="book">B 怪物圖鑑</button><div class="health-label"><b id="opponent">荒原獸人</b><span id="hp">100 / 100</span></div><div id="aim"></div><div class="bar"><i id="hpbar"></i></div><div id="balance"><span id="balanceLabel">失衡 0</span><div class="bar"><i id="balancebar"></i></div></div><div class="metrics"><span>命中 <b id="hits">0</b></span><span>上次部位 <b id="part">—</b></span><span>傷害 <b id="dmg">—</b></span></div><svg class="chart" id="foechart" viewBox="0 0 44 64" aria-label="敵人的傷勢"><circle class="head" data-s="ok" cx="22" cy="8" r="6"/><path class="trunk" d="M14 17h16l-2 21H16z"/><path class="armL" data-s="ok" d="M32 18 38 37"/><path class="armR" data-s="ok" d="M12 18 6 37"/><path class="legL" data-s="ok" d="M26 40 29 60"/><path class="legR" data-s="ok" d="M18 40 15 60"/></svg><canvas id="mini" width="300" height="300" aria-label="小地圖，點一下放大"></canvas></section></header>
   <button id="rest" hidden>P　在營火整備</button>
   <div id="opening" hidden>F　處決</div>
   <section class="notice" id="notice">拉向一側蓄力、放開砍出 · 不拉：刺擊 · 右鍵拉向來刀方向格擋</section>
