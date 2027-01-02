@@ -48,8 +48,7 @@ const BUILD={
   const cart=M.merge([...Array.from({length:6},(_,i)=>M.wood(1.9,.045,.15,0,.02*hv(i),-.40+.16*i,i%2?W:0x49392a)),...[-.49,.49].map(z=>M.wood(2.3,.09,.08,-.1,-.05,z,G)),...[-.47,.47].flatMap(z=>[.16,.34].map(y=>M.wood(1.8,.12,.03,0,y,z,W))),...[-.85,0,.85].flatMap(x=>[-.49,.49].map(z=>M.wood(.07,.50,.05,x,.20,z,G))),M.tint(new T.CylinderGeometry(.045,.045,1.35,8).rotateX(PI/2).translate(.15,-.13,0),G),...[-.25,.25].map(z=>M.wood(.7,.06,.06,-1.1,-.06,z,W))]);
   wood.push(M.put(cart.rotateX(-.30).rotateZ(.16),4.55,.52,-2.60,.30),wheel(4.59,.50,-1.90,-.10,.30),wheel(3.45,.06,-.55,PI/2-.08,0));
   // Barrels and a broken siege mantlet.
-  const barrel=c=>M.form([[.001,0],[.20,0],[.245,.18],[.255,.32],[.245,.46],[.20,.64],[.19,.62],[.001,.62]],14,null,(x,y)=>C(abs(y-.13)<.02||abs(y-.51)<.02?0x34332f:c));
-  wood.push(M.put(barrel(W),3.55,0,-3.35),M.put(barrel(0x4c3c2a).rotateX(PI/2).translate(0,.24,0),3.05,0,-3.05,.9));
+  wood.push(M.put(M.barrel(W),3.55,0,-3.35),M.put(M.barrel(0x4c3c2a).rotateX(PI/2).translate(0,.24,0),3.05,0,-3.05,.9));
   for(let i=0;i<6;i++)wood.push(M.put(M.wood(.19,1.5-.22*(i%3),.05,-.5+.2*i,.72-.1*(i%3),0,i%2?W:G).rotateX(-.32).rotateZ(.06),-4.25,0,-1.9,.55));
   wood.push(M.put(M.merge([M.wood(1.3,.09,.07,0,.45,.02,G),M.wood(1.3,.09,.07,0,1.05,.02,G)]).rotateX(-.32).rotateZ(.06),-4.25,0,-1.9,.55));
   // The gallows stand further back in the fog.
@@ -81,14 +80,12 @@ const BUILD={
   for(const [x,z] of [[-3.95,-3.45],[3.95,-3.45],[-4.45,-.4],[4.45,-.4],[-1.18,-3.98],[1.18,-3.98]])stone.push(...M.pier(x,z,abs(x)<2?2.0:2.3,abs(x)<2?.11:.27,S,z>-1?(x<0?1.25:.85):0));
   for(const s of [-1,1])stone.push(M.tube(M.ogive(1.2,.02,8).slice(1,-1).map(([x,y])=>[s*2.75+x,2.15+y,-3.75]),[.085,.085],S,8,30));
   // Two tombs with the dead in stone upon them.
-  const tomb=(x,z,ry)=>{const list=[M.aged(M.block(.92,.14,2.05,S).translate(0,.07,0),S,{moss:0}),M.aged(M.block(.76,.50,1.86,D).translate(0,.38,0),D,{moss:0}),M.aged(M.block(.90,.12,2.02,S).translate(0,.68,0),S,{moss:0}),...[-1,1].flatMap(s=>[-.66,-.22,.22,.66].map(q=>M.tube(M.ogive(.15,.20,5).map(([a,b])=>[s*.395,.16+b,q+a]),[.018,.018],0x8d887e,6,20))),
-    M.ball(1,0,.80,.05,0x8d887e,.20,.10,.62,14),M.ball(1,0,.84,-.72,0x8d887e,.095,.095,.115,14),M.tint(M.box(.34,.08,.24,0,.78,-.74),0x7f7a70),...[-1,1].map(s=>M.ball(1,s*.075,.80,.66,0x8d887e,.07,.085,.26,10)),M.ball(1,0,.91,-.20,0x8d887e,.055,.05,.10,8),M.tint(M.box(.045,.030,.95,0,.905,.25),0x8d887e),M.tint(M.box(.20,.030,.045,0,.905,-.12),0x8d887e)];return list.map(g=>M.put(g,x,0,z,ry))};
-  stone.push(...tomb(-3.85,-1.55,.10),...tomb(3.9,1.15,-.12));
+  stone.push(...M.tomb(-3.85,-1.55,S,D,.10),...M.tomb(3.9,1.15,S,D,-.12));
   stone.push(...M.rubble(3.9,-1.35,.45,.5,13,[S,D],3,.09),...M.rubble(-4.1,2.1,.6,.7,14,[S,D],9,.10),...M.rubble(-1.8,3.9,.9,.25,6,[S,D],19,.05),...M.rubble(2.5,3.9,.9,.25,6,[S,D],29,.05));
   // Loose bones in the corners, an open grave slab.
   const r=dice(41);for(const [x,z] of [[3.5,-1.5],[-3.6,1.5],[-3.5,2.7],[3.6,2.8],[3.35,-2.15]]){bones.push(...M.skullAt(x,0,z,r(-1,1)));for(let i=0;i<5;i++)bones.push(...M.bone(x+r(-.35,.35),.022,z+r(-.3,.3),r(.2,.4),r(0,3)))}
   // Braziers, candles, chains.
-  for(const s of [-1,1]){const x=s*3.35,z=-2.75;iron.push(M.form([[.05,.92],[.20,.96],[.27,1.06],[.285,1.14],[.265,1.14],[.20,1.03],[.001,1.02]],14,null,()=>C(0x3c3835)).translate(x,0,z),...[0,1,2].map(i=>{const a=i*2.094+.5;return M.tube([[x+cos(a)*.30,0,z+sin(a)*.30],[x+cos(a)*.07,.52,z+sin(a)*.07],[x+cos(a)*.20,.98,z+sin(a)*.20]],[.018,.016,.016],0x34302d,6,12)}));for(let i=0;i<9;i++)wax.push(M.rock(.055,i,i%2?0x1a1210:0xff5a14,.8).translate(x+.12*cos(i*2.4),1.09,z+.12*sin(i*2.4)));fire.push([x,1.08,z+.02,.62],[x-.09,1.07,z+.05,.42],[x+.10,1.07,z+.04,.46])}
+  for(const s of [-1,1]){const x=s*3.35,z=-2.75;iron.push(...M.brazier(x,z));for(let i=0;i<9;i++)wax.push(M.rock(.055,i,i%2?0x1a1210:0xff5a14,.8).translate(x+.12*cos(i*2.4),1.09,z+.12*sin(i*2.4)));fire.push([x,1.08,z+.02,.62],[x-.09,1.07,z+.05,.42],[x+.10,1.07,z+.04,.46])}
   for(const [x,y,z,h] of [[-3.62,.74,-.72,.16],[-4.02,.74,-.66,.11],[3.62,.74,.30,.14],[-.55,0,-3.62,.20],[-.42,0,-3.55,.12],[.50,0,-3.60,.16],[.62,0,-3.66,.09],[3.0,0,-3.35,.13],[-2.9,0,-3.45,.10]]){wax.push(M.tint(new T.CylinderGeometry(.024,.029,h,9).translate(x,y+h/2,z),0xd8c9a0),M.ball(.045,x,y+.003,z,0xcbbb92,1,.22,1,8));fire.push([x,y+h-.005,z,.11])}
   for(const [x,z,y] of [[-2.9,-3.3,1.55],[2.85,-3.2,1.25],[3.15,-3.3,1.75]])for(let i=0;i<(4.4-y)/.085;i++)iron.push(M.tint(new T.TorusGeometry(.034,.010,5,10).scale(.72,1.25,1),0x4b4642).rotateY(i%2*PI/2).translate(x,y+i*.085,z));
   // Daylight comes down through an iron grate.
@@ -110,25 +107,32 @@ export function raise(id,clock={value:0},paint=null){
 }
 /** The stage: lights, sky and one place at a time. The number of lights never changes, so that no shader has to be built twice. */
 export function stage(scene,{calm=false,paint=null}={}){
- const clock={value:0},built=new Map,hemi=new T.HemisphereLight,key=new T.DirectionalLight,rim=new T.DirectionalLight,lamps=[0,1].map(()=>new T.PointLight(0xffffff,0,7,1.7));
+ const clock={value:0},built=new Map,hemi=new T.HemisphereLight,key=new T.DirectionalLight,rim=new T.DirectionalLight,lamps=[0,1,2].map(()=>new T.PointLight(0xffffff,0,7,1.7));
  key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{near:.2,far:24});key.shadow.bias=-.0006;key.shadow.normalBias=.012;
- scene.add(hemi,key,rim,...lamps);scene.background=new T.Color;scene.fog=new T.Fog(0,10,40);
+ scene.add(hemi,key,key.target,rim,...lamps);scene.background=new T.Color;scene.fog=new T.Fog(0,10,40);
  let now=null;
- return {
-  get spec(){return now},
-  show(id){
-   now=SCENES.find(s=>s.id===id)??SCENES[0];for(const g of built.values())g.visible=false;
-   if(!built.has(now.id)){const g=raise(now.id,clock,paint);built.set(now.id,g);scene.add(g)}built.get(now.id).visible=true;
+ const light=()=>{
    scene.background.set(now.sky);scene.fog.color.set(now.sky);[scene.fog.near,scene.fog.far]=now.fog;
    hemi.color.set(now.hemi[0]);hemi.groundColor.set(now.hemi[1]);hemi.intensity=now.hemi[2];
    for(const [l,[c,k,at]] of [[key,now.key],[rim,now.rim]]){l.color.set(c);l.intensity=k;l.position.set(...at)}
    {const q=now.reach??6.5;Object.assign(key.shadow.camera,{left:-q,right:q,top:q,bottom:-q});key.shadow.camera.updateProjectionMatrix()}
-   lamps.forEach((l,i)=>{const q=now.lamps[i];l.intensity=q?q[1]:0;if(q){l.color.set(q[0]);l.position.set(...q[2])}});
+   key.target.position.set(0,0,0);key.target.updateMatrixWorld();lamps.forEach((l,i)=>{const q=now.lamps[i];l.intensity=q?q[1]:0;if(q){l.color.set(q[0]);l.position.set(...q[2])}});
+ };
+ return {
+  get spec(){return now},clock,paint,
+  /** A place that somebody else has built. */
+  lend(spec,g){now=spec;for(const o of built.values())o.visible=false;scene.add(g);light()},
+  /** The light with the shadows goes along with whoever it is for. */
+  centre(x,z){key.target.position.set(x,0,z);key.target.updateMatrixWorld();key.position.set(now.key[2][0]+x,now.key[2][1],now.key[2][2]+z)},
+  show(id){
+   now=SCENES.find(s=>s.id===id)??SCENES[0];for(const g of built.values())g.visible=false;
+   if(!built.has(now.id)){const g=raise(now.id,clock,paint);built.set(now.id,g);scene.add(g)}built.get(now.id).visible=true;
+   light();
    return now;
   },
   step(dt){
    clock.value+=dt*(calm?.25:1);const t=clock.value;
-   lamps.forEach((l,i)=>{const q=now.lamps[i];if(q)l.intensity=q[1]*(1+(calm?.04:.13)*(sin(t*9+i*2)*.5+sin(t*17.3+i*5)*.3+sin(t*5.1+i)*.4))});
+   lamps.forEach((l,i)=>{const q=now.lamps[i];if(q)l.position.set(...q[2]);if(q)l.intensity=q[1]*(1+(calm?.04:.13)*(sin(t*9+i*2)*.5+sin(t*17.3+i*5)*.3+sin(t*5.1+i)*.4))});
   }
  };
 }

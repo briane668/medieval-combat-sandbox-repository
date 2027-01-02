@@ -64,7 +64,12 @@ export function masonry(H){
  const bone=(x,y,z,l,ry,c=0xaea07e)=>[tube([[-l/2,0,0],[0,.008,0],[l/2,0,0]],[.020,.011,.020],c,6,8),...[-1,1].map(s=>ball(.022,s*l/2,0,.011,c,1,1,1.3,6))].map(g=>put(g,x,y,z,ry));
  const wood=(w,h,d,x,y,z,c=0x4a3826,[rx,ry,rz]=[0,0,0])=>at(paint(new T.BoxGeometry(w,h,d),()=>C(c)).applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz))),x,y,z);
  const crow=(x,y,z,ry)=>[ball(1,0,.085,0,0x0b0b0e,.050,.055,.095,10),ball(.036,0,.145,.070,0x0b0b0e),spike([0,.143,.10],[0,-.12,1],.05,.012,0x1c1a18,1,5),slab([[-.022,0],[.022,0],[.034,.12],[-.034,.12]],.010,0x08080a).rotateX(-PI/2-.25).translate(0,.075,-.06),...[-1,1].map(s=>tint(box(.006,.045,.006,s*.018,.018,.01),0x171412))].map(g=>put(g,x,y,z,ry));
- return {merge,at,tint,box,paint,form,slab,ball,spike,tube,put,aged,block,rock,rubble,ogive,apex,wall,pier,tree,grass,grave,skullAt,bone,wood,crow};
+ /** The dead in stone upon it. */
+ const tomb=(x,z,S,D,ry=0,k=1)=>{const list=[aged(block(.92,.14,2.05,S).translate(0,.07,0),S,{moss:0}),aged(block(.76,.50,1.86,D).translate(0,.38,0),D,{moss:0}),aged(block(.90,.12,2.02,S).translate(0,.68,0),S,{moss:0}),...[-1,1].flatMap(s=>[-.66,-.22,.22,.66].map(q=>tube(ogive(.15,.20,5).map(([a,b])=>[s*.395,.16+b,q+a]),[.018,.018],0x8d887e,6,20))),
+    ball(1,0,.80,.05,0x8d887e,.20,.10,.62,14),ball(1,0,.84,-.72,0x8d887e,.095,.095,.115,14),tint(box(.34,.08,.24,0,.78,-.74),0x7f7a70),...[-1,1].map(s=>ball(1,s*.075,.80,.66,0x8d887e,.07,.085,.26,10)),ball(1,0,.91,-.20,0x8d887e,.055,.05,.10,8),tint(box(.045,.030,.95,0,.905,.25),0x8d887e),tint(box(.20,.030,.045,0,.905,-.12),0x8d887e)];return list.map(g=>put(g.scale(k,1,k),x,0,z,ry))};
+ const barrel=c=>form([[.001,0],[.20,0],[.245,.18],[.255,.32],[.245,.46],[.20,.64],[.19,.62],[.001,.62]],14,null,(x,y)=>C(abs(y-.13)<.02||abs(y-.51)<.02?0x34332f:c));
+ const brazier=(x,z)=>[form([[.05,.92],[.20,.96],[.27,1.06],[.285,1.14],[.265,1.14],[.20,1.03],[.001,1.02]],14,null,()=>C(0x3c3835)).translate(x,0,z),...[0,1,2].map(i=>{const a=i*2.094+.5;return tube([[x+cos(a)*.30,0,z+sin(a)*.30],[x+cos(a)*.07,.52,z+sin(a)*.07],[x+cos(a)*.20,.98,z+sin(a)*.20]],[.018,.016,.016],0x34302d,6,12)})];
+ return {merge,at,tint,box,paint,form,slab,ball,spike,tube,put,aged,block,rock,rubble,ogive,apex,wall,pier,tree,grass,grave,skullAt,bone,wood,crow,tomb,barrel,brazier};
 }
 // ---- Made of ---- one material for each kind of thing, shared by all places.
 const looks=new Map;
@@ -81,13 +86,13 @@ export function flames(list,clock){
   fragmentShader:`uniform float clock;varying vec2 q;varying float s;${VALUE}void main(){float t=clock*1.9+s,y=q.y,x=(q.x-.5)*2.;x+=(n2(vec2(y*2.6-t*1.5,s))-.5)*1.1*y;float r=abs(x)/(.62*pow(1.-y,.65)*(.55+.45*smoothstep(0.,.18,y))+.001),n=n2(vec2(x*3.,y*3.5-t*2.1)+s);float a=smoothstep(1.,.25,r+n*.55*y+y*.25)*smoothstep(0.,.07,y);vec3 c=mix(vec3(1.,.22,.02),vec3(1.,.78,.34),smoothstep(.75,.05,r+y*.55));gl_FragColor=vec4(c*a*1.25,a);}`}));
  m.renderOrder=3;return m;
 }
-/** Things in the air, moved by the graphics card alone. kind: 'rain', 'ash', 'dust' or 'ember'. */
-export function weather(kind,n,clock){
+/** Things in the air, moved by the graphics card alone, in a space that goes along with `centre`. kind: 'rain', 'ash', 'dust' or 'ember'. */
+export function weather(kind,n,clock,centre={value:new T.Vector2}){
  const r=dice(kind.length*31),rain=kind==='rain',P=[],S=[],V={rain:[-.9,-9.5,.2],ash:[.22,-.20,.05],dust:[.05,-.018,.03],ember:[.10,.42,0]}[kind],color={rain:[.62,.68,.74,.20],ash:[.72,.70,.66,.50],dust:[.95,.86,.66,.34],ember:[1,.42,.08,.9]}[kind];
  for(let i=0;i<n;i++){const p=[r(-8,8),r(0,6),r(-8,6)],s=r();P.push(...p);S.push(s,0);if(rain){P.push(...p);S.push(s,1)}}
  const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('seed',new T.Float32BufferAttribute(S,2));
- const m=new T.ShaderMaterial({uniforms:{clock,drift:{value:new T.Vector3(...V)},tone:{value:new T.Vector4(...color)},size:{value:{ash:5,dust:3.2,ember:4}[kind]??1}},transparent:true,depthWrite:false,blending:kind==='ember'||kind==='dust'?T.AdditiveBlending:T.NormalBlending,
-  vertexShader:`uniform float clock,size;uniform vec3 drift;attribute vec2 seed;varying float k;void main(){vec3 p=position+drift*clock*(.7+.6*seed.x);p.xz+=${rain?'0.':'vec2(sin(clock*.7+seed.x*40.),cos(clock*.6+seed.x*31.))*.16'};p=vec3(mod(p.x+8.,16.)-8.,mod(p.y,6.),mod(p.z+8.,14.)-8.);${rain?'p-=drift*.030*seed.y;':''}k=smoothstep(0.,.5,p.y)*smoothstep(6.,4.5,p.y)*(.4+.6*seed.x);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);gl_PointSize=size*(.5+seed.x);}`,
+ const m=new T.ShaderMaterial({uniforms:{clock,centre,drift:{value:new T.Vector3(...V)},tone:{value:new T.Vector4(...color)},size:{value:{ash:5,dust:3.2,ember:4}[kind]??1}},transparent:true,depthWrite:false,blending:kind==='ember'||kind==='dust'?T.AdditiveBlending:T.NormalBlending,
+  vertexShader:`uniform float clock,size;uniform vec2 centre;uniform vec3 drift;attribute vec2 seed;varying float k;void main(){vec3 p=position+drift*clock*(.7+.6*seed.x);p.xz+=${rain?'0.':'vec2(sin(clock*.7+seed.x*40.),cos(clock*.6+seed.x*31.))*.16'};p=vec3(mod(p.x+8.-centre.x,16.)-8.+centre.x,mod(p.y,6.),mod(p.z+8.-centre.y,14.)-8.+centre.y);${rain?'p-=drift*.030*seed.y;':''}k=smoothstep(0.,.5,p.y)*smoothstep(6.,4.5,p.y)*(.4+.6*seed.x);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);gl_PointSize=size*(.5+seed.x);}`,
   fragmentShader:`uniform vec4 tone;varying float k;void main(){${rain?'float a=1.;':'float a=smoothstep(.5,.1,length(gl_PointCoord-.5));'}gl_FragColor=vec4(tone.rgb,tone.a*a*k);}`});
  const o=rain?new T.LineSegments(g,m):new T.Points(g,m);o.frustumCulled=false;o.renderOrder=4;return o;
 }

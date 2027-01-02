@@ -190,8 +190,10 @@ export class Brain{
  warded(){if(this.random()<.92){this.rest=0;this.cover=null;this.hurt=Math.max(0,this.hurt-.5)}}
 }
 
+/** The plain fighting ground. */
+export const arena=p=>{p.x=clamp(p.x,-AREA.x,AREA.x);p.z=clamp(p.z,AREA.back,AREA.front)};
 export class Duel{
- constructor(me,foe,brain=new Brain){Object.assign(this,{me,foe,brain});this.spar=true;this.time=0;this.pieces=[];this.retarget()}
+ constructor(me,foe,brain=new Brain){Object.assign(this,{me,foe,brain});/* ground: keeps somebody {x, z} where one can stand. roam: nobody to fight, the player walks about */this.ground=arena;this.roam=false;this.spar=true;this.time=0;this.pieces=[];this.retarget()}
  retarget(){this.pieces.length=0;for(const [a,b] of [[this.me,this.foe],[this.foe,this.me]]){a.lab.limbShare=.6;a.lab.makeTarget(b.actor.a.j,SCALE*b.actor.a.size,b.actor.a.orc?1.08:1)}}
  /** walk: player's wish (-1..1). free: {target,active} while the mouse drives the arm directly. Returns what happened. */
  step(dt,walk,free=null){
@@ -200,8 +202,8 @@ export class Duel{
   if(!foe.down&&me.tech?.automatic!=='finish')foe.balance.step(dt);
   me.tech?.step(this,dt,events);
   if(me.tech?.action||me.tech?.automatic==='finish')walk=V();
-  const foeWalk=this.spar&&!foe.down&&!foe.balance.broken?this.brain.step(foe,me,dt):V();
-  this.move(me,foe,walk,dt,free);this.move(foe,me,foeWalk,dt,null);this.separate();
+  const foeWalk=this.spar&&!this.roam&&!foe.down&&!foe.balance.broken?this.brain.step(foe,me,dt):V();
+  this.move(me,foe,walk,dt,free);this.move(foe,me,foeWalk,dt,null);this.separate();if(this.ground!==arena)for(const f of this.roam?[me]:[me,foe])this.ground(f.actor.a,f.down?.15:.3*f.actor.a.size);
   for(const f of [me,foe]){
    const a=f.actor.a;a.t=this.time;if((f.calm-=dt)<=0)f.chain=0;f.shock=Math.max(0,f.shock-dt*2.2);
    const other=f===me?foe:me,w=f.wounds;
@@ -250,15 +252,15 @@ export class Duel{
  }
  move(f,other,walk,dt,free){
   const a=f.actor.a,s=f.strike,crawl=f.wounds.kneeling&&!f.grip&&!f.rams,n=f.bend>0||f.wounds.kneeling&&!crawl?0:Math.min(1,walk.length());
-  if(!f.down&&n>0){const pace=WALK*(f.tech?f.tech.stance.speed*(1+.04*f.tech.stats.agility):1)*f.pain.walk*(crawl?.4:f.wounds.pace)*(s.guarding||s.stuck||s.phase==='stun'?.6:1),d=walk.clone().normalize().multiplyScalar(n*pace*dt);a.x+=d.x;a.z+=d.z}
+  if(!f.down&&n>0){const pace=WALK*(this.roam&&f===this.me?1.85:1)*(f.tech?f.tech.stance.speed*(1+.04*f.tech.stats.agility):1)*f.pain.walk*(crawl?.4:f.wounds.pace)*(s.guarding||s.stuck||s.phase==='stun'?.6:1),d=walk.clone().normalize().multiplyScalar(n*pace*dt);a.x+=d.x;a.z+=d.z}
   a.x+=f.push.x*dt;a.z+=f.push.z*dt;f.push.multiplyScalar(Math.exp(-9*dt));
-  a.x=clamp(a.x,-AREA.x,AREA.x);a.z=clamp(a.z,AREA.back,AREA.front);
+  if(!(this.roam&&f===this.foe))this.ground(a,f.down?.15:.3*a.size);
   // Shoved back: the feet have to follow.
   const slide=f.wounds.kneeling?0:Math.min(.8,f.push.length()*.4),stride=f.down?0:Math.max(n,slide);a.mv+=(stride-a.mv)*ease(14,dt);a.phase+=(n||-slide)*dt*10;
   // Face the opponent, but commit to a direction once the cut is on its way.
   const locked=f.down||(free?n>0||free.active:s.cutting);
-  const look=!f.grip&&!f.rams&&!f.lifting?f.pose.grip:other.at;
-  if(!locked){const most=(f.skew?3.2:f===this.me?40:8)*dt;/* nobody that heavy spins round in a blink */a.yaw+=clamp(wrap(Math.atan2(look.x-a.x,look.z-a.z)-a.yaw)*Math.min(1,(f===this.me?12:7)*(f.wounds.kneeling?.3:1)*f.pain.walk*dt),-most,most)}
+  const look=this.roam?f===this.me&&n>0?{x:a.x+walk.x,z:a.z+walk.z}:null:!f.grip&&!f.rams&&!f.lifting?f.pose.grip:other.at;
+  if(!locked&&look){const most=(f.skew?3.2:f===this.me?40:8)*dt;/* nobody that heavy spins round in a blink */a.yaw+=clamp(wrap(Math.atan2(look.x-a.x,look.z-a.z)-a.yaw)*Math.min(1,(f===this.me?12:7)*(f.wounds.kneeling?.3:1)*f.pain.walk*dt),-most,most)}
  }
  separate(){
   const a=this.me.actor.a,b=this.foe.actor.a,x=a.x-b.x,z=a.z-b.z,d=Math.hypot(x,z);if(d>=GAP||d<1e-6||this.me.down||this.foe.down)return;
@@ -283,7 +285,7 @@ export class Duel{
   k.tug={...s.tug};k.kick=s.kick;k.time+=dt;
   // The wound stays at its place on the blade: haul the body there.
   const at=grip.clone().addScaledVector(V(0,1,0).applyQuaternion(a.pose.q),k.deep),off=at.sub(E),flat=off.clone().setY(0),far=flat.length();
-  if(far>1e-4&&!s.kick){const go=Math.min(far*(1-Math.exp(-22*dt)),4*dt);B.x=clamp(B.x+flat.x/far*go,-AREA.x,AREA.x);B.z=clamp(B.z+flat.z/far*go,AREA.back,AREA.front)}
+  if(far>1e-4&&!s.kick){const go=Math.min(far*(1-Math.exp(-22*dt)),4*dt);B.x+=flat.x/far*go;B.z+=flat.z/far*go;this.ground(B,.25)}
   b.heft.haul(off.clone().multiplyScalar(160).clampLength(0,42),dt);b.push.multiplyScalar(Math.exp(-20*dt));b.strike.stun(.25);b.chain=2;b.calm=1.4;
   s.wedge=E.clone().sub(grip).normalize().applyAxisAngle(V(0,1,0),-A.yaw).toArray();if(a.actor.left)s.wedge[0]*=-1;
   if(s.work>=STUCK.work&&k.time-(k.last??-1)>.26){
@@ -405,7 +407,7 @@ export class Duel{
  steady(b,charge){const s=b.strike;return charge<(b.species?.poise??.25)&&(s.cutting||s.phase==='wind'&&s.charge>.12)}
  /** A fallen fighter lets go: the weapon drops and settles flat. */
  drop(f,dt){
-  const p=f.pose;f.fallSpeed+=9*dt;p.grip=p.grip.clone().addScaledVector(f.fling,dt);f.fling.multiplyScalar(Math.exp(-(p.grip.y<=.05?9:.5)*dt));p.grip.x=clamp(p.grip.x,-AREA.x,AREA.x);p.grip.z=clamp(p.grip.z,AREA.back,AREA.front);p.grip.y=Math.max(.04,p.grip.y-f.fallSpeed*dt);if(p.grip.y<=.04)f.fallSpeed=0;
+  const p=f.pose;f.fallSpeed+=9*dt;p.grip=p.grip.clone().addScaledVector(f.fling,dt);f.fling.multiplyScalar(Math.exp(-(p.grip.y<=.05?9:.5)*dt));this.ground(p.grip,.06);p.grip.y=Math.max(.04,p.grip.y-f.fallSpeed*dt);if(p.grip.y<=.04)f.fallSpeed=0;
   const blade=V(0,1,0).applyQuaternion(p.q),flat=blade.clone().setY(0);if(flat.lengthSq()<1e-4)flat.set(1,0,0);
   flat.normalize();// the flat of the blade comes to lie on the floor
   const x=V(0,V(1,0,0).applyQuaternion(p.q).y<0?-1:1,0);p.q=p.q.clone().slerp(new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x,flat,V().crossVectors(x,flat))),ease(7,dt));

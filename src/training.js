@@ -39,6 +39,8 @@ export function training(duel,reset,release){
   reset(){
    eligible=duel.spar;kit.stats=current.stats;kit.reset();foe.lab.hp=kit.health;
   },
+  /** One more enemy in the same run. */
+  ready(){eligible=duel.spar},
   practice(){eligible=false},
   victory(){
    if(!eligible||me.down||current.wins>=20)return '';

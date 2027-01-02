@@ -60,7 +60,11 @@ export class Gore{
   this.rend=new Rend(scene,this);this.skewers=new Map;this.stumpShape=stumpGeometry();this.stumpLook=new T.MeshStandardMaterial({vertexColors:true,roughness:.4,side:T.DoubleSide});
   const first=new T.Mesh(this.stumpShape,this.stumpLook);first.visible=false;scene.add(first); // known to the renderer from the start
  }
- reset(){for(const p of this.mist)p.m.visible=false;this.rend.reset();this.skewers.clear();this.cuts.clear();this.leaks.length=0;this.bits.length=this.pools.length=0;this.stains=this.next=this.floor.count=this.drops.count=0;for(const s of this.stumps)this.scene.remove(s.m);for(const l of this.limbs)this.scene.remove(l.group);this.stumps=[];this.limbs=[]}
+ reset(){for(const p of this.mist)p.m.visible=false;this.rend.reset();this.skewers.clear();this.cuts.clear();this.leaks.length=0;this.bits.length=0;this.pools=[];this.stains=this.next=this.floor.count=this.drops.count=0;for(const s of this.stumps)this.scene.remove(s.m);for(const l of this.limbs)this.scene.remove(l.group);this.stumps=[];this.limbs=[]}
+ /** Everything that moves is over; what has soaked into the floor stays. */
+ settle(){const {stains,next,pools}=this,count=this.floor.count;for(const p of pools)p.k=Math.max(p.k,.9);this.reset();Object.assign(this,{stains,next,pools});this.floor.count=count}
+ /** All that lies about, as it is drawn. */
+ get litter(){return [...this.limbs.map(l=>l.group),...this.stumps.map(s=>s.m),...this.rend.halves.flatMap(h=>[h.group,...h.faces.map(f=>f.m)])]}
  /** Blood from `at`, thrown along `way`. */
  spray(at,way,count,speed,spread=.8,size=1){
   for(let i=0;i<count&&this.bits.length<DROPS;i++)this.bits.push({p:at.clone(),v:way.clone().multiplyScalar(speed*rnd(.35,1.1)).add(V(rnd(-1,1),rnd(-.3,1.1),rnd(-1,1)).multiplyScalar(spread)),r:rnd(.006,.017)*size*(Math.random()<.18?1.7:1),c:i%3});

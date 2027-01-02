@@ -173,3 +173,25 @@ body:not(.free) .fre,body.free .dir{display:none}
  #roster button,#wardrobe button{padding:8px 2px}
  .model{align-self:start;position:sticky;top:12px}
 }
+
+/* Dungeon */
+#aim{display:none;color:#ebc580;font-size:13px;margin-top:6px}
+body.roam #aim{display:block}
+body.roam .target :is(#hp,.bar,#balance,.metrics,.chart){display:none!important}
+#tale{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);width:min(620px,92vw);padding:18px 24px 14px;background:#14191aee;border:1px solid #978158;border-radius:10px;box-shadow:0 14px 44px #000a;pointer-events:auto;cursor:pointer;z-index:8}
+#tale[hidden]{display:none}
+#tale b{color:#eaca86;font-size:14px;letter-spacing:1px}#tale b:empty{display:none}
+#tale p{margin:6px 0 10px;font-size:18px;line-height:1.75;color:#f1eadb}
+#tale small{display:block;text-align:right;color:#9aa49f;font-size:12px}
+#done{width:min(440px,92vw);background:#1b2322;color:#eee6d4;padding:26px;border:1px solid #978158;border-radius:12px;text-align:center}
+#done::backdrop{background:#080d0ec4}
+#done h2{margin:0;font-size:24px}#done p{color:#bac5bf}
+#done .buttons{justify-content:center;flex-wrap:wrap}
+#touch-quest{display:none}
+@media (pointer:coarse) and (hover:none){
+ #touch-quest:not([hidden]){display:block;position:absolute;left:50%;top:calc(48% + 64px);transform:translate(-50%,-50%);pointer-events:auto;touch-action:manipulation;z-index:7;padding:11px 22px;border-radius:12px;background:#252d2bee;color:#f3e6cb;border:1px solid #c7b587;font-weight:700;font-size:15px}
+ #tale{bottom:calc(200px + env(safe-area-inset-bottom));padding:14px 16px 10px}#tale p{font-size:16px}
+}
+@media (pointer:coarse) and (hover:none) and (orientation:landscape){#tale{bottom:10px;width:min(520px,60vw)}}
+body.quest .guide,body.quest :is(#place,#spar,#debug,.controls a),body.talk .hud footer,body.talk .notice{display:none}
+.controls .buttons{flex-wrap:wrap}.controls button{white-space:nowrap}
