@@ -1,43 +1,43 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Iron Trial · 3D Combat Lab</title><link rel="stylesheet" href="./src/style.css?v=0.26.0-8386a02c44782f6e"><script type="importmap">
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Iron Trial · 3D Combat Lab</title><link rel="stylesheet" href="./src/style.css?v=0.26.0-dbf87a84d6b744bb"><script type="importmap">
 {
   "imports": {
     "three": "./vendor/three/three.module.min.js",
     "@dimforge/rapier3d-compat": "./vendor/rapier/rapier.mjs",
-    "./src/balance.js": "./src/balance.js?v=0.26.0-8386a02c44782f6e",
-    "./src/brute.js": "./src/brute.js?v=0.26.0-8386a02c44782f6e",
-    "./src/castle/armour.js": "./src/castle/armour.js?v=0.26.0-8386a02c44782f6e",
-    "./src/castle/arsenal.js": "./src/castle/arsenal.js?v=0.26.0-8386a02c44782f6e",
-    "./src/castle/figure.js": "./src/castle/figure.js?v=0.26.0-8386a02c44782f6e",
-    "./src/castle/flesh.js": "./src/castle/flesh.js?v=0.26.0-8386a02c44782f6e",
-    "./src/castle/horrors.js": "./src/castle/horrors.js?v=0.26.0-8386a02c44782f6e",
-    "./src/castle/moves.js": "./src/castle/moves.js?v=0.26.0-8386a02c44782f6e",
-    "./src/castle/pose.js": "./src/castle/pose.js?v=0.26.0-8386a02c44782f6e",
-    "./src/castle/span.js": "./src/castle/span.js?v=0.26.0-8386a02c44782f6e",
-    "./src/castle/weapon.js": "./src/castle/weapon.js?v=0.26.0-8386a02c44782f6e",
-    "./src/control.js": "./src/control.js?v=0.26.0-8386a02c44782f6e",
-    "./src/drive.js": "./src/drive.js?v=0.26.0-8386a02c44782f6e",
-    "./src/duel.js": "./src/duel.js?v=0.26.0-8386a02c44782f6e",
-    "./src/face.js": "./src/face.js?v=0.26.0-8386a02c44782f6e",
-    "./src/feel.js": "./src/feel.js?v=0.26.0-8386a02c44782f6e",
-    "./src/footwork.js": "./src/footwork.js?v=0.26.0-8386a02c44782f6e",
-    "./src/gore.js": "./src/gore.js?v=0.26.0-8386a02c44782f6e",
-    "./src/heft.js": "./src/heft.js?v=0.26.0-8386a02c44782f6e",
-    "./src/impact.js": "./src/impact.js?v=0.26.0-8386a02c44782f6e",
-    "./src/main.js": "./src/main.js?v=0.26.0-8386a02c44782f6e",
-    "./src/models.js": "./src/models.js?v=0.26.0-8386a02c44782f6e",
-    "./src/pain.js": "./src/pain.js?v=0.26.0-8386a02c44782f6e",
-    "./src/physics.js": "./src/physics.js?v=0.26.0-8386a02c44782f6e",
-    "./src/ragdoll.js": "./src/ragdoll.js?v=0.26.0-8386a02c44782f6e",
-    "./src/rend.js": "./src/rend.js?v=0.26.0-8386a02c44782f6e",
-    "./src/sound.js": "./src/sound.js?v=0.26.0-8386a02c44782f6e",
-    "./src/strike.js": "./src/strike.js?v=0.26.0-8386a02c44782f6e",
-    "./src/suits.js": "./src/suits.js?v=0.26.0-8386a02c44782f6e",
-    "./src/surface.js": "./src/surface.js?v=0.26.0-8386a02c44782f6e",
-    "./src/techniques.js": "./src/techniques.js?v=0.26.0-8386a02c44782f6e",
-    "./src/torn.js": "./src/torn.js?v=0.26.0-8386a02c44782f6e",
-    "./src/training.js": "./src/training.js?v=0.26.0-8386a02c44782f6e",
-    "./src/wounds.js": "./src/wounds.js?v=0.26.0-8386a02c44782f6e"
+    "./src/balance.js": "./src/balance.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/brute.js": "./src/brute.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/castle/armour.js": "./src/castle/armour.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/castle/arsenal.js": "./src/castle/arsenal.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/castle/figure.js": "./src/castle/figure.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/castle/flesh.js": "./src/castle/flesh.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/castle/horrors.js": "./src/castle/horrors.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/castle/moves.js": "./src/castle/moves.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/castle/pose.js": "./src/castle/pose.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/castle/span.js": "./src/castle/span.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/castle/weapon.js": "./src/castle/weapon.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/control.js": "./src/control.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/drive.js": "./src/drive.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/duel.js": "./src/duel.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/face.js": "./src/face.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/feel.js": "./src/feel.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/footwork.js": "./src/footwork.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/gore.js": "./src/gore.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/heft.js": "./src/heft.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/impact.js": "./src/impact.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/main.js": "./src/main.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/models.js": "./src/models.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/pain.js": "./src/pain.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/physics.js": "./src/physics.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/ragdoll.js": "./src/ragdoll.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/rend.js": "./src/rend.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/sound.js": "./src/sound.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/strike.js": "./src/strike.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/suits.js": "./src/suits.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/surface.js": "./src/surface.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/techniques.js": "./src/techniques.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/torn.js": "./src/torn.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/training.js": "./src/training.js?v=0.26.0-dbf87a84d6b744bb",
+    "./src/wounds.js": "./src/wounds.js?v=0.26.0-dbf87a84d6b744bb"
   }
 }
 </script></head>
@@ -60,13 +60,16 @@
   <section class="guide"><div class="readout"><b id="speed">0.0</b> m/s <span id="pitch">右臂抬舉 0°</span></div><div>WASD 移動 · 空白鍵 墊步</div><div>Q 反向連斬 · E 踢擊 · F 處決</div><div class="dir">按住左鍵＋拉向八方：蓄力</div><div class="dir">放開：砍向對角</div><div class="dir">不拉、直接按住再放開：刺擊（長劍）</div><div class="dir">刺中後：按住左鍵拖動拉扯 · 右鍵踢開</div><div>按住右鍵＋拉向來刀（紅箭頭）：格擋</div><div>被砍前一刻才舉：完美格擋</div><div class="dir">上砍頭 · 左右砍手 · 下方砍腿</div><div class="fre">按住左鍵拖曳：手臂跟著滑鼠</div><div class="fre">Shift＋上下拖曳：手臂升降</div><div>滾輪縮放 · C 顯示碰撞體</div></section></footer>
   <button id="touch-start" hidden>開始決鬥</button>
   <div id="touch-controls" aria-label="手機操作">
-    <div class="touch-shortcuts"><button id="touch-menu" aria-expanded="false">設定</button><button id="touch-reset">再戰</button><button data-tech="q">連斬</button><button data-tech="f">處決</button></div>
+    <div class="touch-shortcuts"><button id="touch-menu" aria-expanded="false">設定</button><span id="touch-defense">自動格擋</span><button id="touch-reset">再戰</button></div>
     <div class="touch-main">
-      <div id="touch-stick" role="group" aria-label="移動搖桿"><span class="stick-knob"></span><span class="stick-label">移動</span></div>
-      <div class="touch-actions">
-        <div class="touch-secondary"><button data-tech=" ">閃步</button><button data-tech="e">踢擊</button></div>
-        <div class="touch-combat"><button id="touch-guard">格擋<small>按住防禦</small></button><button id="touch-attack">攻擊<small>點擊／蓄力</small></button></div>
-      </div>
+      <div id="touch-stick" role="group" aria-label="左手移動搖桿"><span class="stick-knob"></span><span class="stick-label">移動</span></div>
+      <button id="touch-attack" aria-label="右手攻擊方向：按住選擇方向蓄力，放開揮砍">
+        <span class="attack-arrow" data-aim="2">↑</span><span class="attack-arrow" data-aim="1">↗</span>
+        <span class="attack-arrow" data-aim="0">→</span><span class="attack-arrow" data-aim="7">↘</span>
+        <span class="attack-arrow" data-aim="6">↓</span><span class="attack-arrow" data-aim="5">↙</span>
+        <span class="attack-arrow" data-aim="4">←</span><span class="attack-arrow" data-aim="3">↖</span>
+        <span class="attack-center">攻擊<small>放開揮砍</small></span>
+      </button>
     </div>
   </div>
 </div><div id="meRing" class="duel"><i class="shield"></i><i class="blow"></i></div><div id="foeRing" class="duel"><i class="shield"></i></div><div id="compass"><i class="ring"></i><i class="arrow"></i><b id="way"></b></div><div id="error" hidden></div><script type="module">

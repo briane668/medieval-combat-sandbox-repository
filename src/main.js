@@ -47,9 +47,9 @@ async function start(){
  const w=WEAPONS[kind];weaponMesh=new T.Mesh(parts[w.key],weaponMaterial);weaponMesh.castShadow=true;scene.add(weaponMesh);
  attack=false;buttons=0;Object.assign(aim,READY);before=null;me.kind=kind;if(!me.down){swing.reset(kind);strike.reset(kind);swing.body(player,READY,false,1/120);player.pose();me.place(1/120);lab.makeWeapon(kind,me.pose.grip,me.pose.q,true)}debugWeapon=new T.Group();for(let s of w.shape){const m=new T.Mesh(new T.BoxGeometry(...s.half.map(x=>x*2)),new T.MeshBasicMaterial({wireframe:true,color:0xf1c36b,depthTest:false,transparent:true,opacity:.7}));m.position.set(...s.at);debugWeapon.add(m)}debugWeapon.visible=debug;scene.add(debugWeapon);
  document.querySelectorAll('[data-weapon]').forEach(e=>e.classList.toggle('sel',e.dataset.weapon===kind));}
- const help=()=>touchUI?(directional?'點攻擊即可揮砍 · 長按蓄力 · 格擋自動對準來刀':'攻擊按住拖曳：手臂跟隨 · 格擋鍵防禦'):directional?'拉向一側蓄力、放開砍出 · 不拉：刺擊 · 右鍵拉向來刀方向格擋':'按住左鍵拖曳：拉回蓄力，甩出揮砍 · 右鍵格擋';
+ const help=()=>touchUI?(directional?'左手移動 · 右手選方向，放開揮砍 · 收刀後自動格擋':'攻擊按住拖曳：手臂跟隨 · 格擋鍵防禦'):directional?'拉向一側蓄力、放開砍出 · 不拉：刺擊 · 右鍵拉向來刀方向格擋':'按住左鍵拖曳：拉回蓄力，甩出揮砍 · 右鍵格擋';
  function reset(){clearTouch();Object.assign(player.a,{x:0,z:1.12,y:0,yaw:Math.PI});Object.assign(enemy.a,{x:0,z:0,y:0,yaw:0});Object.assign(aim,READY);attack=false;hitTimer=0;ending=null;gore.reset();feel.reset();keys.clear();me.reset(weaponKind);foe.reset();school.reset();duel.brain.reset();duel.retarget();rebuildDebug();choose(weaponKind);show(help(),3)}
- function setSpar(on){if(!on)school.practice();duel.spar=on;foe.strike.reset(foe.kind);if(foe.balance.broken)foe.strike.stun(foe.balance.broken);duel.brain.reset();$('spar').textContent=on?'T 敵人會出招':'T 敵人當木樁';$('spar').classList.toggle('sel',on);show(on?'獸人會出招：看紅色箭頭，右鍵拉向那一側格擋':'獸人站著讓你練習',3)}
+ function setSpar(on){if(!on)school.practice();duel.spar=on;foe.strike.reset(foe.kind);if(foe.balance.broken)foe.strike.stun(foe.balance.broken);duel.brain.reset();$('spar').textContent=on?'T 敵人會出招':'T 敵人當木樁';$('spar').classList.toggle('sel',on);show(on?(touchUI?'獸人會出招：收刀後自動格擋':'獸人會出招：看紅色箭頭，右鍵拉向那一側格擋'):'獸人站著讓你練習',3)}
  $('spar').onclick=()=>setSpar(!duel.spar);
  function toggleDebug(){debug=!debug;$('debug').classList.toggle('sel',debug);aimLine.visible=debug;debugWeapon.visible=debug;for(let o of debugParts)o.mesh.visible=debug}
  function setMode(on){me.tech.cancel();directional=on;attack=false;Object.assign(aim,READY);strike.reset(weaponKind);$('mode').textContent=on?'V 方向揮砍':'V 自由操控';document.body.classList.toggle('free',!on);show(help(),3)}
@@ -66,23 +66,24 @@ async function start(){
  canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;lastX=e.clientX;lastY=e.clientY;press(e,e.buttons);canvas.setPointerCapture(e.pointerId);e.preventDefault()});
  canvas.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;press(e,e.buttons);const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;if(me.tech.busy)return;if(directional||strike.guardHeld)strike.drag(dx*mirror,-dy);else if(attack)dragAim(aim,dx,dy,zoom/innerHeight,player.a.yaw,camera.quaternion,e.shiftKey)});
  addEventListener('pointerup',e=>{if(e.pointerType!=='touch')press(e,e.buttons)});canvas.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch')letGo()});canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom+Math.sign(e.deltaY)*.4,3.3,9);cam()},{passive:false});
- // Mobile-only assistance: two independent thumbs, tap-to-cut, optional aim,
- // a single buffered attack, and directional guard assistance.
- const stick=$('touch-stick'),touchMenu=$('touch-menu'),startButton=$('touch-start');
- let moveId=null,combatId=null,combatElement=null,bits=0,mx=0,mz=0,tx=0,ty=0,originX=0,originY=0,pending=null;
+ // Mobile-only dual thumb controls. The automatic guard is mutually exclusive
+ // with an attack, uses the normal guard/stamina rules, and releases after the threat.
+ const stick=$('touch-stick'),touchMenu=$('touch-menu'),startButton=$('touch-start'),attackPad=$('touch-attack');
+ let moveId=null,combatId=null,mx=0,mz=0,tx=0,ty=0,pending=null,padWay=2,autoGuard=false;
  let stickX=0,stickY=0,touchWaiting=touchUI,touchPaused=false;
  startButton.hidden=!touchWaiting;
  startButton.onclick=()=>{touchWaiting=false;startButton.hidden=true;show(help(),3)};
  function centerStick(){const id=moveId;moveId=null;mx=mz=0;stick.style.setProperty('--sx','0px');stick.style.setProperty('--sy','0px');if(id!==null&&stick.hasPointerCapture(id))stick.releasePointerCapture(id)}
+ function stopAutoGuard(){if(autoGuard){autoGuard=false;strike.guard(false)}}
  function finishCombat(cancel=false,ev=null){
-  const id=combatId,el=combatElement,was=bits;
-  combatId=null;combatElement=null;bits=0;
-  if(el){el.classList.remove('held');if(id!==null&&el.hasPointerCapture(id))el.releasePointerCapture(id)}
-  if(cancel){pending=null;if(was||buttons)letGo();return}
-  if(pending&&was===1){pending.held=false;pending.expires=time+.9;return}
-  if(was&&buttons)press(ev,0);
+  const id=combatId;combatId=null;
+  attackPad.classList.remove('held');attackPad.removeAttribute('data-direction');
+  if(id!==null&&attackPad.hasPointerCapture(id))attackPad.releasePointerCapture(id);
+  if(cancel){pending=null;if(id!==null||buttons)letGo();return}
+  if(pending){pending.held=false;pending.expires=time+.9;return}
+  if(buttons)press(ev,0);
  }
- function clearTouch(){centerStick();if(combatId!==null)finishCombat(true);pending=null}
+ function clearTouch(){centerStick();if(combatId!==null)finishCombat(true);pending=null;stopAutoGuard()}
  function menu(open){touchPaused=touchUI&&open;document.body.classList.toggle('touch-menu-open',open);touchMenu.setAttribute('aria-expanded',String(open));if(open)clearTouch()}
  function moveStick(e){
   const radius=34,x=e.clientX-stickX,y=e.clientY-stickY,n=Math.hypot(x,y),m=clamp((n-4)/(radius-4),0,1);
@@ -92,48 +93,54 @@ async function start(){
  stick.addEventListener('pointerdown',e=>{if(moveId!==null||school.panel.open||touchWaiting||touchPaused)return;e.preventDefault();moveId=e.pointerId;stickX=e.clientX;stickY=e.clientY;stick.setPointerCapture(moveId);moveStick(e)});
  stick.addEventListener('pointermove',e=>{if(e.pointerId===moveId)moveStick(e)});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(event,e=>{if(e.pointerId===moveId)centerStick()});
- function guardAssist(){
-  if(!strike.guardHeld||foe.down)return;
-  if(foe.strike.phase==='wind'||foe.strike.cutting){const way=mirrorWay(foe.strike.way);strike.guardWay=way===THRUST?0:way}
-  else if(foe.rams)strike.guardWay=2;
+ function selectDirection(e,initial=false){
+  const r=attackPad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=r.top+r.height/2-e.clientY;
+  if(Math.hypot(x,y)>r.width*.15)padWay=(Math.round(Math.atan2(y,x)/(Math.PI/4))+8)%8;
+  else if(initial)padWay=2;
+  attackPad.setAttribute('data-direction',String(padWay));
+  return facing()<0?mirrorWay(padWay):padWay;
  }
  function mobileTick(){
   if(!touchUI)return;
-  if(me.down||foe.down){pending=null;return}
-  if(bits===2){if(!me.tech.busy&&!strike.guardHeld&&!strike.stuck&&strike.phase!=='stun')strike.guard(true);guardAssist()}
-  if(!pending)return;
-  if(!pending.held&&time>pending.expires){pending=null;return}
-  if(me.tech.busy||strike.cutting||strike.phase==='wind'||strike.phase==='stun'||strike.guardHeld)return;
-  const p=pending;pending=null;press(p.event,1,p.way);if(!p.held)press(p.event,0);
+  if(me.down||foe.down){pending=null;stopAutoGuard();return}
+  if(pending&&!pending.held&&time>pending.expires)pending=null;
+  // The attack command always wins. A queued attack is never eaten by a guard.
+  if(pending){
+   stopAutoGuard();
+   if(me.tech.busy||strike.cutting||strike.phase==='wind'||strike.phase==='stun'||strike.guardHeld)return;
+   const p=pending;pending=null;press(p.event,1,p.way);if(!p.held)press(p.event,0);return;
+  }
+  // Anticipate the visible wind-up, but do not interrupt the player's own attack
+  // or recovery. Blocking can still cost stamina, break guard or miss by facing.
+  const threat=(foe.grip||foe.rams)&&(foe.strike.phase==='wind'||foe.strike.cutting&&!foe.strike.spent)&&me.at.distanceTo(foe.at)<2;
+  const canGuard=directional&&combatId===null&&!buttons&&!me.tech.busy&&me.grip&&me.tech.energy>0&&(strike.phase==='ready'||strike.guarding);
+  if(!threat||!canGuard){stopAutoGuard();return}
+  const incoming=mirrorWay(foe.strike.way);
+  strike.guardWay=foe.rams?2:incoming===THRUST?0:incoming;
+  if(!strike.guardHeld)strike.guard(true);
+  autoGuard=strike.guardHeld;
  }
- for(const [id,bit] of [['touch-attack',1],['touch-guard',2]]){
-  const el=$(id);
-  el.addEventListener('pointerdown',e=>{
-   if(school.panel.open||touchWaiting||touchPaused||me.down||foe.down)return;
-   if(combatId!==null){if(bit!==2||bits===2)return;finishCombat(true)}
-   e.preventDefault();combatId=e.pointerId;combatElement=el;bits=bit;originX=tx=e.clientX;originY=ty=e.clientY;el.setPointerCapture(combatId);el.classList.add('held');
-   if(bit===2){pending=null;press(e,2);guardAssist();return}
-   if(directional&&(strike.cutting||strike.phase==='wind'||strike.phase==='stun'||me.tech.busy)){
-    pending={event:{clientX:e.clientX,clientY:e.clientY},way:2,held:true,expires:time+.9};return;
-   }
-   pending=null;press(e,1,directional?2:null)
-  });
-  el.addEventListener('pointermove',e=>{
-   if(e.pointerId!==combatId)return;
-   const dx=e.clientX-tx,dy=e.clientY-ty;tx=e.clientX;ty=e.clientY;
-   if(bits===2)return;
-   if(directional){
-    if(strike.stuck){strike.drag(dx*mirror,-dy);return}
-    const x=(e.clientX-originX)*facing(),y=originY-e.clientY;
-    if(Math.hypot(x,y)>=14){const way=(Math.round(Math.atan2(y,x)/(Math.PI/4))+8)%8;if(pending)pending.way=way;else if(strike.phase==='wind'&&strike.held)strike.way=way}
-   }else if(attack&&!me.tech.busy)dragAim(aim,dx,dy,zoom/innerHeight,player.a.yaw,camera.quaternion,false)
-  });
-  el.addEventListener('pointerup',e=>{if(e.pointerId===combatId)finishCombat(false,e)});
-  for(const event of ['pointercancel','lostpointercapture'])el.addEventListener(event,e=>{if(e.pointerId===combatId)finishCombat(true)});
- }
+ attackPad.addEventListener('pointerdown',e=>{
+  if(school.panel.open||touchWaiting||touchPaused||me.down||foe.down||combatId!==null)return;
+  e.preventDefault();stopAutoGuard();combatId=e.pointerId;tx=e.clientX;ty=e.clientY;attackPad.setPointerCapture(combatId);attackPad.classList.add('held');
+  const way=selectDirection(e,true);
+  if(directional&&(strike.cutting||strike.phase==='wind'||strike.phase==='stun'||me.tech.busy)){
+   pending={event:{clientX:e.clientX,clientY:e.clientY},way,held:true,expires:time+.9};return;
+  }
+  pending=null;press(e,1,directional?way:null)
+ });
+ attackPad.addEventListener('pointermove',e=>{
+  if(e.pointerId!==combatId)return;
+  const dx=e.clientX-tx,dy=e.clientY-ty;tx=e.clientX;ty=e.clientY;
+  if(directional){
+   if(strike.stuck){strike.drag(dx*mirror,-dy);return}
+   const way=selectDirection(e);if(pending)pending.way=way;else if(strike.phase==='wind'&&strike.held)strike.way=way;
+  }else if(attack&&!me.tech.busy)dragAim(aim,dx,dy,zoom/innerHeight,player.a.yaw,camera.quaternion,false)
+ });
+ attackPad.addEventListener('pointerup',e=>{if(e.pointerId===combatId)finishCombat(false,e)});
+ for(const event of ['pointercancel','lostpointercapture'])attackPad.addEventListener(event,e=>{if(e.pointerId===combatId)finishCombat(true)});
  touchMenu.onclick=()=>menu(!document.body.classList.contains('touch-menu-open'));
  $('touch-reset').onclick=()=>{menu(false);touchWaiting=false;startButton.hidden=true;reset()};
- document.querySelectorAll('[data-tech]').forEach(el=>el.onclick=()=>{if(!touchWaiting&&!touchPaused)technique(el.dataset.tech)});
  const school=training(duel,reset,()=>{menu(false);clearTouch();if(!me.tech.busy)letGo();keys.clear()});
  function direction(){
   const held=(a,b)=>Number(keys.has(a)||keys.has(b));
@@ -209,8 +216,9 @@ async function start(){
  $('balance').classList.toggle('broken',balance.broken>0);
  school.draw();
  if(touchUI){
-  $('touch-attack').querySelector('small').textContent=pending?'已預約':bits===1&&strike.phase==='wind'?wayOf(strike.way).label+' '+Math.round(strike.charge*100)+'%':'點擊／蓄力';
-  $('touch-guard').querySelector('small').textContent=strike.guarding?'防禦中':'按住防禦';
+  attackPad.querySelector('small').textContent=pending?'已預約':combatId!==null&&strike.phase==='wind'?Math.round(strike.charge*100)+'%':'放開揮砍';
+  const defense=$('touch-defense');defense.textContent=strike.guarding?'格擋中':(strike.phase==='wind'||strike.cutting||strike.phase==='follow')?'攻擊中':'自動格擋';
+  defense.classList.toggle('active',strike.guarding);
  }
  $('hp').textContent=lab.hp+' / 100';$('hpbar').style.width=lab.hp+'%';$('myhp').textContent=foeLab.hp+' / '+me.tech.health;$('myhpbar').style.width=(100*foeLab.hp/me.tech.health)+'%';$('hits').textContent=lab.hits;$('part').textContent=lab.lastHit?.label??'—';$('dmg').textContent=lab.lastHit?.damage??'—';$('speed').textContent=lab.tipSpeed.toFixed(1);$('pitch').textContent='右臂抬舉 '+Math.round(swing.aim.raise*180/Math.PI)+'°';chart($('mychart'),me.wounds);chart($('foechart'),foe.wounds);renderer.render(scene,camera)}
  reset();renderer.compile(scene,camera);let last=performance.now(),acc=0;
