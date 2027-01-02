@@ -44,4 +44,4 @@ export function giveFace(source){
  return g;
 }
 /** Show what a Pain says on the head of an actor, also when the head lies somewhere else. */
-export function wear(head,pain){if(!head.m.morphTargetInfluences)return;head.m.morphTargetInfluences[0]=pain.jaw;head.m.morphTargetInfluences[1]=pain.hate;head.holes.uniforms.flare.value=pain.fire}
+export function wear(head,pain){head.holes.uniforms.flare.value=pain.fire;if(!head.m.morphTargetInfluences)return;head.m.morphTargetInfluences[0]=pain.jaw;head.m.morphTargetInfluences[1]=pain.hate}

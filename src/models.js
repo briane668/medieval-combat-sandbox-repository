@@ -1,3 +1,4 @@
+import {dressMonster} from './creatures.js';
 import * as T from 'three';
 import {figureParts} from './castle/figure.js';
 import {arsenalParts} from './castle/arsenal.js';
@@ -76,7 +77,7 @@ export function makeActor(scene,parts,orc=false){
   /** Joints that were cut off, and where: see wounds.js. */
   const lost=new Set,cuts=[];
   /** left: the weapon is in the left hand. */
-  const actor={left:false,a,group,meshes,lost,cuts,pose(){pose(a)},
+  const actor={dress(spec){dressMonster(actor,parts,spec,helpers)},left:false,a,group,meshes,lost,cuts,pose(){pose(a)},
   /** Put on a suit (suits.js). Wounds stay: they belong to the bones. The old one is thrown away. */
   wear(id){
    const suit=suitOf(id);for(const o of meshes.splice(plain)){group.remove(o.m);o.m.material.dispose()}

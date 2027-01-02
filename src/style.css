@@ -138,3 +138,35 @@ body:not(.free) .fre,body.free .dir{display:none}
  #touch-stick,#touch-controls #touch-attack{width:120px}
  .touch-shortcuts{max-width:none;flex-wrap:nowrap;gap:8px}
 }
+#book{font-size:12px;margin-bottom:6px;color:#ebcc88;letter-spacing:1px;padding:4px 10px}
+#opponent.rage{color:#ff975a}
+#pierce{position:fixed;top:26%;left:50%;transform:translateX(-50%);background:#411e1bef;padding:6px 14px;border:1px solid #d7925c;color:#ffe2a3;pointer-events:none}
+#bestiary{padding:0;width:min(950px,96vw);max-height:94vh;color:#eee4cc;background:#191f20;border:1px solid #88714c;border-radius:10px;box-shadow:0 26px 100px #0009}
+#bestiary::backdrop{background:#080c10cf}
+.folio{display:grid;grid-template-columns:21% 47% 32%;align-items:center}
+.catalog,.profile{padding:22px}.catalog{padding-right:10px}
+#roster{display:grid;gap:7px;margin-top:24px}
+#roster button{text-align:left;padding:12px 7px;border-color:transparent;background:transparent;font-size:15px}
+#roster small{color:#ad986e;font:13px Georgia;margin-right:12px}
+#roster button[aria-pressed=true],#roster button:hover{color:#ffde9e;border-color:#97784988;background:#45382599}
+.model{position:relative;background:radial-gradient(ellipse at 50% 44%,#617074,#273237 55%,#191f20 76%)}
+#study{width:100%;height:auto;cursor:grab}#study:active{cursor:grabbing}
+.model>div{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:15px;align-items:center;font-size:12px;color:#bbc6bf}
+.profile h2{margin:6px 0;font-size:32px;letter-spacing:3px}
+.profile h3{color:#ddbf83;letter-spacing:3px;font-size:14px;margin:20px 0 4px}
+.profile p{line-height:1.65;margin:0 0 20px;color:#c2c9c5}
+#vitals{border-bottom:1px solid #be9f6444;padding:0 0 15px;color:#e2c797}
+.profile button{width:100%;margin-top:8px;padding:10px}
+@media(max-width:800px){.folio{grid-template-columns:50% 50%}.catalog{grid-column:1/-1;padding:12px}#roster{grid-template-columns:repeat(3,1fr);margin:6px 0 0}#roster button{font-size:13px;padding:6px}#roster small{margin-right:4px}.profile{padding:12px}.profile h2{font-size:22px}.profile p{font-size:13px}.profile button{white-space:normal}.model>div{bottom:-30px}}
+#book{pointer-events:auto}
+#study{touch-action:none}
+#bestiary{overflow:auto;touch-action:pan-y}
+@media(pointer:coarse) and (hover:none){
+ #book{margin:0;padding:4px 8px;min-height:28px}
+ #opponent{font-size:11px}
+}
+@media(max-width:550px){
+ .profile h3{margin-top:10px}.profile p{margin-bottom:8px}
+ #roster{gap:2px}#roster button{padding:8px 2px}
+ .model{align-self:start;position:sticky;top:12px}
+}

@@ -86,7 +86,7 @@ export class Sound{
  say(name,{gain=1,pan=0,weary=0,after=0}={}){
   this.played[name]=(this.played[name]??0)+1;const c=this.ctx,line=VOICE[name];if(!this.on||!c||c.state!=='running')return;
   const now=c.currentTime,who=line.man?'man':'orc',old=(this.voice??={})[who];if(old&&now<old.until){if(line.weight<old.weight)return;for(const g of old.nodes){g.gain.cancelScheduledValues(now);g.gain.setTargetAtTime(0,now+after,.02)}}
-  const out=this.side(line.man?this.out:this.mouth??=this.throat(c),pan),pitch=1-.14*weary;
+  const out=this.side(line.man?this.out:this.mouth??=this.throat(c),pan),pitch=(line.man?1:this.enemyPitch??1)*(1-.14*weary);
   const nodes=line.r.map(([n,v,sp,d=0,l])=>this.take([n,v,sp,d+after,l],out,gain,pitch)).filter(Boolean);this.voice[who]={weight:line.weight,until:now+after+(line.weight>3?1.3:.5),nodes};
  }
  /** Browsers only allow sound after a click or a key. */

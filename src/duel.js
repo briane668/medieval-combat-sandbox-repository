@@ -1,3 +1,4 @@
+import {opening,eclipsed} from './monsters.js';
 import {Techniques} from './techniques.js';
 import {Footwork} from './footwork.js';
 import {Balance} from './balance.js';
@@ -123,7 +124,7 @@ export function bladesMeet(p,q,r,s){
 /** The opponent's head. Everything it does goes through the same Strike as the player's mouse. */
 export class Brain{
  constructor(random=Math.random){this.random=random;this.reset()}
- reset(){this.rest=1.05;this.side=1;this.sideTime=0;this.attack=null;this.seen=null;this.guardTime=0;this.hurt=0;this.cover=null;this.repeats=0;this.lastWay=-1}
+ reset(){this.enraged=false;this.pattern=0;this.rest=1.05;this.side=1;this.sideTime=0;this.attack=null;this.seen=null;this.guardTime=0;this.hurt=0;this.cover=null;this.repeats=0;this.lastWay=-1}
  /** The weapon arm is gone: get the weapon back with the other hand. */
  fetch(me,foe){
   this.attack=this.cover=this.seen=null;this.rest=.3;me.stoop=false;if(me.lifting||me.strike.phase==='stun')return V();
@@ -140,13 +141,16 @@ export class Brain{
  step(me,foe,dt){
   const r=this.random,s=me.strike,o=foe.strike,dist=me.at.distanceTo(foe.at);
   if(!me.grip&&!me.rams)return this.fetch(me,foe);
+  const style=me.grip&&me.species?.moves?me.species:null;
+  const rage=eclipsed(me,foe.lab.hp);
+  if(rage&&!this.enraged){this.enraged=true;this.pattern=0}
   this.hurt=Math.max(0,this.hurt-dt*.35);this.sideTime-=dt;if(this.sideTime<=0){this.sideTime=.8+r()*1.6;this.side=r()<.25?0:r()<.5?-1:1}
   // Watch the opponent: every new wind-up, or change of side, has to be read again. That is what feints beat.
   const danger=!foe.down&&(o.phase==='wind'||o.cutting)&&dist<1.75;
   if(!danger)this.seen=null;
   else if(!this.seen||(this.seen.way!==o.way&&!o.cutting)){
    const fresh=!this.seen;if(fresh){this.repeats=o.way===this.lastWay?this.repeats+1:0;this.lastWay=o.way}
-   const will=fresh?r()<Math.min(.94,.64+.15*this.repeats+.23*this.hurt):this.seen.will;
+   const will=fresh?r()<Math.min(.94,(style?.guard??.64)+.15*this.repeats+.23*this.hurt):this.seen.will;
    this.seen={way:o.way,side:r()<.5?0:4,wait:(.17+r()*.13)*me.pain.slow/(1+.22*this.hurt),will};
   }
   if(this.seen)this.seen.wait-=dt;
@@ -161,18 +165,24 @@ export class Brain{
    const a=this.attack;a.time+=dt;
    if(s.phase==='stun'){this.attack=null;s.release();this.rest=.2+r()*.3}
    else if(a.feint&&a.time>a.hold*.5){s.way=a.feint.way;a.feint=null;a.hold+=.22}
-   else if(a.time>=a.hold&&(dist<(me.rams?1.3:1.34)||a.time>a.hold+.9)){s.release();this.attack=null;this.rest=(.61+r()*.56)*me.pain.slow}
-  }else if(this.rest<=0&&!(me.grip&&this.seen?.will&&this.guardTime<1.5)&&!foe.down&&s.phase==='ready'&&!s.guardHeld&&dist<1.55){
-   // After a block, use the opening for a direct upper-body cut.
-   const answer=o.phase==='stun';
-   s.way=me.rams?2:answer?1+Math.floor(r()*3):this.pick(me,foe);s.press();
-   this.attack={time:0,hold:(answer?.64:.52+r()*.30)*me.pain.slow,feint:!answer&&!me.rams&&r()<.18?{way:(s.way+3+Math.floor(r()*3))%8}:null};
+   else if(a.time>=a.hold&&(dist<(me.rams?1.3:1.34)||a.time>a.hold+.9)){s.release();this.attack=null;this.rest=(a.rest??(.61+r()*.56))*me.pain.slow}
+  }else if(this.rest<=0&&!(me.grip&&this.seen?.will&&this.guardTime<1.5)&&!foe.down&&s.phase==='ready'&&!s.guardHeld&&dist<Math.max(1.55,style?.range??0)){
+   if(style){
+    const next=opening(style,this.pattern++,rage);
+    s.way=next.way;s.press();
+    this.attack={...next,time:0,hold:next.hold*me.pain.slow};
+   }else{
+    // After a block, use the opening for a direct upper-body cut.
+    const answer=o.phase==='stun';
+    s.way=me.rams?2:answer?1+Math.floor(r()*3):this.pick(me,foe);s.press();
+    this.attack={time:0,hold:(answer?.64:.52+r()*.30)*me.pain.slow,feint:!answer&&!me.rams&&r()<.18?{way:(s.way+3+Math.floor(r()*3))%8}:null};
+   }
   }
   // Footwork: close in to strike, otherwise circle just outside.
-  const want=this.attack?1.06:this.rest<.45?1.18:1.40,to=foe.at.sub(me.at).normalize(),walk=V();
+  const want=this.attack?(style?.kind==='mace'?.91:1.06):this.rest<.45?1.18:(style?.range??1.40),to=foe.at.sub(me.at).normalize(),walk=V();
   if(foe.down||s.cutting||s.phase==='stun')return walk;
   if(Math.abs(dist-want)>.06)walk.addScaledVector(to,clamp((dist-want)*3,-.75,.8));
-  if(!this.attack)walk.add(V(to.z,0,-to.x).multiplyScalar(this.side*.38));
+  if(!this.attack)walk.add(V(to.z,0,-to.x).multiplyScalar(this.side*(style?.circle??.38)));
   return walk;
  }
  struck(way){this.hurt=Math.min(2,this.hurt+1);if(this.random()<.25+.3*this.hurt)this.cover={way:mirrorWay((way+7+Math.floor(this.random()*3))%8),time:.9};else this.rest=Math.min(this.rest,.1)}
@@ -196,13 +206,14 @@ export class Duel{
    const a=f.actor.a;a.t=this.time;if((f.calm-=dt)<=0)f.chain=0;f.shock=Math.max(0,f.shock-dt*2.2);
    const other=f===me?foe:me,w=f.wounds;
    if(w.bleed&&!f.down){f.bled+=w.bleed*dt;while(f.bled>=1){f.bled--;other.lab.hp=Math.max(0,other.lab.hp-1)}if(!other.lab.hp){f.collapse(null);events.push({type:'down',who:f,bled:true})}}
-   f.pain.step(dt,{pinned:other.skew?.who===f,health:other.lab.hp,cutting:f.strike.cutting,winding:f.strike.phase==='wind',down:f.down});
+   f.pain.step(dt,{pinned:other.skew?.who===f,health:other.lab.hp*100/(f.species?.health??100),cutting:f.strike.cutting,winding:f.strike.phase==='wind',down:f.down});
    if(f.down){f.plan=null;f.doll.step();a.j.set(f.doll.p);this.drop(f,dt);continue}
    f.kneel+=((w.kneeling||f.balance.broken>.32?1:0)-f.kneel)*ease(9,dt);if(!f.balance.broken&&!f.grip&&w.hand&&f.fetch(dt))events.push({type:'armed',who:f});Object.assign(a,{knee:Math.max(f.kneel,soft(f.bend)),kneeLeft:w.out('legL'),limp:w.pace<1?(w.state.legR==='hurt'?-1:1):0});f.strike.slow=f.tempo*w.slow*f.pain.slow;f.strike.heavy=f.pain.slow;f.strike.low=Math.max(other.kneel,soft(other.bend));
+   if(f===foe&&eclipsed(f,me.lab.hp))f.strike.slow*=.85;
    const plan=f.strike.step(f.swing.aim,dt,f.tech),own=f===me&&free&&f.strike.phase==='ready';
    if(f.strike.phase==='ready'&&!own){
     const breathing=Math.sin(a.t*(2.5+f.pain.agony*1.9)+a.seed);
-    plan.target={sweep:a.orc?-.68:READY.sweep,raise:(f.tech?.stance.raise??.24)+.028*breathing-.13*(w.slow-1)};
+    plan.target={sweep:a.orc?-.68:READY.sweep,raise:(f.tech?.stance.raise??f.species?.raise??.24)+.028*breathing-.13*(w.slow-1)};
    }
    f.plan=own?free:plan;f.sharp=own?free.active:f.strike.sharp;
    f.swing.body(f.actor,f.plan.target,f.plan.active,dt,f.plan);
@@ -343,7 +354,7 @@ export class Duel{
    const burst=b.pain.hit(hit.force,side,hit.id,{vertical:swingWay.y,lost:!!wound&&wound.state!=='hurt'});
    if(burst&&a.lab.hp>0)events.push({type:'roar',who:b});
    const ends=[];if(a.lab.hp===0)this.finish(a,b,blow,plan,ends);
-   else if(stab&&hit.id==='torso'&&a.strike.cutting){ // in to the hilt, and there it stays
+   else if(a===this.me&&stab&&hit.id==='torso'&&a.strike.cutting){ // in to the hilt, and there it stays
     const A=b.actor.a,P=bone(A,0),N=bone(A,1),p=bladesMeet(a.pose.grip,a.pose.end,P,N).point;a.skew={who:b,f:clamp(p.sub(P).dot(N.clone().sub(P))/N.distanceToSquared(P),.22,.62),deep:.52,time:0,wrenches:0,tug:{x:0,y:0}};
     a.strike.stick();b.push.set(0,0,0);b.strike.stun(.3);ends.push({type:'stab',by:a,who:b,point:hit.point});
    }
