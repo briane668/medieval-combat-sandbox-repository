@@ -48,3 +48,55 @@ body:not(.free) .fre,body.free .dir{display:none}
 #training .buttons{justify-content:flex-end;flex-wrap:wrap;margin:16px 0 0}
 #refund{margin-right:auto}
 @media(max-height:700px){.guide{font-size:11px;line-height:1.45}.hud{padding:12px}.controls,.guide{padding:9px 12px}}
+
+/* Touch edition: keep the desktop HUD and keyboard/mouse controls unchanged. */
+#touch-controls{display:none}
+@media (pointer:coarse) and (hover:none){
+ html,body{overscroll-behavior:none}
+ .hud{padding:7px;user-select:none;-webkit-user-select:none}
+ .hud header{gap:6px;align-items:stretch}
+ .hud header section{flex:1;min-width:0;padding:7px 9px;border-radius:7px;pointer-events:none;font-size:12px}
+ .brand strong{font:700 14px Georgia,serif;letter-spacing:1.5px}
+ .brand small,.target .eyebrow,.chart,.metrics{display:none}
+ .health-label,.vigor{gap:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+ .mine{margin-top:4px}.hud header .bar{height:6px;margin:4px 0}
+ .vigor{font-size:10px;margin-top:3px}.hud header .vigorbar{height:4px;margin:3px 0 0}
+ .target .health-label{margin-top:3px}
+ #balance:not([hidden]){font-size:10px;margin:6px 0 0;gap:4px}
+ #balance .bar{height:4px;margin:0}
+ .guide{display:none}
+ .hud footer{display:none}
+ body.touch-menu-open .hud footer{display:block;position:absolute;left:7px;right:7px;bottom:calc(152px + env(safe-area-inset-bottom));z-index:6}
+ .hud footer .controls{max-width:460px;max-height:42dvh;overflow-y:auto;padding:10px;touch-action:pan-y;pointer-events:auto}
+ .hud footer .buttons{flex-wrap:wrap;gap:5px;margin-bottom:5px}
+ .hud footer button,.hud footer a{font-size:12px;min-height:36px;padding:6px 9px}
+ .hud footer label{margin-top:8px}
+ .notice{top:100px;white-space:normal;width:max-content;max-width:calc(100vw - 22px);text-align:center;font-size:12px;padding:6px 9px;z-index:4}
+ #opening{bottom:calc(158px + env(safe-area-inset-bottom));font-size:13px;padding:6px 12px;letter-spacing:1px}
+ #touch-controls{display:block;position:absolute;bottom:calc(8px + env(safe-area-inset-bottom));left:12px;right:12px;z-index:5;pointer-events:none}
+ #touch-controls button,#touch-stick{touch-action:none;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+ #touch-controls button{font-family:inherit;font-size:13px;font-weight:600;min-height:36px;padding:6px 10px;border-radius:9px;background:#252d2bde;border-color:#b5b19980;color:#f3e6cb}
+ #touch-controls button:active,#touch-controls button.held,#touch-menu[aria-expanded=true]{background:#d0bd8f;color:#212626}
+ .touch-shortcuts{display:flex;justify-content:center;gap:6px;margin-bottom:7px}
+ .touch-main{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+ #touch-stick{width:100px;height:100px;position:relative;border:1px solid #c2c4a778;border-radius:50%;background:#202725a6;flex:none;--sx:0px;--sy:0px}
+ .stick-knob{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;border:1px solid #ded3a7aa;background:#c1b892a8;transform:translate(var(--sx),var(--sy));pointer-events:none}
+ .stick-label{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:10px;color:#f3e6cb;pointer-events:none}
+ .touch-secondary,.touch-combat{display:flex;justify-content:flex-end;gap:7px}
+ .touch-secondary{margin-bottom:5px}
+ #touch-controls .touch-combat button{width:70px;height:62px;font-size:15px;border-radius:12px}
+ #touch-controls #touch-attack{background:#6b5037e8;border-color:#d7bc8c}
+ #touch-controls #touch-guard{background:#355461e8;border-color:#9fc4d2}
+ #touch-controls .touch-combat button.held{background:#d0bd8f;color:#212626}
+ .touch-combat small{display:block;font-size:9px;font-weight:400;white-space:nowrap;margin-top:2px}
+ #training{max-height:90dvh;overflow-y:auto;padding:14px}
+ #training .buttons button{min-height:40px}
+}
+@media (pointer:coarse) and (hover:none) and (orientation:landscape){
+ .hud header section{flex:0 1 175px}
+ .notice{top:8px;max-width:38vw}
+ #touch-controls{left:12px;right:12px}
+ .touch-shortcuts{position:absolute;bottom:0;left:50%;transform:translateX(-50%);margin:0;flex-wrap:wrap;max-width:210px}
+ body.touch-menu-open .hud footer{left:50%;right:auto;bottom:54px;transform:translateX(-50%);width:min(440px,65vw)}
+ #opening{bottom:54px}
+}

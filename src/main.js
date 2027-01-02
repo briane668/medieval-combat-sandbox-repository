@@ -13,13 +13,14 @@ import {Feel} from './feel.js';
 import {wear} from './face.js';
 const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),UP=V(0,1,0);
 async function start(){
- const view=$('viewport'),renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.setClearColor(0x333a36);view.append(renderer.domElement);
+ const touchUI=matchMedia('(pointer:coarse) and (hover:none)').matches;
+ const view=$('viewport'),renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,touchUI?1.25:1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.setClearColor(0x333a36);view.append(renderer.domElement);
  const scene=new T.Scene;scene.background=new T.Color(0x353b36);scene.add(new T.HemisphereLight(0xc6d2df,0x58604c,1.3));let light=new T.DirectionalLight(0xffe4b6,2.6);light.position.set(-4,7,3);light.castShadow=true;light.shadow.mapSize.set(2048,2048);Object.assign(light.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.2,far:18});light.shadow.bias=-.0006;scene.add(light);{const rim=new T.DirectionalLight(0xa9c4ff,1.1);rim.position.set(3,4,-6);scene.add(rim)}
  const floor=new T.Mesh(new T.PlaneGeometry(28,28),new T.MeshStandardMaterial({color:0x777a6c,roughness:.95}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
  const grid=new T.GridHelper(14,28,0x64685e,0x686c61);grid.position.y=.004;scene.add(grid);
  const ring=new T.Mesh(new T.RingGeometry(2.75,2.77,96),new T.MeshBasicMaterial({color:0xc4b38a,transparent:true,opacity:.5,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.012;scene.add(ring);
  const camera=new T.OrthographicCamera(-4,4,3,-3,.1,55);let angle=45,zoom=5.4;const base={position:V(),look:V(0,.72,.45)};
- function cam(){let asp=innerWidth/innerHeight,h=zoom/2;camera.left=-h*asp;camera.right=h*asp;camera.top=h;camera.bottom=-h;let r=angle*Math.PI/180;camera.position.set(0,Math.sin(r)*10,Math.cos(r)*10);camera.lookAt(base.look);base.position.copy(camera.position);camera.updateMatrixWorld(true);camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
+ function cam(){let asp=innerWidth/innerHeight,h=touchUI?Math.max(zoom/2,1.9/asp):zoom/2;camera.left=-h*asp;camera.right=h*asp;camera.top=h;camera.bottom=-h;let r=angle*Math.PI/180;camera.position.set(0,Math.sin(r)*10,Math.cos(r)*10);camera.lookAt(base.look);base.position.copy(camera.position);camera.updateMatrixWorld(true);camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
  addEventListener('resize',cam);cam();$('angle').oninput=()=>{angle=+$('angle').value;$('angleValue').textContent=angle+'°';cam()};
  const parts=buildParts(),player=makeActor(scene,parts,false),enemy=makeActor(scene,parts,true),lab=await initPhysics(),foeLab=await initPhysics();let weaponKind='sword',weaponMesh,debugWeapon,debugParts=[],debug=false;player.a.stableCombat=true;
  const weaponMaterial=finish(new T.MeshStandardMaterial({vertexColors:true}),'weapon');const debugMat=new T.MeshBasicMaterial({color:0x91e9b4,wireframe:true,transparent:true,opacity:.55,depthTest:false});
@@ -38,7 +39,7 @@ async function start(){
  const feel=new Feel(scene,{calm:matchMedia('(prefers-reduced-motion: reduce)').matches}),fighters=[me,foe],orcHead=enemy.meshes.find(o=>o.key==='f_orc0');feel.sound.load();
  const setSound=on=>{feel.sound.on=on;if(on)feel.sound.wake();$('sound').textContent=on?'M 聲音開':'M 聲音關';$('sound').classList.toggle('sel',on)};$('sound').onclick=()=>setSound(!feel.sound.on);for(const k of ['pointerdown','keydown'])addEventListener(k,()=>feel.sound.wake(),true);
  let attack=false,lastX=0,lastY=0,aim={...READY},directional=true,mirror=1,before=null,keys=new Set,time=0,noticeTimer=3,hitTimer=0;
- function show(s,d=2){$('notice').textContent=s;$('notice').classList.add('show');noticeTimer=d}
+ function show(s,d=2){if(touchUI)s=s.replaceAll('R 再戰','點再戰').replaceAll('右鍵','格擋鍵').replaceAll('左鍵','攻擊鍵');$('notice').textContent=s;$('notice').classList.add('show');noticeTimer=d}
  function targetPose(){return weaponPose(player,weaponKind,directional?(strike.phase==='wind'?wayOf(strike.way).from:strike.cutting?strike.end:READY):attack?aim:READY)}
  function clearDebug(){for(let x of debugParts){scene.remove(x.mesh);x.mesh.geometry.dispose()}debugParts=[];}
  function rebuildDebug(){clearDebug();for(let p of lab.parts.values()){let geom=p.half>0?new T.CapsuleGeometry(p.r,p.half*2,4,10):new T.SphereGeometry(p.r,12,8);let mesh=new T.Mesh(geom,debugMat);mesh.visible=debug;mesh.renderOrder=4;scene.add(mesh);debugParts.push({p,mesh})}}
@@ -46,8 +47,8 @@ async function start(){
  const w=WEAPONS[kind];weaponMesh=new T.Mesh(parts[w.key],weaponMaterial);weaponMesh.castShadow=true;scene.add(weaponMesh);
  attack=false;buttons=0;Object.assign(aim,READY);before=null;me.kind=kind;if(!me.down){swing.reset(kind);strike.reset(kind);swing.body(player,READY,false,1/120);player.pose();me.place(1/120);lab.makeWeapon(kind,me.pose.grip,me.pose.q,true)}debugWeapon=new T.Group();for(let s of w.shape){const m=new T.Mesh(new T.BoxGeometry(...s.half.map(x=>x*2)),new T.MeshBasicMaterial({wireframe:true,color:0xf1c36b,depthTest:false,transparent:true,opacity:.7}));m.position.set(...s.at);debugWeapon.add(m)}debugWeapon.visible=debug;scene.add(debugWeapon);
  document.querySelectorAll('[data-weapon]').forEach(e=>e.classList.toggle('sel',e.dataset.weapon===kind));}
- const help=()=>directional?'拉向一側蓄力、放開砍出 · 不拉：刺擊 · 右鍵拉向來刀方向格擋':'按住左鍵拖曳：拉回蓄力，甩出揮砍 · 右鍵格擋';
- function reset(){Object.assign(player.a,{x:0,z:1.12,y:0,yaw:Math.PI});Object.assign(enemy.a,{x:0,z:0,y:0,yaw:0});Object.assign(aim,READY);attack=false;hitTimer=0;ending=null;gore.reset();feel.reset();keys.clear();me.reset(weaponKind);foe.reset();school.reset();duel.brain.reset();duel.retarget();rebuildDebug();choose(weaponKind);show(help(),3)}
+ const help=()=>touchUI?(directional?'左側移動 · 攻擊按住拖曳，放開揮砍 · 格擋拖向來刀':'攻擊按住拖曳：手臂跟隨 · 格擋鍵防禦'):directional?'拉向一側蓄力、放開砍出 · 不拉：刺擊 · 右鍵拉向來刀方向格擋':'按住左鍵拖曳：拉回蓄力，甩出揮砍 · 右鍵格擋';
+ function reset(){clearTouch();Object.assign(player.a,{x:0,z:1.12,y:0,yaw:Math.PI});Object.assign(enemy.a,{x:0,z:0,y:0,yaw:0});Object.assign(aim,READY);attack=false;hitTimer=0;ending=null;gore.reset();feel.reset();keys.clear();me.reset(weaponKind);foe.reset();school.reset();duel.brain.reset();duel.retarget();rebuildDebug();choose(weaponKind);show(help(),3)}
  function setSpar(on){if(!on)school.practice();duel.spar=on;foe.strike.reset(foe.kind);if(foe.balance.broken)foe.strike.stun(foe.balance.broken);duel.brain.reset();$('spar').textContent=on?'T 敵人會出招':'T 敵人當木樁';$('spar').classList.toggle('sel',on);show(on?'獸人會出招：看紅色箭頭，右鍵拉向那一側格擋':'獸人站著讓你練習',3)}
  $('spar').onclick=()=>setSpar(!duel.spar);
  function toggleDebug(){debug=!debug;$('debug').classList.toggle('sel',debug);aimLine.visible=debug;debugWeapon.visible=debug;for(let o of debugParts)o.mesh.visible=debug}
@@ -62,13 +63,37 @@ async function start(){
  if(changed&2)strike.guard(!!(now&2));
  if(changed&1){attack=!!(now&1)&&!(!directional&&strike.guardHeld);if(directional){if(now&1)strike.press(true);else strike.release()}else if(attack){aim.sweep=clamp(swing.aim.sweep,-1.2,1.2);aim.raise=clamp(swing.aim.raise,-1.36,1.02)}}}
  const facing=()=>Math.cos(player.a.yaw)>.3?-1:1,letGo=()=>{buttons=0;attack=false;strike.cancel();strike.guard(false)};
- canvas.addEventListener('pointerdown',e=>{lastX=e.clientX;lastY=e.clientY;press(e,e.buttons);canvas.setPointerCapture(e.pointerId);e.preventDefault()});
- canvas.addEventListener('pointermove',e=>{press(e,e.buttons);const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;if(me.tech.busy)return;if(directional||strike.guardHeld)strike.drag(dx*mirror,-dy);else if(attack)dragAim(aim,dx,dy,zoom/innerHeight,player.a.yaw,camera.quaternion,e.shiftKey)});
- addEventListener('pointerup',e=>press(e,e.buttons));canvas.addEventListener('pointercancel',letGo);canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom+Math.sign(e.deltaY)*.4,3.3,9);cam()},{passive:false});
- const school=training(duel,reset,()=>{if(!me.tech.busy)letGo();keys.clear()});
+ canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;lastX=e.clientX;lastY=e.clientY;press(e,e.buttons);canvas.setPointerCapture(e.pointerId);e.preventDefault()});
+ canvas.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;press(e,e.buttons);const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;if(me.tech.busy)return;if(directional||strike.guardHeld)strike.drag(dx*mirror,-dy);else if(attack)dragAim(aim,dx,dy,zoom/innerHeight,player.a.yaw,camera.quaternion,e.shiftKey)});
+ addEventListener('pointerup',e=>{if(e.pointerType!=='touch')press(e,e.buttons)});canvas.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch')letGo()});canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom+Math.sign(e.deltaY)*.4,3.3,9);cam()},{passive:false});
+ // Touch pointers are tracked independently: moving never releases the combat finger.
+ const stick=$('touch-stick'),touchMenu=$('touch-menu');
+ let moveId=null,combatId=null,combatElement=null,bits=0,mx=0,mz=0,tx=0,ty=0;
+ function centerStick(){moveId=null;mx=mz=0;stick.style.setProperty('--sx','0px');stick.style.setProperty('--sy','0px')}
+ function clearTouch(){centerStick();if(combatId!==null){combatElement.classList.remove('held');combatId=null;combatElement=null;bits=0;letGo()}}
+ function menu(open){document.body.classList.toggle('touch-menu-open',open);touchMenu.setAttribute('aria-expanded',String(open));if(open)clearTouch()}
+ function moveStick(e){
+  const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,n=Math.hypot(x,y),radius=r.width*.29,m=Math.min(n/radius,1);
+  const scale=n?Math.min(1,radius/n):0;stick.style.setProperty('--sx',x*scale+'px');stick.style.setProperty('--sy',y*scale+'px');
+  mx=n>6?x/n*m:0;mz=n>6?y/n*m:0;
+ }
+ stick.addEventListener('pointerdown',e=>{if(moveId!==null||school.panel.open)return;e.preventDefault();moveId=e.pointerId;stick.setPointerCapture(moveId);moveStick(e)});
+ stick.addEventListener('pointermove',e=>{if(e.pointerId===moveId)moveStick(e)});
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(event,e=>{if(e.pointerId===moveId)centerStick()});
+ for(const [id,bit] of [['touch-attack',1],['touch-guard',2]]){
+  const el=$(id);
+  el.addEventListener('pointerdown',e=>{if(combatId!==null||school.panel.open||me.down||me.tech.busy)return;e.preventDefault();combatId=e.pointerId;combatElement=el;bits=bit;tx=e.clientX;ty=e.clientY;el.setPointerCapture(combatId);el.classList.add('held');press(e,bits)});
+  el.addEventListener('pointermove',e=>{if(e.pointerId!==combatId)return;const dx=e.clientX-tx,dy=e.clientY-ty;tx=e.clientX;ty=e.clientY;if(me.tech.busy)return;if(directional||strike.guardHeld)strike.drag(dx*mirror,-dy);else if(attack)dragAim(aim,dx,dy,zoom/innerHeight,player.a.yaw,camera.quaternion,false)});
+  el.addEventListener('pointerup',e=>{if(e.pointerId!==combatId)return;el.classList.remove('held');combatId=null;combatElement=null;bits=0;press(e,0)});
+  for(const event of ['pointercancel','lostpointercapture'])el.addEventListener(event,e=>{if(e.pointerId===combatId)clearTouch()});
+ }
+ touchMenu.onclick=()=>menu(!document.body.classList.contains('touch-menu-open'));
+ $('touch-reset').onclick=()=>{menu(false);reset()};
+ document.querySelectorAll('[data-tech]').forEach(el=>el.onclick=()=>technique(el.dataset.tech));
+ const school=training(duel,reset,()=>{menu(false);clearTouch();if(!me.tech.busy)letGo();keys.clear()});
  function direction(){
   const held=(a,b)=>Number(keys.has(a)||keys.has(b));
-  return V(held('d','arrowright')-held('a','arrowleft'),0,held('s','arrowdown')-held('w','arrowup'));
+  return V(held('d','arrowright')-held('a','arrowleft')+mx,0,held('s','arrowdown')-held('w','arrowup')+mz);
  }
  function technique(k){
   const kit=me.tech;
@@ -88,7 +113,7 @@ async function start(){
   if([' ','e','z','q','f'].includes(k)){
    e.preventDefault();if(!e.repeat)technique(k);return;
   }
- if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(!e.repeat){if(k==='r')reset();if(k==='c')toggleDebug();if(k==='g')nextSuit();if(k==='m')setSound(!feel.sound.on);if(k==='v')setMode(!directional);if(k==='t')setSpar(!duel.spar);if(k==='1')choose('sword');if(k==='2')choose('axe');if(k==='3')choose('mace')}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{if(!me.tech.busy)letGo();keys.clear()});
+ if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(!e.repeat){if(k==='r')reset();if(k==='c')toggleDebug();if(k==='g')nextSuit();if(k==='m')setSound(!feel.sound.on);if(k==='v')setMode(!directional);if(k==='t')setSpar(!duel.spar);if(k==='1')choose('sword');if(k==='2')choose('axe');if(k==='3')choose('mace')}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{clearTouch();if(!me.tech.busy)letGo();keys.clear()});document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTouch();keys.clear()}});
  function simulation(dt){time+=dt;noticeTimer-=dt;if(noticeTimer<=0)$('notice').classList.remove('show');
  for(const e of duel.step(dt,direction(),directional?null:{target:attack?aim:READY,active:attack})){
   feel.on(e,me);
