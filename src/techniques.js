@@ -25,7 +25,8 @@ export const stances=[
 const clamp=x=>Math.max(0,Math.min(1,x));
 const facing=(me,foe)=>{const a=me.actor.a,v=foe.at.sub(me.at).normalize();return Math.sin(a.yaw)*v.x+Math.cos(a.yaw)*v.z};
 export class Techniques{
- constructor(rate){this.rate=rate;this.stats=profile().stats;this.reset()}
+ /* flasks: draughts left on the belt; only the dungeon fills them */
+ constructor(rate){this.rate=rate;this.flasks=0;this.stats=profile().stats;this.reset()}
  get max(){return 100+10*this.stats.endurance}
  get health(){return 100+8*this.stats.vitality}
  get stance(){return stances[this.index]}
@@ -58,6 +59,7 @@ export class Techniques{
    this.automatic='finish';s.way=2;s.press();return true;
   }
   if(this.cool>0)return false;
+  if(key==='x'){if(!this.flasks)return false;this.action={name:'drink',t:0,duration:.95};return true}
   if(key===' '&&this.pay(24)){
    const a=me.actor.a,v=dir.clone();
    if(!v.lengthSq())v.set(-Math.sin(a.yaw),0,-Math.cos(a.yaw));
@@ -111,6 +113,9 @@ export class Techniques{
    const stride=(.74+.045*r.agility)*me.wounds.pace;
    const travel=stride*6*t*(1-t)*dt/move.duration;
    a.x+=move.dir.x*travel;a.z+=move.dir.z*travel;
+  }else if(move.name==='drink'){
+   // A blow before this moment stops the drinking, and nothing is lost but time.
+   if(!move.spent&&t>=.68){move.spent=true;this.flasks--;events.push({type:'drink',who:me})}
   }else if(!move.spent&&t>=.49){
    move.spent=true;
    if(!foe.down&&me.at.distanceTo(foe.at)<1.24&&facing(me,foe)>.7&&!foe.balance.broken){
@@ -149,6 +154,8 @@ export class Techniques{
    const boot=d.feet[1];
    boot.z+=.93*u;boot.lift+=.58*u;boot.tip-=1.04*u;
    d.z+=.15*u;d.x+=.085*u;a.lean-=.26*u;a.aimTwist+=.32*u;
+  }else if(m.name==='drink'){
+   a.lean-=.16*u;a.nod-=.34*u;
   }else{
    const side=m.dir.x*Math.cos(a.yaw)-m.dir.z*Math.sin(a.yaw);
    a.crouch+=.25*u;d.roll+=side*.18*u;a.lean+=.1*u;

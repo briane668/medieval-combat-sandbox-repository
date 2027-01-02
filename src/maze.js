@@ -1,8 +1,9 @@
 // The rules of a dungeon: what the letters of a map mean, where one can stand, which rooms the doors part. No graphics here.
+import {giftFault} from './hero.js';
 export const CELL=1.6,HIGH=2.6,LOW=.42;
 const WALLS=new Set(['#',' ','T','X','U']),DOORS=new Set(['+','L']),DIRS=[[0,1],[1,0],[0,-1],[-1,0]],hyp=Math.hypot;
 /** What stands in the way: r a round thing, or w x d a box. */
-const SOLID={P:{r:.36},B:{r:.33},F:{r:.34},R:{r:.42},O:{w:.44,d:.98,z:CELL/2}};
+const SOLID={P:{r:.36},B:{r:.33},F:{r:.34},R:{r:.42},C:{w:.36,d:.26},O:{w:.44,d:.98,z:CELL/2}};
 export function parse(level){
  const rows=level.map.replace(/^\n+|\s+$/g,'').split('\n'),W=Math.max(...rows.map(r=>r.length)),H=rows.length;
  const at=(c,r)=>rows[r]?.[c]??'#',wall=(c,r)=>WALLS.has(at(c,r)),door=(c,r)=>DOORS.has(at(c,r)),X=c=>(c-W/2+.5)*CELL,Z=r=>(r-H/2+.5)*CELL,C=x=>Math.floor(x/CELL+W/2),R=z=>Math.floor(z/CELL+H/2),id=(c,r)=>r*W+c;
@@ -13,13 +14,14 @@ export function parse(level){
   while(open.length){const [a,b]=open.pop();me.cells.push([a,b]);for(const [x,y] of DIRS){const p=a+x,q=b+y;if(!wall(p,q)&&!door(p,q)&&room[id(p,q)]<0){room[id(p,q)]=me.id;open.push([p,q])}}}
  }
  const doors=[],things=[],solids=new Map,block=(x,z,s)=>{const o={x,z:z+(s.z??0),...s};delete o.at;for(let r=R(o.z)-1;r<=R(o.z)+1;r++)for(let c=C(x)-1;c<=C(x)+1;c++){const k=id(c,r);solids.set(k,[...(solids.get(k)??[]),o])}};
- let start=null,exit=null;
+ let start=null,exit=null,chest=0;
  for(let r=0;r<H;r++)for(let c=0;c<W;c++){
-  const k=at(c,r),x=X(c),z=Z(r),here={k,c,r,x,z,room:room[id(c,r)]};if(k==='#'||k===' '||k==='.')continue;
+  const k=at(c,r),x=X(c),z=Z(r),here={k,c,r,x,z,id:c+','+r,room:room[id(c,r)]};if(k==='#'||k===' '||k==='.')continue;
   if(DOORS.has(k)){const ns=wall(c-1,r)&&wall(c+1,r),sides=(ns?[[0,-1],[0,1]]:[[-1,0],[1,0]]).map(([a,b])=>wall(c+a,r+b)?-1:room[id(c+a,r+b)]),d={...here,ns,locked:k==='L',lock:k==='L',sides,open:0,swing:1};doors.push(d);for(const s of sides)if(s>=0)rooms[s].doors.push(d);continue}
   if(WALLS.has(k)){const way=DIRS.find(([a,b])=>!wall(c+a,r+b));things.push({...here,way,room:way?room[id(c+way[0],r+way[1])]:-1});if(k==='X')exit=things.at(-1);continue}
   if(k==='E')start={x,z,room:here.room};
   if(/[1-9]/.test(k))rooms[here.room].foe={key:k,x,z,...level.foes[k]};
+  if(k==='C')here.holds=level.chests?.[chest++];
   things.push(here);if(SOLID[k])block(x,z,SOLID[k]);
  }
  const push=(p,r,x,z,w,d)=>{ // out of a box, the short way
@@ -59,6 +61,8 @@ export function faults(level,known=()=>true){
  if(m.doors.some(d=>d.lock)&&!keys.some(k=>m.path(m.start,k,d=>!d.lock)))bad.push('有上鎖的門，但拿不到鑰匙 K');
  if(!m.path(m.start,front))bad.push('從起點走不到出口');
  for(const d of m.doors)if(d.sides.includes(-1))bad.push('第 '+(d.r+1)+' 列第 '+(d.c+1)+' 格的門沒有兩側都接到地板');
+ const chests=m.things.filter(t=>t.k==='C'),listed=level.chests??[];if(chests.length!==listed.length)bad.push('地圖上有 '+chests.length+' 個寶箱 C，chests 卻寫了 '+listed.length+' 個');listed.forEach((g,i)=>{if(giftFault(g))bad.push('第 '+(i+1)+' 個寶箱的內容寫錯了')});
+ for(const [k,f] of Object.entries(level.foes??{}))if(f.gives&&giftFault(f.gives))bad.push(k+' 號敵人的 gives 寫錯了');
  const digits=m.things.filter(t=>/[1-9]/.test(t.k));
  for(const t of digits){if(!level.foes?.[t.k]?.who?.length)bad.push('地圖上的 '+t.k+' 沒有寫在 foes');else for(const w of level.foes[t.k].who)if(!known(w))bad.push('沒有叫 '+w+' 的怪物');if(digits.filter(o=>o.room===t.room).length>1)bad.push('同一間房有兩個數字');if(m.rooms[t.room].cells.length<12)bad.push(t.k+' 號敵人的房間太小');if(t.room===m.start.room)bad.push('起點的房間不能有敵人')}
  return bad;

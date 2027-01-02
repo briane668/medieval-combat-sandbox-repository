@@ -195,3 +195,25 @@ body.roam .target :is(#hp,.bar,#balance,.metrics,.chart){display:none!important}
 @media (pointer:coarse) and (hover:none) and (orientation:landscape){#tale{bottom:10px;width:min(520px,60vw)}}
 body.quest .guide,body.quest :is(#place,#spar,#debug,.controls a),body.talk .hud footer,body.talk .notice{display:none}
 .controls .buttons{flex-wrap:wrap}.controls button{white-space:nowrap}
+
+/* Adventure: what is carried, and the pause at a fire */
+#purse,#touch-drink{display:none}
+body.quest #purse{display:block;margin-top:8px;font-size:12px;color:#eaca86;white-space:nowrap;font-variant-numeric:tabular-nums}
+.controls button.locked{opacity:.38}
+#rest{position:absolute;left:50%;bottom:max(22%,200px);transform:translateX(-50%);pointer-events:auto;z-index:6;color:#ffe2ad;font-size:17px;letter-spacing:2px;background:#341d16eb;border:1px solid #e3af69;padding:10px 24px;border-radius:6px}
+#rest[hidden]{display:none}
+#camp{width:min(540px,94vw);max-height:94dvh;overflow-y:auto;background:#1b2322;color:#eee6d4;padding:25px;border:1px solid #978158;border-radius:12px;box-shadow:0 24px 64px #0009}
+#camp::backdrop{background:#080d0ec4}
+#camp h2{display:flex;align-items:center;gap:12px;margin:0 0 10px}#camp h2 span{margin-left:auto;font-size:14px;color:#eaca86}
+#camp .rank{padding:7px 0}#camp p{color:#bac5bf;font-size:13px;line-height:1.6}
+#camp #hone{width:auto;padding:0 14px;font-size:14px;white-space:nowrap}
+#camp .buttons{justify-content:flex-end;flex-wrap:wrap;margin:12px 0 0}#campArms button{flex:1}#campAgain{margin-right:auto}
+#camp .danger{color:#ffb29a;border-color:#c2563c}
+@media (pointer:coarse) and (hover:none){
+ body.quest #touch-drink{display:block}
+ body.quest #purse{font-size:10px;margin-top:3px}
+ #rest{bottom:calc(224px + env(safe-area-inset-bottom));font-size:15px}
+ #camp{padding:14px}#camp .buttons button{min-height:40px}
+}
+@media (pointer:coarse) and (hover:none) and (orientation:portrait){body.quest .notice{top:118px}}
+@media (pointer:coarse) and (hover:none) and (orientation:landscape){#rest{bottom:66px}}

@@ -19,7 +19,9 @@ try{
  await page.keyboard.down('KeyW');await wait(z=>window.__iron.state().quest.at[1]<z-.6,z0);await page.keyboard.up('KeyW');
  for(const k of ['KeyN','KeyT'])await page.keyboard.press(k);s=await state();assert.equal(s.spar,true);assert.equal(s.place,'dungeon');
  console.log('PASS way in, text, walking');
- const plan=await page.evaluate(async()=>{const {parse}=await import('./src/maze.js'),{LEVELS}=await import('./src/levels.js'),m=parse(LEVELS[0]),f=m.rooms.find(r=>r.foe?.key==='1').foe;return {foe:[f.x,f.z],exit:[m.exit.x+m.exit.way[0]*1.1,m.exit.z+m.exit.way[1]*1.1]}});
+ const hero=async()=>(await state()).hero;{const h=await hero();assert.deepEqual([h.earned,h.silver,h.arms.join(),h.run.level],[0,0,'sword','cellar'])}
+ await page.keyboard.press('Digit2');assert.equal((await state()).kind,'sword','the axe has to be found first');await page.keyboard.press('KeyP');assert(await page.locator('#camp').isHidden()&&await page.locator('#training').isHidden());
+ const plan=await page.evaluate(async()=>{const {parse}=await import('./src/maze.js'),{LEVELS}=await import('./src/levels.js'),m=parse(LEVELS[0]),f=m.rooms.find(r=>r.foe?.key==='1').foe;const camp=m.things.find(t=>t.k==='R'),box=m.things.filter(t=>t.k==='C').at(-1);return {camp:[camp.x,camp.z+1.3],box:[box.x,box.z+.9],foe:[f.x,f.z],exit:[m.exit.x+m.exit.way[0]*1.1,m.exit.z+m.exit.way[1]*1.1]}});
  await jump(plan.foe[0],plan.foe[1]+1.1);await wait(()=>window.__iron.state().quest.state==='fight');await quiet();await shot('fight');
  // R leads back to the way in, and the room still has to be won.
  await page.keyboard.press('KeyR');s=await state();assert.equal(s.quest.state,'walk');assert(Math.abs(s.quest.at[1]-z0)<.1);
@@ -27,8 +29,19 @@ try{
  for(let n=0;n<14&&!(await state()).down;n++){if((await state()).myHp<=0){await page.keyboard.press('KeyR');await jump(plan.foe[0],plan.foe[1]+1.1);await wait(()=>window.__iron.state().quest.state==='fight');await page.evaluate(()=>window.__iron.weaken(12))}
   await page.mouse.move(450,400);await page.mouse.down();await page.mouse.move(510,400,{steps:3});await page.waitForTimeout(900);await page.mouse.up();await page.waitForTimeout(700)}
  assert((await state()).down,'the first enemy falls');await wait(()=>window.__iron.state().quest.state==='walk');await quiet();s=await state();assert.equal(s.quest.fallen,1);assert(s.quest.host!=='1');await page.waitForTimeout(700);await shot('won');console.log('PASS a room won, the fallen stays');
+
+ // What was won is kept; the fire is where it is spent, and a closed page loses nothing.
+ {const h=await hero();assert.equal(h.earned,1);assert(h.silver>0);assert.deepEqual(h.run.done,['1'])}
+ await jump(...plan.box);await wait(()=>window.__iron.state().hero.silver>=50);await shot('chest');
+ await jump(...plan.camp);await wait(()=>window.__iron.state().quest.talk);await quiet();await wait(()=>document.querySelector('#camp').open);await shot('camp');
+ await page.locator('#camp [aria-label="增加體質"]').click();assert.equal(await page.locator('#campPoints').textContent(),'0');assert(await page.locator('#camp [aria-label="增加力量"]').isDisabled());
+ await page.locator('#campAgain').click();assert((await page.locator('#campAgain').textContent()).includes('再按一次'));await page.locator('#campDone').click();
+ await wait(()=>window.__iron.state().myHp===108);assert(await page.locator('#rest').isVisible());await page.waitForTimeout(500);await shot('fire');await page.locator('#rest').click();assert(await page.locator('#camp').isVisible());await page.keyboard.press('KeyP');
+ await wait(()=>!document.querySelector('#camp').open&&window.__iron.state().myHp===108);const told=await hero(),rest=(await state()).quest.at;
+ await page.reload();await page.waitForFunction(()=>window.__iron,{timeout:30000});s=await state();assert.equal(s.maxHealth,100,'the training ground has its own points');await page.keyboard.press('KeyH');
+ s=await state();assert(!s.quest.talk);assert.deepEqual(s.quest.done,['1']);assert.equal(s.maxHealth,108);assert.equal(s.hero.silver,told.silver);assert(Math.hypot(s.quest.at[0]-rest[0],s.quest.at[1]-rest[1])<2.5,'back at the fire');console.log('PASS chest, camp, growth, a closed page');
  await jump(...plan.exit);await wait(()=>window.__iron.state().quest.talk);await quiet();await wait(()=>document.querySelector('#done').open);await shot('done');
  await page.locator('#doneAgain').click();s=await state();assert.equal(s.quest.fallen,0);assert(s.quest.talk);await quiet();
- await page.keyboard.press('KeyH');s=await state();assert.equal(s.quest,null);assert.equal(s.place,'yard');assert.equal(s.opponent,'orc');assert.equal(s.hp,100);await page.waitForTimeout(500);await shot('back');
+ await page.keyboard.press('KeyH');s=await state();assert.equal(s.quest,null);assert.equal(s.place,'yard');assert.equal(s.opponent,'orc');assert.equal(s.hp,100);assert.equal(s.maxHealth,100);await page.waitForTimeout(500);await shot('back');
  assert.deepEqual(errors,[]);console.log('PASS way out, once more, back to the duel');
 }finally{if(browser)await browser.close();server.kill()}

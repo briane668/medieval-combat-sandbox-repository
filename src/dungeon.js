@@ -58,6 +58,15 @@ export function raiseDungeon(maze,clock={value:0},paint=null){
    for(let i=0;i<5;i++)put(c,q,'stone',turn(M.aged(new T.BoxGeometry(CELL,.20*(i+1),.34).translate(0,.10*(i+1),CELL/2-.17-.32*i),i%2?S:0x827d74,{moss:0})));
    const glow=new T.Mesh(turn(new T.PlaneGeometry(CELL,HIGH-1).translate(0,1+(HIGH-1)/2,-CELL/2+.05)),new T.MeshBasicMaterial({color:light?0xb9d0ea:0x121417,fog:false}));group.add(glow);if(light)lamp(x+way[0]*.7,1.7,z+way[1]*.7,13,0xbcd3f0);
   }
+  if(k==='C'){
+   // An oak chest with iron bands. The lid turns on its back edge; what is in it is gone once it stands open.
+   const oak=0x5b4128,iron=0x3a3633,band=(w,h,d,X,y,Z)=>M.tint(M.box(w,h,d,X,y,Z),iron),brass=0xb08a3e;
+   put(c,q,'timber',...[M.tint(M.box(.68,.30,.44,0,.17,0),oak),M.tint(M.box(.60,.02,.36,0,.325,0),0x120d09)].map(g=>g.translate(x,0,z)));
+   put(c,q,'rusty',...[-.25,.25].map(s=>band(.05,.32,.47,s,.17,0).translate(x,0,z)),band(.70,.035,.46,0,.045,0).translate(x,0,z));
+   const lid=new T.Group,arch=(r,w,X,c)=>M.tint(new T.CylinderGeometry(r,r,w,14,1,false,0,PI).rotateZ(PI/2).scale(1,.62,1).translate(X,0,.22),c);
+   lid.add(solid(M.merge([arch(.225,.68,0,oak)]),'timber'),solid(M.merge([arch(.235,.05,-.25,iron),arch(.235,.05,.25,iron),M.tint(M.box(.11,.13,.03,0,-.01,.455),brass)]),'rusty'));
+   lid.position.set(x,.32,z-.22);group.add(lid);let up=t.taken?1:0;movers.push(dt=>{up=min(1,max(0,up+(t.taken?dt*2.2:-dt)));lid.rotation.x=-1.9*up*up*(3-2*up)});
+  }
   if(k==='K'){const g=new T.Group,c=0xc9a24a,m=new T.Mesh(M.merge([M.tint(new T.TorusGeometry(.065,.017,8,18).translate(0,.24,0),c),M.tint(M.box(.030,.26,.022,0,.05,0),c),M.tint(M.box(.085,.030,.020,.045,-.06,0),c),M.tint(M.box(.065,.030,.020,.038,0,0),c)]),new T.MeshStandardMaterial({vertexColors:true,metalness:.5,roughness:.35,emissive:0x6b4a10}));m.castShadow=true;g.add(m);g.position.set(x,.55,z);group.add(g);movers.push((dt,t2)=>{g.visible=!t.taken;m.rotation.y=t2*1.4;m.position.y=.04*sin(t2*2)})}
  }
  const leaves=[leaf(M,false),leaf(M,true)];
@@ -72,7 +81,7 @@ export function raiseDungeon(maze,clock={value:0},paint=null){
  group.traverse(o=>{if(o===group||o.isGroup||o.parent!==group)return;o.matrixAutoUpdate=false;o.updateMatrix()});
  group.add(flames(fire,clock),weather('dust',170,clock,centre));
  // Only three lamps are ever lit, those next to the player. One goes out before it is lit somewhere else.
- const lamps=[0,1,2].map(()=>[FIRE,0,[0,-9,0]]),held=[null,null,null],spec={...MOOD,lamps,name:maze.name??MOOD.name};
+ const lamps=[0,1,2].map(()=>[FIRE,0,[0,-9,0]]),held=[null,null,null],spec={...MOOD,...maze.mood,lamps,name:maze.name??MOOD.name};
  const dist=(l,p)=>hypot(l.at[0]-p.x,l.at[2]-p.z);
  return {group,spec,lights,step(dt,p){
   centre.value.set(p.x,p.z);const near=[...lights].sort((a,b)=>dist(a,p)-dist(b,p)).slice(0,3);
