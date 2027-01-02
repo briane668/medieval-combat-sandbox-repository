@@ -13,7 +13,9 @@ try {
  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.28',{timeout:30000});
+ // The plain yard is the quickest to draw without a graphics card; the other places get their turn at the end.
+ await page.addInitScript(()=>{if(!localStorage.getItem('place'))localStorage.setItem('place','yard')});
+ await page.goto('http://127.0.0.1:4175');await page.waitForFunction(()=>window.__iron?.version==='0.29',{timeout:30000});
  await checkSounds(page);
  const state=()=>page.evaluate(()=>window.__iron.state());
  // Default mode: each of the eight pulls winds up its own side, and letting go cuts once.
@@ -153,6 +155,10 @@ try {
  await page.locator('[data-tab="beasts"]').click();assert(await page.locator('#challenge').isVisible());
  await page.locator('#backToFight').click();
  assert.equal(await page.evaluate(()=>localStorage.getItem('suit')),'cuirassier');
- console.log('PASS armoury'); console.log('PASS bestiary previews, opponent changes, thrust, rematch');
+ console.log('PASS armoury');
+ // Round all the places and back; the last one is remembered.
+ const first=(await state()).place,seen=[first];for(let i=0;i<4;i++){await page.keyboard.press('KeyN');seen.push((await state()).place)}
+ assert.equal(new Set(seen).size,4);assert.equal(seen[4],first);await page.locator('#place').click();
+ assert.equal(await page.evaluate(()=>localStorage.getItem('place')),(await state()).place);console.log('PASS places',seen.join()); console.log('PASS bestiary previews, opponent changes, thrust, rematch');
  assert.deepEqual(errors,[]);console.log('PASS WebGL/Rapier rendered, real mouse hit, vertical control, debug, weapon switch, camera, reset.');
 }finally{if(browser)await browser.close();server.kill()}

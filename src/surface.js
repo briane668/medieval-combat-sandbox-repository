@@ -45,6 +45,30 @@ KINDS.cross=`float pale=step(.45,c.b);vec2 k=vec2(p.x,p.y-.60*vLong);float ax=mi
 KINDS.velvet=`float gold=step(c.b*2.6,c.r)*step(.5,c.r)*step(c.r*.3,c.g);`+CLOTH+`c*=mix(1.,1.25,gold);sH=fold*.0035;sR=mix(.80,.30,gold);sM=gold*.9;`;
 KINDS.plume=`float barb=gn(vec3(p.x*70.,p.y*70.,p.z*26.));c*=mix(.62,1.22,barb);sH=barb*.003;sR=.85;`;
 KINDS.rusty=KINDS.weapon.replace('WORN','.95');KINDS.weapon=KINDS.weapon.replace('WORN','.22');
+// ---- Places ---- these parts stand in world metres, so the pattern runs on from one stone to the next.
+/* bend: how far the joints stray from a straight line */
+const PAVE=(w,h,gap,bend)=>`vec2 g=vec2(p.x/${w},p.z/${h})+(vec2(gn(p*vec3(1.3,1.,1.3)),gn(p*vec3(1.3,1.,1.3)+17.))-.5)*${bend};float row=floor(g.y);g.x+=gh(vec3(row,3.,1.))*7.;float w0=floor(g.x),cutx=.5+(gh(vec3(w0,row,7.))-.5)*.5,side=step(cutx,fract(g.x)),id=gh(vec3(w0*2.+side,row,2.));
+float fx=fract(g.x),ex=min(abs(fx-cutx),min(fx,1.-fx))*${w},ey=min(fract(g.y),1.-fract(g.y))*${h},rough=gf(p*vec3(7.,1.,7.)),edge=min(ex,ey)+(rough-.5)*.030,near=fine(3.),joint=1.-smoothstep(${gap},${gap}+.022,edge),worn=gf(p*vec3(1.1,1.,1.1)+5.);`;
+KINDS.flags=`${PAVE('1.55','.78','.004','.42')}float moss=smoothstep(.46,.66,gf(p*vec3(.75,1.,.75)+21.));
+c*=mix(.72,1.20,id)*mix(.74,1.16,gf(p*vec3(4.,1.,4.)))*mix(.88,1.06,gn(p*38.));c=mix(c,c*vec3(.72,.70,.66),smoothstep(.45,.72,worn));
+float crack=smoothstep(.012,.0,abs(gf(p*vec3(1.1,1.,1.1)+id*9.)-.5))*step(.80,id);float soil=smoothstep(.56,.63,gf(p*vec3(.62,1.,.62)+70.)+(rough-.5)*.10);c*=1.-crack*.55;c=mix(c,mix(vec3(.040,.034,.024),vec3(.075,.095,.030),moss),joint*near);c=mix(c,vec3(.070,.088,.032)*mix(.6,1.3,gn(p*26.)),moss*smoothstep(.075,.0,edge+(gn(p*17.)-.5)*.07)*.9);
+c=mix(c,vec3(.118,.088,.054)*mix(.55,1.35,gf(p*vec3(6.,1.,6.)))*mix(.8,1.15,gn(p*48.)),soil);
+sH=mix(-joint*.0060+(id-.5)*.004+rough*.0026-crack*.003,gf(p*vec3(9.,1.,9.))*.010,soil)+gn(p*38.)*.0006;sR=mix(mix(.90,.72,smoothstep(.5,.8,worn)),.97,soil);`;
+KINDS.slabs=`${PAVE('1.7','.86','.003','.16')}float damp=smoothstep(.50,.70,gf(p*vec3(.8,1.,.8)+31.));
+c*=mix(.74,1.16,id)*mix(.78,1.12,gf(p*vec3(3.,1.,3.)))*mix(.90,1.06,gn(p*44.));c=mix(c,vec3(.020,.018,.017),joint*near*.9);c=mix(c,c*vec3(.50,.52,.56),damp);float old=smoothstep(.66,.74,gf(p*vec3(1.3,1.,1.3)+77.));c=mix(c,vec3(.060,.020,.014),old*.45);
+sH=(-joint*.0050+(id-.5)*.003+rough*.0020)*(1.-damp*.4);sR=mix(.86,.30,damp);`;
+KINDS.mud=`float big=gf(p*vec3(.55,1.,.55)+3.),lump=gf(p*vec3(3.4,1.,3.4)),fineM=gn(p*31.),rut=gn(vec3(p.x*.9+gn(p*1.3)*1.2,1.,p.z*4.5)),low=big*.62+lump*.16+rut*.22,pool=smoothstep(.405,.375,low),wet=smoothstep(.53,.40,low),straw=smoothstep(.90,.96,gn(vec3(p.x*64.+p.z*22.,1.,p.z*9.-p.x*4.)))*fine(64.)*smoothstep(.50,.66,gf(p*vec3(1.1,1.,1.1)+40.));
+c*=mix(.58,1.28,lump)*mix(.84,1.12,fineM);c=mix(c,c*vec3(.86,.95,.66),smoothstep(.52,.72,gf(p*vec3(.9,1.,.9)+60.))*.8);c=mix(c,vec3(.20,.155,.085),straw*.7);c*=mix(1.,.56,wet);c=mix(c,vec3(.050,.050,.046),pool);
+sH=(lump*.016+rut*.008+fineM*.0016+straw*.002)*(1.-pool);sR=mix(mix(.94,.50,wet),.07,pool);`;
+// Courses follow the wall: one of x and z runs along it, the other stands still.
+KINDS.stone=`vec2 g=vec2((p.x+p.z)/.52,p.y/.235);float row=floor(g.y);g.x+=.5*mod(row,2.)+gh(vec3(row,1.,1.))*.3;float id=gh(vec3(floor(g.x),row,4.)),ex=min(fract(g.x),1.-fract(g.x))*.52,ey=min(fract(g.y),1.-fract(g.y))*.235,flat1=step(.5,1.-abs(normalize(cross(dFdx(vRaw),dFdy(vRaw))).y)),rough=gf(p*6.),joint=(1.-smoothstep(.004,.020,min(ex,ey)+(rough-.5)*.018))*flat1*fine(4.),streak=gn(vec3((p.x+p.z)*7.,p.y*.7,1.));
+c*=mix(1.,mix(.80,1.16,id),flat1)*mix(.66,1.26,rough)*mix(.88,1.08,gn(p*40.));c*=mix(.74,1.06,streak);c=mix(c,c*vec3(.72,.82,.50),smoothstep(.56,.74,gf(p*1.7+9.))*.6);c*=1.-joint*.58;
+sH=-joint*.0060+rough*.0060+gn(p*40.)*.0010;sR=.92;`;
+KINDS.timber=`float a1=gn(vec3(p.x*46.,p.y*7.,p.z*46.)),a2=gn(vec3(p.x*7.,p.y*46.,p.z*46.)),grain=mix(a1,a2,.45);c*=mix(.52,1.40,grain)*mix(.76,1.14,gf(p*3.));c=mix(c,vec3(dot(c,vec3(.33)))*1.1,.35);sH=grain*.0036;sR=mix(.60,.92,gn(p*5.));`;
+KINDS.bark=`float ridge=gn(vec3(p.x*30.,p.y*8.,p.z*30.));c*=mix(.55,1.45,ridge);sH=ridge*.0060;sR=.94;`;
+KINDS.bone=`c*=mix(.58,1.16,gf(p*13.))*mix(.90,1.06,gn(p*70.));sH=gn(p*40.)*.0008;sR=.72;`;
+KINDS.grass=`c*=mix(.72,1.2,gf(p*1.6));sR=.95;`;
+KINDS.banner=`c*=mix(.58,1.14,gf(p*6.))*(1.+sin(p.y*420.)*.05*fine(130.));c=mix(c,vec3(.060,.046,.032),smoothstep(.50,.74,gf(p*4.+8.))*.7);sH=gn(p*22.)*.0020;sR=.92;`;
 const after=(s,chunk,code)=>s.fragmentShader=s.fragmentShader.replace(`#include <${chunk}>`,`#include <${chunk}>\n${code}`);
 /** Add a surface to a shader. Comes after other changes at the same places, so that its code runs before theirs. */
 export function dress(s,kind){
@@ -65,4 +89,30 @@ export function surroundings(renderer){
  ball.setAttribute('color',new T.Float32BufferAttribute(c,3));sky.add(new T.Mesh(ball,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide})));
  for(const [x,y,z,w,h,r,g,b] of [[-5,6,4,3,3,14,11,7.5],[6,3,-5,1.2,5,3,4,6],[3,7,5,4,1,4,4,4]]){const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(r,g,b),side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);sky.add(m)}
  const maker=new T.PMREMGenerator(renderer),map=maker.fromScene(sky,.03).texture;maker.dispose();sky.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});return map;
+}
+/** The ground fills the screen, so its pattern is worked out once, into two pictures, and not for every frame.
+ * size: pixels along the long side. Outside of the baked piece it is mirrored, far out in the fog. */
+const PLOT={x:20,z:20,mid:1};
+export function bakeGround(renderer,kind,tint,size){
+ const shade=new T.ShaderMaterial({uniforms:{tint:{value:new T.Color(tint)},part:{value:0}},depthTest:false,vertexShader:'varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`${NOISE}\nfloat fine(float f){return 1.;}uniform vec3 tint;uniform float part;varying vec2 at;
+vec3 made(vec3 p){vec3 c=tint;${KINDS[kind]}return max(c,vec3(0.));}
+void main(){vec3 p=vec3((at.x-.5)*${PLOT.x}.,0.,(at.y-.5)*${PLOT.z}.+${PLOT.mid}.);vec3 c=made(p);if(part<.5){gl_FragColor=vec4(sqrt(c),1.);return;}
+float h=sH,r=sR;made(p+vec3(.007,0.,0.));float hx=sH;made(p+vec3(0.,0.,.007));gl_FragColor=vec4(clamp(vec2(h-hx,h-sH)/.007,-1.,1.)*.5+.5,clamp(r,.08,1.),1.);}`});
+ const scene=new T.Scene,cam=new T.Camera,quad=new T.Mesh(new T.PlaneGeometry(2,2),shade);quad.frustumCulled=false;scene.add(quad);
+ const was=renderer.getRenderTarget(),maps=[0,1].map(part=>{
+  const t=new T.WebGLRenderTarget(size,Math.round(size*PLOT.z/PLOT.x),{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,wrapS:T.MirroredRepeatWrapping,wrapT:T.MirroredRepeatWrapping,anisotropy:Math.min(8,renderer.capabilities.getMaxAnisotropy())});
+  shade.uniforms.part.value=part;renderer.setRenderTarget(t);renderer.render(scene,cam);return t.texture;
+ });
+ renderer.setRenderTarget(was);shade.dispose();quad.geometry.dispose();
+ const m=new T.MeshStandardMaterial;
+ m.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,{groundC:{value:maps[0]},groundN:{value:maps[1]}});
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vPlot;').replace('#include <begin_vertex>',`#include <begin_vertex>\nvPlot=vec2(position.x/${PLOT.x}.+.5,(position.z-(${PLOT.mid}.))/${PLOT.z}.+.5);`);
+  after(s,'common','varying vec2 vPlot;uniform sampler2D groundC,groundN;');
+  after(s,'color_fragment','{vec3 q=texture2D(groundC,vPlot).rgb;diffuseColor.rgb=q*q;}vec3 plotN=texture2D(groundN,vPlot).rgb;');
+  after(s,'roughnessmap_fragment','roughnessFactor=plotN.b;');
+  after(s,'normal_fragment_maps','normal=normalize((viewMatrix*vec4(plotN.r*2.-1.,1.,plotN.g*2.-1.,0.)).xyz);');
+ };
+ m.customProgramCacheKey=()=>'baked ground';return m;
 }

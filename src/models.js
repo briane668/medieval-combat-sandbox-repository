@@ -19,7 +19,7 @@ function merge(L){let n={position:[],normal:[],color:[]};for(let g of L){if(!g.a
 const at=(g,x,y,z,rx=0,ry=0,rz=0)=>g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x,y,z);
 const box=(w,h,d,x=0,y=0,z=0)=>new T.BoxGeometry(w,h,d).translate(x,y,z);
 const lathe=(P,n=10)=>new T.LatheGeometry(P.map(([r,y])=>new T.Vector2(r,y)),n);
-const helpers={merge,at,box,lathe,paint,tint:(g,h)=>paint(g,()=>C(h))};
+export const helpers={merge,at,box,lathe,paint,tint:(g,h)=>paint(g,()=>C(h))};
 /** Every held weapon cuts towards local +z; the imported longsword is modelled with its edges on x. */
 export function buildParts(){const P={...figureParts(helpers),...arsenalParts(helpers),...armourParts(helpers),...fleshParts(helpers)};P.f_orc0=giveFace(P.f_orc0);makeBrute(P,merge);P.swordLong.rotateY(Math.PI/2);for(const [k,by] of [['swordLong',.10],['axeBeard',.26],['maceFlange',.22]])forTwoHands(P[k],by);widen(P.cuirass);widen(P.gothic);Object.assign(P,suitParts(helpers,P));Object.assign(P,harnessParts(helpers,P));Object.assign(P,hostParts(helpers,P));return P}
 /** The breastplate goes over the cloth at the chest, and under the belt at the waist. */

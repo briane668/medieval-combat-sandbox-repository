@@ -1,4 +1,4 @@
-# Iron Trial — Medieval Combat Sandbox V0.28
+# Iron Trial — Medieval Combat Sandbox V0.29
 
 獨立的三維近戰實驗場；Castle Builder 完整保留、不修改。目標是先驗證武器三維操控和命中部位，暫不做完整遊戲。
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-瀏覽器開啟終端顯示的本機 URL（預設 http://localhost:5173）。V0.28 使用 ES modules + WebAssembly，**不能像 V0.1 一樣直接雙擊 index.html**。
+瀏覽器開啟終端顯示的本機 URL（預設 http://localhost:5173）。V0.29 使用 ES modules + WebAssembly，**不能像 V0.1 一樣直接雙擊 index.html**。
 如需發佈：`npm run build`，將 dist 放在靜態 HTTP 伺服器。舊版仍可直接打開 `public/legacy/v0.1.html` 或在新版點 V0.1。
 
 ## 圖鑑：怪物與鎧甲庫
@@ -49,6 +49,19 @@ npm run dev
 所有對手共用人形骨架、部位判定和受傷系統。頭盔、皮帶與護甲是外觀裝飾，沒有額外的碰撞或減傷。
 
 要新增怪物：在 `src/monsters.js` 加一筆數值與招式（`chain` 連擊數、`feint` 佯攻、`hold` 蓄力秒數、`rage` 殘血變招、`poise` 不被打斷的門檻、`tough` 肢體耐打度，欄位說明寫在檔案開頭），再到 `src/shadow.js` 加造型與穿戴。邊境對手的造型在 `src/creatures.js`。
+
+### 場景
+
+對戰中按 **N**（或點「N 場景」）換場景，會記住選擇。場景只是佈景，不影響移動範圍和勝負。
+
+| 場景 | 氣氛 |
+| --- | --- |
+| 荒廢修道院 | 夕陽穿過殘破拱廊，石板地、墓碑、枯樹 |
+| 戰後荒原 | 雨、霧、泥濘水坑，拒馬、壞掉的馬車、插在地上的兵器 |
+| 地下墓穴 | 鐵柵天光、火盆、骷髏壁龕、石棺 |
+| 練習場 | 乾淨的格線地板 |
+
+場景寫在 `src/scenes.js`（燈光、霧色與擺設），搭建工具在 `src/scenery.js`，地面與石木材質在 `src/surface.js`。地面圖案在進場時算好一次存成貼圖。俯角滑桿現在可以低到 15°，看得到更多背景。
 
 ### 鎧甲庫：歷史鎧甲
 
