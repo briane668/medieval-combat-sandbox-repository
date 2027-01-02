@@ -31,7 +31,8 @@ try{
  assert((await state()).down,'the first enemy falls');await wait(()=>window.__iron.state().quest.state==='walk');await quiet();s=await state();assert.equal(s.quest.fallen,1);assert(s.quest.host!=='1');await page.waitForTimeout(700);await shot('won');console.log('PASS a fight won, the fallen stays');
 
  // What was won is kept; the fire is where it is spent, and a closed page loses nothing.
- {const h=await hero();assert.equal(h.earned,1);assert(h.silver>0);assert.deepEqual(h.run.done,['1'])}
+ {const h=await hero();assert.equal(h.earned,1);assert(h.silver>0);assert.deepEqual(h.run.done,['1']);}
+ {const had=(await hero()).bag.length;assert((await hero()).run.ground.length+had>0,'something fell');}
  await jump(...plan.box);await wait(()=>window.__iron.state().hero.silver>=50);await shot('chest');
  await jump(...plan.camp);await wait(()=>window.__iron.state().quest.talk);await quiet();await wait(()=>document.querySelector('#camp').open);await shot('camp');
  await page.locator('#camp [aria-label="增加體質"]').click();assert.equal(await page.locator('#campPoints').textContent(),'0');assert(await page.locator('#camp [aria-label="增加力量"]').isDisabled());
@@ -39,6 +40,13 @@ try{
  await wait(()=>window.__iron.state().myHp===108);assert(await page.locator('#rest').isVisible());await page.waitForTimeout(500);await shot('fire');await page.locator('#rest').click();assert(await page.locator('#camp').isVisible());await page.keyboard.press('KeyP');
  await wait(()=>!document.querySelector('#camp').open&&window.__iron.state().myHp===108);const told=await hero(),rest=(await state()).quest.at;
  await page.reload();await page.waitForFunction(()=>window.__iron,{timeout:30000}); s=await state();assert(!s.quest.talk);assert.deepEqual(s.quest.done,['1']);assert.equal(s.maxHealth,108);assert.equal(s.hero.silver,told.silver);assert(Math.hypot(s.quest.at[0]-rest[0],s.quest.at[1]-rest[1])<2.5,'back at the fire');console.log('PASS chest, camp, growth, a closed page');
+ // The bag: dragged into another place, put on with the right button, and there again after a closed page.
+ {const item=await page.evaluate(()=>window.__iron.give({b:'armet',r:2,l:3,s:42}));assert(item);await page.keyboard.press('KeyI');const box=page.locator('#inventory');assert(await box.isVisible());const helm=page.locator('#sack .item[data-base=armet]');await helm.hover();assert((await page.locator('#tip').textContent()).includes('護甲'));await shot('bag');
+  const r=await helm.boundingBox(),g=await page.locator('#sack').boundingBox(),c=g.width/10;await page.mouse.move(r.x+c,r.y+c);await page.mouse.down();await page.mouse.move(g.x+c*9,g.y+c*3,{steps:4});await page.mouse.up();let at=(await hero()).bag.find(i=>i.b==='armet');assert.deepEqual([at.x,at.y],[8,2],'dragged');
+  const hide=await page.evaluate(()=>window.__iron.duel.me.hide);await helm.click({button:'right'});assert.equal((await hero()).gear.head.b,'armet');assert(await page.evaluate(()=>window.__iron.duel.me.hide)<hide);assert.equal(await page.locator('.slot[data-slot=head] .item').count(),1);
+  // Down into the grid again by hand, and up by a double click.
+  const s=await page.locator('.slot[data-slot=head] .item').boundingBox();await page.mouse.move(s.x+9,s.y+9);await page.mouse.down();await page.mouse.move(g.x+c*8+9,g.y+c*2+9,{steps:4});await page.mouse.up();assert.equal((await hero()).gear.head,null);await helm.dblclick();assert.equal((await hero()).gear.head.b,'armet');
+  await page.keyboard.press('KeyI');assert(await box.isHidden());const look=(await state()).hero.gear;await page.reload();await page.waitForFunction(()=>window.__iron,{timeout:30000});assert.deepEqual((await hero()).gear,look);console.log('PASS bag and gear')}
  await jump(...plan.exit);await wait(()=>window.__iron.state().quest.talk);await quiet();await wait(()=>document.querySelector('#done').open);await shot('done');
  await page.locator('#doneAgain').click();s=await state();assert.equal(s.quest.fallen,0);assert(s.quest.talk);await quiet();
  await page.keyboard.press('KeyH');s=await state();assert.equal(s.quest,null);assert.equal(s.place,'yard');assert.equal(s.opponent,'orc');assert.equal(s.hp,100);assert.equal(s.maxHealth,100);await page.waitForTimeout(500);await shot('back');

@@ -1,4 +1,4 @@
-import {attributes} from './techniques.js';
+import {attributes} from './attributes.js';
 import {EDGE,FLASK,RANK,MOST} from './hero.js';
 import {weaponNames} from './monsters.js';
 const $=id=>document.getElementById(id);

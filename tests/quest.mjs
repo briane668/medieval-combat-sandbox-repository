@@ -89,7 +89,7 @@ for(const level of LEVELS.filter(l=>!only||l.id===only)){
  for(const f of m.foes)walk(f.home,()=>f.done,240);for(const t of m.things.filter(t=>/[a-z]/.test(t.k)))walk(t,()=>q.told.has(t.k)||!STORY[level.id][t.k]);
  walk({x:m.exit.x+m.exit.way[0]*CELL*.6,z:m.exit.z+m.exit.way[1]*CELL*.6},()=>!!end,200);
  assert(hero.cleared.has(level.id)&&!hero.run&&hero.at===level.next&&end.chests[0]===end.chests[1]&&saves>6);for(const f of Object.values(level.foes))if(f.gives)assert(hero.arms.includes(f.gives.arm));
- assert.equal(hero.earned,level.chests.reduce((n,g)=>n+(g.point??0),Object.keys(level.foes).length));assert.equal(hero.silver,level.chests.reduce((n,g)=>n+(g.silver??0),Object.values(level.foes).reduce((n,f)=>n+(f.gives?.silver??0)+4,0)));
+ assert.equal(hero.earned,level.chests.reduce((n,g)=>n+(g.point??0),Object.keys(level.foes).length));assert(hero.bag.items.length+q.ground.length>=5,'something to wear was found');assert.equal(hero.silver,level.chests.reduce((n,g)=>n+(g.silver??0),Object.values(level.foes).reduce((n,f)=>n+(f.gives?.silver??0)+4,0)));
  const second=new Quest(level,{duel:new Duel(me,foe),hooks,hero,health:()=>100});assert(!second.resumed&&second.chests.every(t=>t.taken)&&second.maze.foes.every(f=>!f.done),'once more: the enemies, but not the chests');
  assert(m.foes.every(f=>f.done));assert.equal(left,m.foes.length,'each of the fallen stays');assert.equal(end.falls,1);
  const known_=Object.keys(STORY[level.id]);assert.equal(q.told.size,known_.length,'every text was told');assert(said.length<=known_.length,'and only once');

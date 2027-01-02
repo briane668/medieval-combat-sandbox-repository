@@ -1,4 +1,5 @@
-import {attributes,profile} from './techniques.js';
+import {attributes} from './attributes.js';
+import {profile} from './techniques.js';
 
 const $=id=>document.getElementById(id),storageKey='iron-trial.training.v1';
 export function training(duel,reset,release){

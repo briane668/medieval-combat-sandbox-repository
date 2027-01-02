@@ -465,7 +465,7 @@ export class Duel{
   // Struck while the weapon is not back yet: no guard, no footing, and it hurts more.
   const open=b.strike.lagging;let stop=null;a.lastTip=tip;
   if(ward&&a.grip){const m=bladesMeet(from(a.pose),a.pose.end,from(b.pose),b.pose.end);if(m.gap<.10)stop=m.point}
-  a.lab.bite=free?0:a.strike.bite/a.wounds.slow;a.lab.power=(open||b.floored?1.35:1)*(b.unaware?2:1)*(a.tech?a.tech.stance.power*(free?1:a.tech.effort):1)*a.force*a.wounds.strength*(free?1:a.strike.power*(.5+.5*Math.min(1,a.strike.charge/.5)));// a hurried tap is half a blow
+  a.lab.bite=free?0:a.strike.bite/a.wounds.slow;a.lab.power=(open||b.floored?1.35:1)*(b.unaware?2:1)*(a.tech?a.tech.stance.power*(free?1:a.tech.effort):1)*a.force*(b.hide??1)*a.wounds.strength*(free?1:a.strike.power*(.5+.5*Math.min(1,a.strike.charge/.5)));// a hurried tap is half a blow
  a.lab.ward=ward;a.lab.thrust=!free&&a.strike.thrusting;
   const stab=!free&&a.strike.thrusting&&manner(a.kind)==='sword';
   const hit=a.grip?a.lab.stepControlled(a.pose.grip,a.pose.q,a.sharp&&!stop,dt):this.ram(a,b,dt,b.wards(a));
@@ -487,8 +487,9 @@ export class Duel{
     // On its knees it is over. Somebody who was only kicked over may live through it.
     const more=b.floored&&!b.balance.broken&&!b.failing?Math.min(a.lab.hp,45):a.lab.hp;hit.damage+=more;a.lab.hp-=more;hit.execution=a.lab.hp===0;
     // Ending it cleanly steadies the nerves.
-    if(hit.execution){const was=b.lab.hp;b.lab.hp=Math.min(Math.max(was,a.tech.health),was+MEND);a.tech.energy=Math.min(a.tech.max,a.tech.energy+40);hit.mend=b.lab.hp-was}
+    if(hit.execution){const was=b.lab.hp;b.lab.hp=Math.min(Math.max(was,a.tech.health),was+MEND+(a.gifts?.mend??0));a.tech.energy=Math.min(a.tech.max,a.tech.energy+40);hit.mend=b.lab.hp-was}
    }
+   if(a.gifts?.leech&&!free)b.lab.hp=Math.min(Math.max(b.lab.hp,a.tech.health),b.lab.hp+a.gifts.leech);
    if(free)a.swing.impact();else{a.strike.impact();a.swing.impact()}
    b.shock=.99;b.stung=true;hit.stab=stab;const plan=a.lab.hp===0&&!free?this.parting(a,b,hit):null;
    // Driven the way the weapon was going, not just backwards.
@@ -499,7 +500,7 @@ export class Duel{
    if(recoil)flat.addScaledVector(away,.24);
    b.push.addScaledVector(flat.normalize(),(recoil?Math.min(4.24+.24*strength,shove*1.12*(1+.07*strength)):shove)*(b.wounds.kneeling?.5:1));
    const blow={point:hit.point.clone(),way:away.clone().multiplyScalar(.8).add(swingWay.clone().multiplyScalar(.6)).normalize(),speed:1.5+1.3*(free?.3:a.strike.charge)};
-   const wound=plan&&!/upper|fore|hand/.test(hit.id)?null:b.wounds.take(hit.id,(1-.06*(b.tech?.stats.vitality??0))*hit.force*(stab?.6:1)/* a hole, not a cut *//(b.species?.tough??1),manner(a.kind),{deadly:a.lab.hp===0&&!stab});hit.wound=wound;
+   const wound=plan&&!/upper|fore|hand/.test(hit.id)?null:b.wounds.take(hit.id,(1-.06*(b.tech?.stats.vitality??0))*(1+(a.gifts?.limb??0)/100)*hit.force*(stab?.6:1)/* a hole, not a cut *//(b.species?.tough??1),manner(a.kind),{deadly:a.lab.hp===0&&!stab});hit.wound=wound;
    if(wound?.state==='cut')this.sever(a,b,wound.cut,blow,events);
    else if(wound)events.push({type:wound.state,who:b,limb:wound.limb,point:hit.point});
    if(b.grip?b.wounds.out(b.grip):b.lifting&&!b.wounds.hand)b.disarm(blow.way.clone().multiplyScalar(1.6));

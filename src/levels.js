@@ -169,3 +169,5 @@ export const LEVELS=[
 ########################U#########################
 ##################################################`}
 ];
+// floor: how deep a level lies. What is found gets better the deeper it is (items.js).
+LEVELS.forEach((l,i)=>{l.floor=i});

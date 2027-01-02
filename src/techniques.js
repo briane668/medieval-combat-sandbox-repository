@@ -1,15 +1,9 @@
 import {Vector3} from 'three';
 import {MIGHT} from './arena.js';
+import {attributes} from './attributes.js';
 const V3=(x,y,z)=>new Vector3(x,y,z);
 // Player progression lives outside a round. A rank is never spent until the
 // allocation is confirmed, and stored values are bounded on every load.
-export const attributes=[
- ['strength','力量','蓄力更快、擊退更遠，重武器更好控制'],
- ['agility','敏捷','移動與收刀更快，墊步更遠'],
- ['vitality','體質','每點增加 8 生命，減輕部位傷勢'],
- ['endurance','耐力','每點增加 10 精力，恢復更快'],
- ['skill','技巧','延長完美格擋時機，減少連斬消耗，穩定武器']
-];
 export function profile(data={}){
  const bounded=(v,max)=>Number.isInteger(v)?Math.max(0,Math.min(v,max)):0;
  const wins=bounded(data?.wins,20),stats={};
@@ -29,9 +23,9 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const facing=(me,foe)=>{const a=me.actor.a,v=foe.at.sub(me.at).normalize();return Math.sin(a.yaw)*v.x+Math.cos(a.yaw)*v.z};
 export class Techniques{
  /* flasks: draughts left on the belt; only the dungeon fills them */
- constructor(rate){this.rate=rate;this.flasks=0;this.stats=profile().stats;this.reset()}
- get max(){return 100+10*this.stats.endurance}
- get health(){return 100+8*this.stats.vitality}
+ constructor(rate){this.rate=rate;this.flasks=0;this.stats=profile().stats;/* what is worn adds to it, see items.js */this.extra={health:0,energy:0};this.reset()}
+ get max(){return 100+10*this.stats.endurance+this.extra.energy}
+ get health(){return 100+8*this.stats.vitality+this.extra.health}
  get stance(){return stances[this.index]}
  reset(){
   this.cancel();this.index=0;this.energy=this.max;this.delay=this.cool=this.brace=0;
@@ -129,7 +123,7 @@ export class Techniques{
     const way=foe.at.sub(me.at).normalize(),guard=foe.strike.guarding,giant=(foe.species?.poise??0)>=.7,soft=foe.balance.value>=50||foe.balance.broken||foe.strike.lagging||foe.unaware||foe.failing;
     // Off balance already: over it goes. A giant has to be on its knees first.
     if(foe.floored||soft&&(!giant||foe.balance.broken||foe.failing)){
-     const sent=d.topple(foe,way,4.1+.18*r.strength,events);d.harm(foe,4,{point:foe.at.setY(.9),way,speed:2},events,'kick');events.push({type:'kick',way,who:foe,sent});
+     const sent=d.topple(foe,way,(4.1+.18*r.strength)*(1+(me.gifts?.kick??0)/100),events);d.harm(foe,4,{point:foe.at.setY(.9),way,speed:2},events,'kick');events.push({type:'kick',way,who:foe,sent});
      if(t>=1)this.action=null;return;
     }
     foe.push.addScaledVector(way,(guard?4.4:3.7)*(giant?.5:1));

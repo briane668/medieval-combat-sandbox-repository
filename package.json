@@ -1,6 +1,6 @@
 {
   "name": "medieval-combat-sandbox",
-  "version": "0.35.0",
+  "version": "0.36.0",
   "private": true,
   "type": "module",
   "description": "Iron Trial 3D physics combat laboratory",
@@ -8,7 +8,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node scripts/stamp-pages.mjs --check && node tests/v01.cjs && node tests/physics.mjs && node tests/swing.mjs && node tests/strike.mjs && node tests/duel.mjs && node tests/wounds.mjs && node tests/torn.mjs && node tests/onehand.mjs && node tests/feel.mjs && node tests/bleed.mjs && node tests/pain.mjs && node tests/balance.mjs && node tests/posture.mjs && node tests/heft.mjs && node tests/twohand.mjs && node tests/suits.mjs && node tests/drive.mjs && node tests/thrust.mjs && node tests/techniques.mjs && node tests/monsters.mjs && node tests/arsenal.mjs && node tests/scenes.mjs && node tests/hero.mjs && node tests/arena.mjs && node tests/stagger.mjs && node tests/quest.mjs",
+    "test": "node scripts/stamp-pages.mjs --check && node tests/v01.cjs && node tests/physics.mjs && node tests/swing.mjs && node tests/strike.mjs && node tests/duel.mjs && node tests/wounds.mjs && node tests/torn.mjs && node tests/onehand.mjs && node tests/feel.mjs && node tests/bleed.mjs && node tests/pain.mjs && node tests/balance.mjs && node tests/posture.mjs && node tests/heft.mjs && node tests/twohand.mjs && node tests/suits.mjs && node tests/drive.mjs && node tests/thrust.mjs && node tests/techniques.mjs && node tests/monsters.mjs && node tests/arsenal.mjs && node tests/scenes.mjs && node tests/items.mjs && node tests/hero.mjs && node tests/arena.mjs && node tests/stagger.mjs && node tests/quest.mjs",
     "test:browser": "node tests/browser.mjs && node tests/browser-quest.mjs",
     "stamp:pages": "node scripts/stamp-pages.mjs"
   },
