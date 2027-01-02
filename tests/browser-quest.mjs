@@ -13,7 +13,7 @@ try{
  await page.addInitScript(()=>{if(!localStorage.getItem('place'))localStorage.setItem('place','yard')});await page.goto(url);await page.waitForFunction(()=>window.__iron,{timeout:30000});
  const state=()=>page.evaluate(()=>window.__iron.state()),wait=(f,arg)=>page.waitForFunction(f,arg,{timeout}),shot=async n=>{if(shots)await page.screenshot({path:shots+n+'.png'})},jump=(x,z)=>page.evaluate(([x,z])=>window.__iron.jump(x,z),[x,z]);
  const quiet=async()=>{while((await state()).quest?.talk){await page.keyboard.press('Space');await page.waitForTimeout(60)}};
- await page.keyboard.press('KeyH');let s=await state();assert(s.quest?.talk&&await page.locator('#tale').isVisible());const [x0,z0]=s.quest.at;
+ let s=await state();assert(s.quest?.talk&&await page.locator('#tale').isVisible());const [x0,z0]=s.quest.at;
  await page.keyboard.down('KeyW');await page.waitForTimeout(500);await page.keyboard.up('KeyW');assert.deepEqual((await state()).quest.at,[x0,z0],'time stands still while somebody speaks');
  await page.locator('#tale').click();assert(await page.locator('#tale').isHidden());
  await page.keyboard.down('KeyW');await wait(z=>window.__iron.state().quest.at[1]<z-.6,z0);await page.keyboard.up('KeyW');
@@ -38,8 +38,7 @@ try{
  await page.locator('#campAgain').click();assert((await page.locator('#campAgain').textContent()).includes('再按一次'));await page.locator('#campDone').click();
  await wait(()=>window.__iron.state().myHp===108);assert(await page.locator('#rest').isVisible());await page.waitForTimeout(500);await shot('fire');await page.locator('#rest').click();assert(await page.locator('#camp').isVisible());await page.keyboard.press('KeyP');
  await wait(()=>!document.querySelector('#camp').open&&window.__iron.state().myHp===108);const told=await hero(),rest=(await state()).quest.at;
- await page.reload();await page.waitForFunction(()=>window.__iron,{timeout:30000});s=await state();assert.equal(s.maxHealth,100,'the training ground has its own points');await page.keyboard.press('KeyH');
- s=await state();assert(!s.quest.talk);assert.deepEqual(s.quest.done,['1']);assert.equal(s.maxHealth,108);assert.equal(s.hero.silver,told.silver);assert(Math.hypot(s.quest.at[0]-rest[0],s.quest.at[1]-rest[1])<2.5,'back at the fire');console.log('PASS chest, camp, growth, a closed page');
+ await page.reload();await page.waitForFunction(()=>window.__iron,{timeout:30000}); s=await state();assert(!s.quest.talk);assert.deepEqual(s.quest.done,['1']);assert.equal(s.maxHealth,108);assert.equal(s.hero.silver,told.silver);assert(Math.hypot(s.quest.at[0]-rest[0],s.quest.at[1]-rest[1])<2.5,'back at the fire');console.log('PASS chest, camp, growth, a closed page');
  await jump(...plan.exit);await wait(()=>window.__iron.state().quest.talk);await quiet();await wait(()=>document.querySelector('#done').open);await shot('done');
  await page.locator('#doneAgain').click();s=await state();assert.equal(s.quest.fallen,0);assert(s.quest.talk);await quiet();
  await page.keyboard.press('KeyH');s=await state();assert.equal(s.quest,null);assert.equal(s.place,'yard');assert.equal(s.opponent,'orc');assert.equal(s.hp,100);assert.equal(s.maxHealth,100);await page.waitForTimeout(500);await shot('back');

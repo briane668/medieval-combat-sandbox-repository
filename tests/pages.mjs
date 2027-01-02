@@ -8,7 +8,7 @@ let browser;
 try{
   const url=live||'http://127.0.0.1:4176/'+basename(process.cwd())+'/';
   if(server)for(let i=0;i<30;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,200))}
-  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,headless:true});
+  browser=await chromium.launch({executablePath:await serverChromium.executablePath(),args:serverChromium.args,...(live&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{}),headless:true});
   const page=await browser.newPage({viewport:{width:1280,height:800},ignoreHTTPSErrors:true});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});page.on('requestfailed',r=>errors.push(r.url()+': '+r.failure()?.errorText));
   // Simulate a browser retaining incompatible old unversioned control.js.
@@ -21,7 +21,7 @@ try{
    }
    return route.continue();
   });
-  await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
+  await page.goto(url+'#training',{waitUntil:'domcontentloaded',timeout:45000});
   try{await page.waitForFunction(()=>window.__iron?.version==='0.31',{},{timeout:45000})}catch(e){console.error('Page errors:',errors,await page.locator('#error').textContent().catch(()=>''));throw e}
   assert.equal((await page.evaluate(()=>window.__iron.state())).parts,16);
   assert(localModules.some(u=>u.pathname.endsWith('/control.js')),'control module must load');

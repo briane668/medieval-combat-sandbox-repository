@@ -47,7 +47,7 @@ async function start(){
  const putOn=id=>{const s=player.wear(id);polish(player);$('suit').textContent='G '+s.year+' '+s.name;try{localStorage.setItem('suit',s.id)}catch{}return s},nextSuit=()=>{const s=putOn(SUITS[(SUITS.indexOf(player.suit)+1)%SUITS.length].id);show(s.year+' 年 · '+s.name,2)};
  {let id=null;try{id=localStorage.getItem('suit')}catch{}putOn(id)}$('suit').onclick=nextSuit;
  // The place to fight in. Steel mirrors as much of the sky as there is.
- const tint=k=>{gleam=k;polish(player);polish(enemy);shine(weaponMaterial);shine(foeWeapon.material)},travel=id=>{const s=place.show(id);tint(s.gleam);$('place').textContent='N '+s.name;try{localStorage.setItem('place',s.id)}catch{}return s},nextPlace=()=>{if(quest){show('先按 H 離開地城',1.5);return}const s=travel(SCENES[(SCENES.indexOf(place.spec)+1)%SCENES.length].id);show(s.name+' · '+s.note,2.4)};
+ const tint=k=>{gleam=k;polish(player);polish(enemy);shine(weaponMaterial);shine(foeWeapon.material)},travel=id=>{const s=place.show(id);tint(s.gleam);$('place').textContent='N '+s.name;try{localStorage.setItem('place',s.id)}catch{}return s},nextPlace=()=>{if(quest){show('先按 H 到訓練場',1.5);return}const s=travel(SCENES[(SCENES.indexOf(place.spec)+1)%SCENES.length].id);show(s.name+' · '+s.note,2.4)};
  {let id=null;try{id=localStorage.getItem('place')}catch{}travel(id)}$('place').onclick=nextPlace;
  const feel=new Feel(scene,{calm:matchMedia('(prefers-reduced-motion: reduce)').matches}),fighters=[me,foe],orcHead=enemy.meshes.find(o=>o.key==='f_orc0');feel.sound.load();
  const setSound=on=>{feel.sound.on=on;if(on)feel.sound.wake();$('sound').textContent=on?'M 聲音開':'M 聲音關';$('sound').classList.toggle('sel',on)};$('sound').onclick=()=>setSound(!feel.sound.on);for(const k of ['pointerdown','keydown'])addEventListener(k,()=>feel.sound.wake(),true);
@@ -186,16 +186,16 @@ async function start(){
   const level=LEVELS.find(l=>l.id===id)??LEVELS[0];if(quest)away();kept=weaponKind;menu(false);touchWaiting=false;touchGate(false);clearTouch();letGo();keys.clear();gore.reset();feel.reset();hitTimer=0;ending=null;
   duel.spar=true;$('spar').textContent='T 敵人會出招';$('spar').classList.add('sel');school.reset();school.practice();lend();me.tech.cancel();weaponKind=hero.kind;
   quest=new Quest(level,{duel,hero,story:STORY[level.id],hooks,health:()=>me.tech.health});Object.assign(quest.maze,{name:level.name,mood:level.mood});for(const r of quest.maze.rooms)for(const w of r.foe?.who??[])become(monsters.find(m=>m.id===w));
-  maze=raiseDungeon(quest.maze,place.clock,place.paint);place.lend(maze.spec,maze.group);tint(maze.spec.gleam);document.body.classList.add('quest');if(!touchUI)zoom=7.2;$('quest').textContent='H 離開地城';$('touch-reset').textContent='重來';
+  maze=raiseDungeon(quest.maze,place.clock,place.paint);place.lend(maze.spec,maze.group);tint(maze.spec.gleam);document.body.classList.add('quest');if(!touchUI)zoom=7.2;$('quest').textContent='H 訓練場';$('touch-reset').textContent='重來';
   const back=quest.resumed&&quest.rested;quest.begin();rack();look(player.a);show(level.name+(back?' · 從營火繼續':' · 走到門邊，門會自己開'),3);
  }
- function away(){if(!quest)return;for(const g of fallen)bury(g);fallen=[];scene.remove(maze.group);maze.group.traverse(o=>o.geometry?.dispose());quest=maze=talk=null;if(!touchUI)zoom=6;tale.hidden=true;if($('done').open)$('done').close();duel.ground=arena;duel.roam=false;me.force=KNIGHT.force;me.tech.flasks=0;weaponKind=kept;rack();doorway();hooks.show(true);document.body.classList.remove('quest','roam','talk');$('quest').textContent='H 地城';$('touch-reset').textContent='再戰';let id=null;try{id=localStorage.getItem('place')}catch{}become(chosen);travel(id);look({x:0,z:0});reset()}
+ function away(){if(!quest)return;for(const g of fallen)bury(g);fallen=[];scene.remove(maze.group);maze.group.traverse(o=>o.geometry?.dispose());quest=maze=talk=null;if(!touchUI)zoom=6;tale.hidden=true;if($('done').open)$('done').close();duel.ground=arena;duel.roam=false;me.force=KNIGHT.force;me.tech.flasks=0;weaponKind=kept;rack();doorway();hooks.show(true);document.body.classList.remove('quest','roam','talk');$('quest').textContent='H 回地城';$('touch-reset').textContent='再戰';let id=null;try{id=localStorage.getItem('place')}catch{}become(chosen);travel(id);look({x:0,z:0});reset()}
  const look=p=>{base.look.set(p.x,.72,p.z+.45);cam()};
  $('quest').onclick=()=>quest?away():enter();$('touch-quest').onclick=()=>enter();$('doneAgain').onclick=()=>{const {id}=quest.level;$('done').close();enter(id)};$('doneNext').onclick=()=>{const {next}=quest.level;$('done').close();enter(next)};$('doneLeave').onclick=away;$('done').oncancel=e=>e.preventDefault();
  const school=training(duel,reset,()=>{menu(false);clearTouch();if(!me.tech.busy)letGo();keys.clear()});$('train').onclick=tend;
  if(touchUI)$('book').textContent='怪物圖鑑';
  const book=bestiary(parts,{foeArm,sky,suit:()=>player.suit,wear:id=>{const s=putOn(id);show('換上 '+s.name,2)}},()=>{menu(false);clearTouch();if(!me.tech.busy)letGo();keys.clear()},spec=>{
-  if(quest){show('地城裡不能換對手，先按 H 離開',2);return}
+  if(quest){show('地城裡不能換對手，先按 H 到訓練場',2);return}
   touchWaiting=false;touchGate(false);become(spec);chosen=spec;
   reset();show(touchUI?spec.name:spec.name+' · '+spec.tell,3);
  });
@@ -292,7 +292,8 @@ async function start(){
  $('pierce').hidden=!(coming&&foe.strike.thrusting);
  if(quest){document.body.classList.toggle('roam',duel.roam);if(duel.roam){$('opponent').textContent=quest.level.name;$('aim').textContent=quest.aim}}
  $('hp').textContent=lab.hp+' / '+opponent.health;$('hpbar').style.width=lab.hp/opponent.health*100+'%';$('myhp').textContent=foeLab.hp+' / '+me.tech.health;$('myhpbar').style.width=(100*foeLab.hp/me.tech.health)+'%';$('hits').textContent=lab.hits;$('part').textContent=lab.lastHit?.label??'—';$('dmg').textContent=lab.lastHit?.damage??'—';$('speed').textContent=lab.tipSpeed.toFixed(1);$('pitch').textContent='右臂抬舉 '+Math.round(swing.aim.raise*180/Math.PI)+'°';chart($('mychart'),me.wounds);chart($('foechart'),foe.wounds);renderer.render(scene,camera)}
- reset();renderer.compile(scene,camera);let last=performance.now(),acc=0;
+ // The game is the dungeon: it opens at the last fire. The training ground is a place to go to (H), or to open at with #training.
+ reset();if(location.hash!=='#training')enter();renderer.compile(scene,camera);let last=performance.now(),acc=0;
  function frame(now){if(school.panel.open||book.panel.open||fire.panel.open||$('done').open||talk||touchWaiting||touchPaused){last=now;if(!school.panel.open&&!book.panel.open)draw(1);requestAnimationFrame(frame);return}const real=Math.min(.05,(now-last)/1000);acc+=real*feel.speed;if(feel.stop>0)gore.flyBlood(Math.min(real,feel.stop)*.68);feel.tick(real);last=now;while(acc>=1/120&&!talk){const ran=feel.stop;before=snapshot();gore.mark();simulation(1/120);acc-=1/120;/* frozen from here on, with the blade in the body */if(feel.stop>ran)acc=Math.min(acc,.99/120)}draw(acc*120);if(talk)acc=0;requestAnimationFrame(frame)}
  function chart(el,w){for(const k in LIMBS){const s=w.state[k],e=el.querySelector('.'+k);if(e.dataset.s!==s)e.dataset.s=s}}
  function screen(v){let p=v.clone().project(camera);return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2]}
