@@ -5,7 +5,7 @@ const near=(a,s)=>Math.exp(-a*a/(s*s)),ramp=T.MathUtils.smoothstep,mix=T.MathUti
 export const BRUTE={arm:1,build:1.04,hand:1.04,head:1};
 const SKIN=new T.Color(0x77834b),pale=h=>{const c=new T.Color(h);return new T.Color(c.r/SKIN.r,c.g/SKIN.g,c.b/SKIN.b)};
 /** Normals that run smoothly over shared corners. */
-function smooth(g){
+export function smooth(g){
  g.computeVertexNormals();const p=g.attributes.position,n=g.attributes.normal,sum=new Map,key=i=>[p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*2e4)).join();
  for(let i=0;i<p.count;i++){const k=key(i),v=sum.get(k)??new T.Vector3;sum.set(k,v.add(new T.Vector3().fromBufferAttribute(n,i)))}
  for(let i=0;i<p.count;i++){const v=sum.get(key(i)).clone().normalize();n.setXYZ(i,v.x,v.y,v.z)}return g;

@@ -38,7 +38,7 @@ KINDS.black=KINDS.steel.replace('sR=.24','float gold=step(vColor.b*1.9,vColor.r)
 KINDS.mail=`float wide=length(p.xz)>.098?62.:22.;vec2 q=vec2(atan(p.x,p.z)/6.2832*wide,p.y*74.);float row=floor(q.y);q.x+=.5*mod(row,2.);vec2 f=fract(q)-.5;f.y*=.85;
 float d=length(f),near=fine(38.),ring=smoothstep(.50,.40,d)*smoothstep(.15,.27,d),age=gf(p*8.);c*=mix(.40*mix(.75,1.2,gn(vec3(q*.5,1.))),mix(.07,1.12+f.y*.7,ring),near);c=mix(c,c*vec3(.72,.44,.28),smoothstep(.55,.8,age)*.7);
 sH=ring*.0022*near+gn(p*26.)*.0025;sR=.36+.2*age+(1.-near)*.12;sM=.85*mix(.9,ring,near);`;
-const CLOTH=`float fold=gn(vec3(p.x*24.,p.y*5.,p.z*24.)),thread=sin(p.y*560.)*fine(170.);c*=mix(.70,1.10,fold)*(1.+thread*.05)*mix(.86,1.08,gf(p*9.));`,DIRT=`c=mix(c,vec3(.085,.060,.038),smoothstep(.48,.80,gf(p*6.+13.))*.55);sH=fold*.0045+gn(p*22.)*.001;sR=.94;`;
+const CLOTH=`float fold=gn(vec3(p.x*24.,p.y*5.,p.z*24.)),thread=sin(p.y*560.)*fine(170.);c*=mix(.70,1.10,fold)*(1.+thread*.05)*mix(.86,1.08,gf(p*9.));`,/* mud never shines on black cloth */DIRT=`c=mix(c,min(vec3(.085,.060,.038),c*1.3+.004),smoothstep(.48,.80,gf(p*6.+13.))*.55);sH=fold*.0045+gn(p*22.)*.001;sR=.94;`;
 KINDS.wool=CLOTH+DIRT;KINDS.linen=CLOTH+'c=mix(c,vec3(.10,.07,.045),smoothstep(.45,1.05,p.y/vLong+gf(p*11.)*.35-.12)*.75);'+DIRT;
 // A red cross on breast and back; belt and buckle keep their own colour.
 KINDS.cross=`float pale=step(.45,c.b);vec2 k=vec2(p.x,p.y-.60*vLong);float ax=min(max(abs(k.x)-.021,abs(k.y)-.115),max(abs(k.y)-.021,abs(k.x)-.088));c=mix(c,vec3(.42,.018,.016),pale*(1.-smoothstep(-.0015,.0015,ax)));`+CLOTH+DIRT;

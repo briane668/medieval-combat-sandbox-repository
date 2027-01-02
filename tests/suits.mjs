@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {buildParts,makeActor,bone,V} from '../src/models.js';
 import {SUITS} from '../src/suits.js';
-import {initPhysics} from '../src/physics.js';
+import {initPhysics,WEAPONS} from '../src/physics.js';
 import {Fighter,Duel,KNIGHT,ORC} from '../src/duel.js';
 const parts=buildParts(),scene=new T.Scene,A=makeActor(scene,parts,false),B=makeActor(scene,parts,true),dt=1/120;
 Object.assign(A.a,{x:0,z:3.4,yaw:Math.PI});const me=new Fighter(A,await initPhysics(),KNIGHT),foe=new Fighter(B,await initPhysics(),ORC),d=new Duel(me,foe);d.spar=false;
 for(const s of SUITS)for(const p of s.parts)assert(parts[p.key],s.id+' has '+p.key);
+for(const s of SUITS)for(const [kind,key] of Object.entries(s.arms??{})){
+ // What you see reaches as far as what hits (physics.js), and has room for both hands.
+ assert(parts[key],s.id+' has '+key);parts[key].computeBoundingBox();const b=parts[key].boundingBox,far=WEAPONS[kind].length;
+ assert(Math.abs(b.max.y-far)<.16&&b.min.y<-.3&&b.max.z<.25,key+' matches the '+kind);
+}
 const draw=()=>{A.draw(me.pose.q,me.pose.upperQ,me.pose.foreQ,me.pose.off);for(const o of A.meshes)o.m.updateMatrixWorld(true)},plain=A.meshes.length-A.suit.parts.length,ray=new T.Raycaster;
 A.meshes.find(o=>o.layer==='skin'&&o.i===0).holes.add({at:V(0,.5,.1),along:V(1,0,0),long:.1,wide:.05});
 for(const s of [...SUITS,SUITS[0]]){

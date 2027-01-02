@@ -1,5 +1,6 @@
 import * as T from 'three';
-// Six suits of armour, five centuries. Most plates come from castle/armour.js; the helms of the early ones, the surcoat,
+import {REGALIA} from './regalia.js';
+// Six suits of armour, five centuries, and after them the gear of the two sides of the old tales (regalia.js). Most plates come from castle/armour.js; the helms of the early ones, the surcoat,
 // shoulders that move with the arm, gauntlets and round shoes are made here. Looks only: every suit protects alike.
 const {sin,cos,abs,max,min,PI,atan2,hypot,exp}=Math,bump=(v,c,w)=>exp(-(((v-c)/w)**2)),DARK=0x0c0a09,GILT=0xc79a45;
 export function suitParts({merge,at,tint,box,paint},P){
@@ -57,6 +58,9 @@ export const SUITS=[
  {id:'brigandine',year:1400,name:'鉚釘布面甲',cloth:0x35302c,steel:0xb2b6b6,parts:[on('visored',2,'steel'),on('aventail',2,'mail'),seg('velvet',0,1,'velvet',1.07),hip('plackart','velvet',1.06,.56),hip('mskirt','mail',1.0,.74),...both(s=>[seg('mlimb',3+s,5+s,'mail',1.08),seg('spaudler',3+s,5+s,'steel',.92)]),...plateArms('steel'),...plateLegs('steel'),...shoes('sabaton','steel')]},
  {id:'gothic',year:1480,name:'哥德板甲',cloth:0x2f3a33,steel:0xc2c8ca,parts:[on('sallet',2,'steel'),seg('gothic',0,1,'steel',1),hip('fauld','steel',1.06,.64),...both(s=>[seg('tasset',9+s,11+s,'steel',1.18),seg('spaudler',3+s,5+s,'steel')]),...plateArms('steel'),...plateLegs('steel','gthigh'),...fists('steel'),...shoes('sabaton','steel')]},
  {id:'plate',year:1520,name:'全身板甲',cloth:0x3a5166,steel:0xb4b8b6,parts:[on('armet',2,'steel'),on('gorget',2,'steel'),seg('cuirass',0,1,'steel'),hip('fauld','steel',1.06,.64),...both(s=>[seg('tasset',9+s,11+s,'steel',1.20),seg('pauldron',3+s,5+s,'steel')]),...plateArms('steel'),...plateLegs('steel'),...fists('steel'),...shoes('bear','steel')]},
- {id:'black',year:1560,name:'黑金羽飾甲',cloth:0x5a1416,steel:0x34363b,parts:[on('armet',2,'black'),on('gorget',2,'black'),on('ostrich',2,'plume'),seg('gothic',0,1,'black'),hip('fauld','black',1.06,.64),...both(s=>[seg('tasset',9+s,11+s,'black',1.20),seg('pauldron',3+s,5+s,'black')]),...plateArms('black'),...plateLegs('black','gthigh'),...fists('black'),...shoes('bear','black')]}
+ {id:'black',year:1560,name:'黑金羽飾甲',cloth:0x5a1416,steel:0x34363b,parts:[on('armet',2,'black'),on('gorget',2,'black'),on('ostrich',2,'plume'),seg('gothic',0,1,'black'),hip('fauld','black',1.06,.64),...both(s=>[seg('tasset',9+s,11+s,'black',1.20),seg('pauldron',3+s,5+s,'black')]),...plateArms('black'),...plateLegs('black','gthigh'),...fists('black'),...shoes('bear','black')]},
+ ...REGALIA
 ];
 export const suitOf=id=>SUITS.find(s=>s.id===id)??SUITS.find(s=>s.id==='plate');
+/** What a fighter in this suit holds: its own make of sword, axe or mace, or the plain one. */
+export const armOf=(suit,kind,plain)=>suit?.arms?.[kind]??plain;

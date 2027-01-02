@@ -2,6 +2,8 @@
 // small fittings are baked into the torso to follow twists and wounds.
 import * as T from 'three';
 import {suitOf} from './suits.js';
+import {BRUTE} from './brute.js';
+import {SHADOW,sculptShadow} from './shadow.js';
 const iron=0x77746b,hide=0x4b3021,bone=0xc3b28e,dark=0x191412;
 const {sin,cos,PI}=Math;
 const kits={
@@ -14,6 +16,7 @@ const kits={
 };
 function equipment(spec){
  const {id}=spec;
+ if(SHADOW[id])return {id,cloth:spec.cloth,...SHADOW[id]};
  const parts=kits[id].flatMap(([s,keys])=>suitOf(s).parts.filter(p=>keys.split(' ').includes(p.key)));
  // Scavenged single shoulders leave the weapon arm free.
  const fitted=parts.filter(p=>!['ogre','goblin','orc'].includes(id)||p.i!==4)
@@ -137,35 +140,41 @@ function sculpt(spec,P,{paint,merge,box,at,lathe}){
  }
  return {head,body:merge(parts),width};
 }
+/** Frayed hem. Cloth is torn once and then shared. */
+function frayed(parts,key,g,deep,seed){
+ return parts['torn_'+key+'_'+seed]??=(()=>{
+  g=g.clone();const p=g.attributes.position,c=g.attributes.color=g.attributes.color.clone();
+  for(let i=0;i<p.count;i++){
+   const y=p.getY(i),a=Math.atan2(p.getX(i),p.getZ(i));if(y<=.9)continue;
+   const tear=deep*sin(9*a+seed*22)+.04*cos(15*a);
+   p.setY(i,y+tear);c.setXYZ(i,.39+tear,.34+tear,.31+tear);
+  }
+  return g;
+ })();
+}
+/** The plain body of an actor that can become any creature: every part is set each time, so nothing stays behind from the last one. */
 export function dressMonster(actor,parts,spec,helpers){
- const model=parts['creature_'+spec.id]??=sculpt(spec,parts,helpers);
+ const shadow=!!SHADOW[spec.id],model=parts['creature_'+spec.id]??=(shadow?sculptShadow:sculpt)(spec,parts,helpers),skin=spec.skin??0x7d894f;
  actor.wear(spec.id,equipment(spec));
  actor.a.size=spec.size;
- for(const {key,m} of actor.meshes){
-  if(key==='tunic'||key==='tabard'){
-   const name='torn_'+spec.id;
-   if(!parts[name]){
-    const g=m.geometry.clone(),p=g.attributes.position,c=g.attributes.color;
-    for(let i=0;i<p.count;i++){
-     const y=p.getY(i),a=Math.atan2(p.getX(i),p.getZ(i));
-     if(y>.9){
-      const tear=(spec.id==='knight'?.046:.105)*sin(9*a+spec.size*22)+.04*cos(15*a);
-      p.setY(i,y+tear);
-      c.setXYZ(i,.39+tear,.34+tear,.31+tear);
-     }
-    }
-    parts[name]=g;
-   }
-   m.geometry=parts[name];
+ for(const o of actor.meshes){
+  const {key,m}=o;
+  if(o.layer==='plate'||o.place||o.hand){
+   if(key==='tunic'||key==='tabard')m.geometry=frayed(parts,key,m.geometry,spec.id==='knight'?.046:.105,spec.size);
   }else if(key==='f_orc0'){
    m.geometry=model.head;
    m.morphTargetInfluences=undefined;m.updateMorphTargets();
   }else if(key==='b_torso'){
    m.geometry=model.body;m.material.color.set(0xffffff);
+  }else if(key==='b_arm'){
+   m.geometry=model.arm??parts.b_arm;m.material.color.set(model.arm&&model.white?0xffffff:model.bare??skin);
+  }else if(key==='b_fore'){
+   m.geometry=model.fore??parts.f_fore_b;m.material.color.set(model.fore&&model.white?0xffffff:model.bare??skin);
   }else if(key.startsWith('b_')){
-   if(key==='b_fore')m.geometry=parts.f_fore_b;
-   m.material.color.set(spec.skin??0x7d894f);
-  }
+   m.material.color.set(model.hand??skin);o.scale=BRUTE.hand*(model.fist??1);
+  }else if(key==='f_thigh'||key==='f_shin'){
+   const own=model[key.slice(2)];m.geometry=own??parts[key];if(own)m.material.color.set(0xffffff);
+  }else if(key==='f_foot')m.geometry=model.foot??parts.f_foot;
+  if(['b_arm','b_fore','f_thigh','f_shin'].includes(key))o.scale=model.width*(o.i>=9?1.04:1);
  }
- for(const o of actor.meshes)if(['b_arm','b_fore','f_thigh','f_shin'].includes(o.key))o.scale=model.width*(o.i>=9?1.04:1);
 }

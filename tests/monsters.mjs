@@ -14,6 +14,24 @@ async function make(seed=1,kind='sword'){
  const me=new Fighter(A,await initPhysics(),{...KNIGHT,kind}),foe=new Fighter(B,await initPhysics(),ORC);
  return new Duel(me,foe,new Brain(seeded(seed)));
 }
+// Shaping one creature leaves the shared parts as they were, whatever the order they are looked at.
+{
+ const print=()=>Object.keys(parts).filter(k=>!/^(creature|torn)_/.test(k)).map(k=>k+['position','color'].map(n=>parts[k].attributes[n].array.reduce((h,v)=>(h*31+v*1e4|0),7))).join();
+ const before=print(),B=makeActor(scene,parts,true);for(const spec of monsters)B.dress(spec);
+ assert.equal(print(),before,'shared parts are untouched');
+}
+const of=id=>monsters.find(m=>m.id===id);
+// Chains rest after the last blow only; the wight never winds up for the same time twice running.
+assert.deepEqual([0,1,2,3].map(i=>opening(of('warorc'),i,false).rest<.5),[true,true,false,true]);
+assert(new Set([0,1,2,3].map(i=>opening(of('wight'),i,false).hold)).size===4);
+assert(opening(of('tyrant'),0,false).feint&&!opening(of('tyrant'),0,true).feint);
+assert(opening(of('outlaw'),0,false).feint&&!opening(of('outlaw'),1,false).feint);
+assert(!lastStand({species:of('troll')},1)&&!lastStand({},1));
+// A light cut stops an ordinary wind-up that is further on than a flinch, never that of the troll. A full one stops both.
+{
+ const d=await make(),foe=d.foe;foe.strike.phase='wind';foe.strike.charge=.5;
+ assert(!d.steady(foe,.5));foe.species=of('troll');assert(d.steady(foe,.5)&&!d.steady(foe,1));
+}
 for(const spec of monsters){
  const d=await make();const {me,foe}=d;foe.actor.dress(spec);foe.species=spec;foe.force=spec.force;foe.tempo=spec.tempo;foe.reset(spec.kind);me.lab.hp=spec.health;d.retarget();
  const strikes=[],hits=[];let i=0;
@@ -24,6 +42,9 @@ for(const spec of monsters){
  }
  assert(me.down&&hits.length,spec.name+' can defeat a stationary knight');
  if(spec.id==='revenant')assert.equal(strikes[0],THRUST);
+ if(spec.weapon)assert(parts[spec.weapon],spec.weapon+' is forged');
+ if(spec.id==='warorc')assert.deepEqual(strikes.slice(0,3),[1,4,2]);
+ if(spec.id==='tyrant')assert.equal(strikes[0],6);
  if(spec.id==='outlaw')assert.equal(strikes[0],5);
  if(spec.id==='goblin')assert.deepEqual(strikes.slice(0,2),[0,4]);
  if(spec.id==='knight'){

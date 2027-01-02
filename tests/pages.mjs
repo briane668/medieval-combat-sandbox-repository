@@ -22,7 +22,7 @@ try{
    return route.continue();
   });
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
-  try{await page.waitForFunction(()=>window.__iron?.version==='0.26',{},{timeout:45000})}catch(e){console.error('Page errors:',errors,await page.locator('#error').textContent().catch(()=>''));throw e}
+  try{await page.waitForFunction(()=>window.__iron?.version==='0.27',{},{timeout:45000})}catch(e){console.error('Page errors:',errors,await page.locator('#error').textContent().catch(()=>''));throw e}
   assert.equal((await page.evaluate(()=>window.__iron.state())).parts,16);
   assert(localModules.some(u=>u.pathname.endsWith('/control.js')),'control module must load');
   const stamps=new Set(localModules.map(u=>u.searchParams.get('v')));

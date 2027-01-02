@@ -145,10 +145,13 @@ body:not(.free) .fre,body.free .dir{display:none}
 #bestiary::backdrop{background:#080c10cf}
 .folio{display:grid;grid-template-columns:21% 47% 32%;align-items:center}
 .catalog,.profile{padding:22px}.catalog{padding-right:10px}
-#roster{display:grid;gap:7px;margin-top:24px}
-#roster button{text-align:left;padding:12px 7px;border-color:transparent;background:transparent;font-size:15px}
-#roster small{color:#ad986e;font:13px Georgia;margin-right:12px}
-#roster button[aria-pressed=true],#roster button:hover{color:#ffde9e;border-color:#97784988;background:#45382599}
+#roster,#wardrobe{display:grid;gap:2px;margin-top:10px}#bestiary [hidden]{display:none}
+.tabs{display:flex;gap:6px;margin-top:14px}.tabs button{flex:1;padding:7px 4px;font-size:13px}.tabs button[aria-selected=true]{color:#191f20;background:#bfae82;border-color:#dcc998}
+.catalog h4{margin:12px 0 3px 7px;font-size:12px;font-weight:600;letter-spacing:2px;color:#9fb0a8}.catalog h4.light{color:#a9c6e4}.catalog h4.dark{color:#d58d72}
+#arms{display:flex;gap:6px}#arms button{flex:1;margin:0;padding:7px 2px;font-size:13px}#arms button[aria-pressed=true]{color:#ffde9e;border-color:#977849;background:#453825}.profile p.small{font-size:12px;margin:12px 0 8px;color:#98a39e}#equip:disabled{opacity:.55}
+#roster button,#wardrobe button{text-align:left;padding:7px 7px;border-color:transparent;background:transparent;font-size:15px}
+#roster small,#wardrobe small{color:#ad986e;font:13px Georgia;margin-right:12px}
+#roster button[aria-pressed=true],#roster button:hover,#wardrobe button[aria-pressed=true],#wardrobe button:hover{color:#ffde9e;border-color:#97784988;background:#45382599}
 .model{position:relative;background:radial-gradient(ellipse at 50% 44%,#8b8273,#383734 55%,#191f20 76%)}
 #study{width:100%;height:auto;cursor:grab}#study:active{cursor:grabbing}
 .model>div{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:15px;align-items:center;font-size:12px;color:#bbc6bf}
@@ -157,7 +160,7 @@ body:not(.free) .fre,body.free .dir{display:none}
 .profile p{line-height:1.65;margin:0 0 20px;color:#c2c9c5}
 #vitals{border-bottom:1px solid #be9f6444;padding:0 0 15px;color:#e2c797}
 .profile button{width:100%;margin-top:8px;padding:10px}
-@media(max-width:800px){.folio{grid-template-columns:50% 50%}.catalog{grid-column:1/-1;padding:12px}#roster{grid-template-columns:repeat(3,1fr);margin:6px 0 0}#roster button{font-size:13px;padding:6px}#roster small{margin-right:4px}.profile{padding:12px}.profile h2{font-size:22px}.profile p{font-size:13px}.profile button{white-space:normal}.model>div{bottom:-30px}}
+@media(max-width:800px){.folio{grid-template-columns:50% 50%}.catalog{grid-column:1/-1;padding:12px}#roster,#wardrobe{grid-template-columns:repeat(3,1fr);margin:6px 0 0}.catalog h4{grid-column:1/-1;margin:6px 0 0}#roster button,#wardrobe button{font-size:13px;padding:6px}#roster small,#wardrobe small{margin-right:4px}.profile{padding:12px}.profile h2{font-size:22px}.profile p{font-size:13px}.profile button{white-space:normal}.model>div{bottom:-30px}}
 #book{pointer-events:auto}
 #study{touch-action:none}
 #bestiary{overflow:auto;touch-action:pan-y}
@@ -167,6 +170,6 @@ body:not(.free) .fre,body.free .dir{display:none}
 }
 @media(max-width:550px){
  .profile h3{margin-top:10px}.profile p{margin-bottom:8px}
- #roster{gap:2px}#roster button{padding:8px 2px}
+ #roster button,#wardrobe button{padding:8px 2px}
  .model{align-self:start;position:sticky;top:12px}
 }

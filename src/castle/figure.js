@@ -18,7 +18,7 @@ function limb(nu, n, len, prof, extra) {
   return skinOf(nu, ys, (a, y) => { const e = extra(a, max(0, min(1, y))), cap = y < 0 ? sqrt(max(0, 1 - (y * len / r0) ** 2)) : y > 1 ? sqrt(max(0, 1 - ((y - 1) * len / r1) ** 2)) : 1, r = (R(y) + e[0]) * cap; return [sin(a) * r, y, cos(a) * r, e[1], e[2]]; });
 }
 /** 頭：橢球加上一個個鼓起和凹陷。B 是 [x, y, z, 高度, 範圍]，x 不是 0 就左右各一個，最後多一個 1 代表只有單邊。 */
-function skull(nu, nv, [ax, ay, az, cy = 0], B, shape, tone) {
+export function skull(nu, nv, [ax, ay, az, cy = 0], B, shape, tone) {
   const all = B.flatMap(b => b[0] && !b[5] ? [b, [-b[0], ...b.slice(1)]] : [b]);
   return skinOf(nu, (Array.isArray(nv) ? nv.slice() : range(.02, PI - .02, nv)).reverse(), (a, th) => {
     let x = sin(th) * sin(a) * ax, y = cos(th) * ay, z = sin(th) * cos(a) * az; const k = shape(y / ay, z / az); x *= k[0]; z *= k[1]; const l = hypot(x, y, z) || 1, n = [x / l, y / l, z / l]; let d = 0, sh = 1; for (const [bx, by, bz, h, s] of all) { const q = near(hypot(x - bx, y - by, z - bz), s); d += h * q; if (h < 0 && s < .018) sh *= 1 - min(.6, -h * 32) * q; }

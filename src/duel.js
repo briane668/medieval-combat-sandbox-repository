@@ -179,7 +179,7 @@ export class Brain{
    }
   }
   // Footwork: close in to strike, otherwise circle just outside.
-  const want=this.attack?(style?.kind==='mace'?.91:1.06):this.rest<.45?1.18:(style?.range??1.40),to=foe.at.sub(me.at).normalize(),walk=V();
+  const want=this.attack?(style?.reach??(style?.kind==='mace'?.91:1.06)):this.rest<.45?1.18:(style?.range??1.40),to=foe.at.sub(me.at).normalize(),walk=V();
   if(foe.down||s.cutting||s.phase==='stun')return walk;
   if(Math.abs(dist-want)>.06)walk.addScaledVector(to,clamp((dist-want)*3,-.75,.8));
   if(!this.attack)walk.add(V(to.z,0,-to.x).multiplyScalar(this.side*(style?.circle??.38)));
@@ -233,6 +233,8 @@ export class Duel{
    f.lowGuard+=((f.tech?.index===2?.13:0)-f.lowGuard)*ease(10,dt);
    a.crouch+=f.idle*((a.orc?.055:.035)+.016*breath+f.lowGuard);
    a.lean+=f.idle*((a.orc?.078:.018)+.06*f.pain.agony);
+   // A giant has to bend down to what it is hitting.
+   const bow=(f.species?.stoop??0)*up;a.crouch+=bow;a.lean+=.55*bow;
    a.droop=f.idle*(w.state[f.actor.left?'armR':'armL']==='hurt'?.12:0);
    a.drive.x+=f.idle*.01*Math.sin(a.t*1.65+a.seed);
    a.drive.bank+=f.idle*.055*((w.state.armL==='hurt')-(w.state.armR==='hurt'));
@@ -345,7 +347,7 @@ export class Duel{
    if(recoil)flat.addScaledVector(away,.24);
    b.push.addScaledVector(flat.normalize(),(recoil?Math.min(4.24+.24*strength,shove*1.12*(1+.07*strength)):shove)*(b.wounds.kneeling?.5:1));
    const blow={point:hit.point.clone(),way:away.clone().multiplyScalar(.8).add(swingWay.clone().multiplyScalar(.6)).normalize(),speed:1.5+1.3*(free?.3:a.strike.charge)};
-   const wound=plan&&!/upper|fore|hand/.test(hit.id)?null:b.wounds.take(hit.id,(1-.06*(b.tech?.stats.vitality??0))*hit.force*(stab?.6:1)/* a hole, not a cut */,a.kind,{deadly:a.lab.hp===0&&!stab});hit.wound=wound;
+   const wound=plan&&!/upper|fore|hand/.test(hit.id)?null:b.wounds.take(hit.id,(1-.06*(b.tech?.stats.vitality??0))*hit.force*(stab?.6:1)/* a hole, not a cut *//(b.species?.tough??1),a.kind,{deadly:a.lab.hp===0&&!stab});hit.wound=wound;
    if(wound?.state==='cut')this.sever(a,b,wound.cut,blow,events);
    else if(wound)events.push({type:wound.state,who:b,limb:wound.limb,point:hit.point});
    if(b.grip?b.wounds.out(b.grip):b.lifting&&!b.wounds.hand)b.disarm(blow.way.clone().multiplyScalar(1.6));
@@ -400,7 +402,7 @@ export class Duel{
   const piece={owner:b,cut,doll,left};this.pieces.push(piece);events.push({type:'cut',who:b,limb:cut.limb,cut,piece,point:at,out,way:blow.way});
  }
  /** A light blow does not stop a wind-up that is nearly ready, or a cut under way. */
- steady(b,charge){const s=b.strike;return charge<.25&&(s.cutting||s.phase==='wind'&&s.charge>.12)}
+ steady(b,charge){const s=b.strike;return charge<(b.species?.poise??.25)&&(s.cutting||s.phase==='wind'&&s.charge>.12)}
  /** A fallen fighter lets go: the weapon drops and settles flat. */
  drop(f,dt){
   const p=f.pose;f.fallSpeed+=9*dt;p.grip=p.grip.clone().addScaledVector(f.fling,dt);f.fling.multiplyScalar(Math.exp(-(p.grip.y<=.05?9:.5)*dt));p.grip.x=clamp(p.grip.x,-AREA.x,AREA.x);p.grip.z=clamp(p.grip.z,AREA.back,AREA.front);p.grip.y=Math.max(.04,p.grip.y-f.fallSpeed*dt);if(p.grip.y<=.04)f.fallSpeed=0;
